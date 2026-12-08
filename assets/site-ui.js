@@ -29,7 +29,7 @@
   const current=location.pathname.split('/').pop()||'index.html';
   const workspacePages=new Set(['admin.html','article-studio.html','article-preview.html','login.html','signup.html','author-request.html','reset-password.html']);
   const isWorkspace=workspacePages.has(current);
-  const activeKey=['levels.html','level.html','resources.html','resource.html','roadmap.html'].includes(current)?'levels':current==='media.html'?'media':current==='books.html'||current==='course.html'||current==='special.html'||current==='reader.html'?'library':current==='articles'||current==='article.html'||location.pathname.startsWith('/articles')?'articles':current==='profile.html'?'user':current==='index.html'?'home':'';
+  const activeKey=['levels.html','level.html','resources.html','resource.html','roadmap.html'].includes(current)?'levels':current==='media.html'?'media':current==='books.html'||current==='course.html'||current==='special.html'||current==='reader.html'?'library':current==='articles'||current==='article.html'||location.pathname.startsWith('/articles')?'articles':['profile.html','practice.html','placement.html'].includes(current)?'user':current==='index.html'?'home':'';
   const mobileKey=current==='media.html'&&new URLSearchParams(location.search).get('mode')==='listen'?'audio':activeKey;
   if(!isWorkspace){
     document.body.classList.add('public-page');

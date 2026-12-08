@@ -126,7 +126,11 @@ sys.stdout.buffer.write(f.getvalue())
   await p.mouse.down();
   await p.waitForFunction(()=>document.getElementById('wordResult').textContent.includes('کتابخانه'));
   await p.mouse.up();
-  await p.getByRole('button',{name:'ذخیره برای مرور'}).click();
+  const lookup=p.locator('#wordDialog');
+  await lookup.waitFor();
+  await lookup.getByRole('button',{name:'ذخیره برای مرور'}).click();
+  await p.keyboard.press('Escape');
+  await lookup.waitFor({state:'hidden'});
   assert.equal(await p.locator('#wordList').getByRole('button',{name:'Bibliothek'}).count(),1);
   await p.getByRole('button',{name:'مرور واژه‌های موعددار'}).click();
   await p.getByRole('button',{name:'نمایش جواب'}).click();

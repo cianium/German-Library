@@ -1,0 +1,94 @@
+const {chromium}=require('playwright');
+const {execFileSync}=require('node:child_process');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const http=require('node:http'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+(async()=>{
+ const temp=await fs.mkdtemp(path.join(os.tmpdir(),'lex-reader-'));
+ const fixture=path.join(temp,'fixture.epub');
+ execFileSync('python3',['-c',`import sys,zipfile
+with zipfile.ZipFile(sys.argv[1],'w') as z:
+ z.writestr('mimetype','application/epub+zip')
+ z.writestr('META-INF/container.xml','<container><rootfiles><rootfile full-path="Book/content.opf"/></rootfiles></container>')
+ z.writestr('Book/content.opf','<package><metadata><title>Reader Fixture</title></metadata><manifest><item id="c" href="one.xhtml" media-type="application/xhtml+xml"/><item id="d" href="two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/><itemref idref="d"/></spine></package>')
+ z.writestr('Book/one.xhtml','<html><body><p>Fixture one.</p></body></html>',compress_type=zipfile.ZIP_DEFLATED)
+ z.writestr('Book/two.xhtml','<html><body><p>Fixture two.</p><p>Alpha steht im selben Absatz. Beta wird getrennt erklärt.</p><p>Testwort im dritten Absatz.</p></body></html>',compress_type=zipfile.ZIP_DEFLATED)
+ `,fixture]);
+ const server=http.createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,'http://127.0.0.1'),file=path.join(root,url.pathname);
+   const mime={'.js':'application/javascript','.css':'text/css','.html':'text/html'};
+   if(!file.startsWith(root+'/'))throw Error();
+   res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
+   res.end(await fs.readFile(file));
+  }catch{res.writeHead(404).end();}
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ let browser;
+ try{
+  browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+  const page=await context.newPage(),outgoing=[],pageErrors=[];
+  const base='http://127.0.0.1:'+server.address().port;
+  await context.route('**/*',r=>{if(r.request().url().startsWith(base+'/'))return r.continue();outgoing.push(r.request().url());return r.abort();});
+  page.on('pageerror',e=>pageErrors.push(e.message));
+  await page.addInitScript(()=>{
+   let paused=false;
+   window.played=[];
+   window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+   Object.defineProperty(window,'speechSynthesis',{value:{
+    getVoices:()=>[{lang:'de-DE',localService:true}],speak:u=>window.played.push(u),cancel:()=>{paused=false},
+    pause:()=>{paused=true;},resume:()=>{paused=false;},get paused(){return paused;}
+   }});
+  });
+  const reader=base+'/reader.html';
+  await page.goto(reader);
+  await page.locator('#readerText p').first().waitFor();
+  await page.locator('[data-word=Bibliothek]').first().tap();
+  assert.match(await page.locator('#dialogDefinition').textContent(),/کتابخانه/);
+  assert.equal(await page.locator('#dialogContext').textContent(),'Am Samstag besuche ich die Bibliothek.');
+  await page.locator('#dialogSave').click();
+  assert.equal(await page.locator('#dialogSave').isDisabled(),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.word),'Bibliothek');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#dialogWord').textContent(),'Dort');
+  await page.keyboard.press('Escape');
+  await page.locator('[data-word=ruhig]').dispatchEvent('pointerdown',{button:0,isPrimary:true,pointerType:'touch'});
+  await page.waitForFunction(()=>document.querySelector('#dialogWord').textContent==='ruhig'&&document.querySelector('#wordDialog').open);
+  await page.keyboard.press('Escape');
+  await page.locator('#readerSize').selectOption('large');
+  await page.locator('#readerFile').setInputFiles(fixture);
+  await page.waitForFunction(()=>document.querySelector('#readerBook').textContent==='Reader Fixture');
+  await page.locator('#readerNext').click();
+  await page.locator('[data-word=Beta]').tap();
+  assert.equal(await page.locator('#dialogContext').textContent(),'Beta wird getrennt erklärt.');
+  assert.match(await page.locator('#dialogDefinition').textContent(),/نداریم/);
+  assert.equal(await page.locator('#dialogLookup').getAttribute('href'),'https://www.dwds.de/wb/Beta');
+  assert.match(await page.locator('#dialogLookup').getAttribute('rel'),/noreferrer/);
+  await page.keyboard.press('Escape');
+  await page.locator('#readerRate').selectOption('0.75');
+  await page.locator('#readerSpeak').click();
+  assert.match(await page.evaluate(()=>played[0].text),/Alpha/);
+  assert.equal(await page.evaluate(()=>played[0].rate),0.75);
+  await page.locator('#readerPause').click();
+  assert.equal(await page.evaluate(()=>speechSynthesis.paused),true);
+  await page.locator('#readerPause').click();
+  assert.equal(await page.evaluate(()=>speechSynthesis.paused),false);
+  await page.locator('#readerStop').click();
+  await page.reload();
+  await page.locator('#readerFile').setInputFiles(fixture);
+  await page.waitForFunction(()=>document.querySelector('#readerChapter').textContent.includes('2 از 2'));
+  assert.match(await page.locator('.current-paragraph').textContent(),/Alpha/);
+  assert.equal(await page.locator('#readerSize').inputValue(),'large');
+  await page.evaluate(()=>{speechSynthesis.getVoices=()=>[{lang:'de-DE',localService:false}];});
+  await page.locator('#readerSpeak').click();
+  assert.match(await page.locator('#readerAudioStatus').textContent(),/آفلاین آلمانی پیدا نشد/);
+  assert.equal(await page.evaluate(()=>played.length),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.deepEqual(outgoing,[]);
+  assert.deepEqual(pageErrors,[]);
+  console.log('Reader browser QA passed: mobile, keyboard, context, private lookup, compressed two-chapter EPUB, vocabulary, local speech controls (mock), and reopen persistence.');
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));await fs.rm(temp,{recursive:true,force:true});}
+})().catch(err=>{console.error(err);process.exitCode=1;});

@@ -6,6 +6,14 @@
   let client=null,user=null,role='guest',hydrated=false,hydrateFailed=false,status='local',lastError='',syncTimer=null,lastCloudContent=null;
   const signedCache=new Map();
   let syncFlight=null;
+  let recoverySession=null;
+  const recoveryWaiters=new Set();
+  const recoveryPage=location.pathname?.split('/').pop()==='reset-password.html';
+  const recoveryQuery=recoveryPage?new URLSearchParams(location.search):null;
+  const recoveryHash=recoveryPage?new URLSearchParams(location.hash.slice(1)):null;
+  const recoveryHint=recoveryPage&&(recoveryQuery.has('code')||recoveryHash.get('type')==='recovery');
+  const hadRecoveryCallback=()=>recoveryPage&&(recoveryHint||['error','error_code','error_description'].some(k=>recoveryQuery.has(k)||recoveryHash.has(k)));
+
   const pendingKey=()=>`${PENDING_KEY}:${cfg.supabaseUrl}:${user?.id||'guest'}`;
 
   const configured=()=>Boolean(cfg.supabaseUrl&&apiKey&&!/YOUR_|example/i.test(String(cfg.supabaseUrl)+apiKey));
@@ -123,19 +131,42 @@
     const c=ensureClient();if(!c)throw new Error('Supabase تنظیم نشده است.');
     const q=await c.auth.signInWithPassword({email,password});if(q.error)throw q.error;user=q.data.user;await refreshAuth();hydrated=false;await hydrate();return{user,role};
   }
-  async function signUp(email,password,displayName=''){
+  async function signUp(email,password,displayName='',emailRedirectTo){
     const c=ensureClient();if(!c)throw new Error('Supabase تنظیم نشده است.');
-    const q=await c.auth.signUp({email,password,options:{data:{full_name:String(displayName||'').trim()}}});if(q.error)throw q.error;
+    const q=await c.auth.signUp({email,password,options:{data:{full_name:String(displayName||'').trim()},...(emailRedirectTo?{emailRedirectTo}:{})}});if(q.error)throw q.error;
     if(q.data.session){user=q.data.user;await refreshAuth()}
     return q.data;
+  }
+  async function resendSignup(email,emailRedirectTo){
+    const c=ensureClient();if(!c)throw new Error('Supabase تنظیم نشده است.');
+    const q=await c.auth.resend({type:'signup',email:String(email||'').trim(),options:{emailRedirectTo}});
+    if(q.error)throw q.error;return true;
   }
   async function requestPasswordReset(email,redirectTo){
     const c=ensureClient();if(!c)throw new Error('Supabase تنظیم نشده است.');
     const q=await c.auth.resetPasswordForEmail(String(email||'').trim(),{redirectTo});if(q.error)throw q.error;return true;
   }
+  async function hasRecoverySession({wait=false}={}){
+    const c=ensureClient();if(!c||!recoveryPage)return false;
+    if(wait&&recoveryHint&&!recoverySession){
+      // Wait for the SDK's recovery event after initialization, not for untrusted URL fields.
+      await c.auth.getSession();
+      if(!recoverySession)await new Promise(resolve=>{
+        const finish=()=>{clearTimeout(timer);recoveryWaiters.delete(finish);resolve();};
+        const timer=setTimeout(finish,1200);recoveryWaiters.add(finish);
+      });
+    }
+    const proof=recoverySession;
+    if(!proof)return false;
+    const {data,error}=await c.auth.getSession();
+    return !error&&recoverySession===proof&&data.session?.user?.id===proof.userId&&data.session?.access_token===proof.accessToken;
+  }
   async function updatePassword(password){
-    const c=ensureClient();if(!c)throw new Error('Supabase تنظیم نشده است.');
-    const q=await c.auth.updateUser({password});if(q.error)throw q.error;return q.data;
+    const c=ensureClient();
+    if(!c||!await hasRecoverySession())throw new Error('لینک بازیابی معتبر نیست. لینک تازه درخواست کن.');
+    const q=await c.auth.updateUser({password});if(q.error)throw q.error;
+    recoverySession=null;
+    return q.data;
   }
   async function signOut(){
     const c=ensureClient();if(c){const q=await c.auth.signOut();if(q.error)throw q.error}
@@ -224,7 +255,13 @@
   async function forceSync(){if(!isCloudMode())return getStatus();if(hydrateFailed)throw new Error('بارگیری اولیه از Cloud ناموفق بود؛ صفحه را تازه کن.');if(!isStaff())throw new Error('دسترسی مدیریت لازم است.');recordPending(window.GL.getContent());return syncPendingState()}
 
   if(cloudAvailable()){
-    const c=ensureClient();c.auth.onAuthStateChange((event)=>{
+    const c=ensureClient();c.auth.onAuthStateChange((event,session)=>{
+      if(event==='PASSWORD_RECOVERY'&&recoveryPage&&recoveryHint&&session?.user?.id&&session.access_token){
+        recoverySession={userId:session.user.id,accessToken:session.access_token};
+        for(const finish of recoveryWaiters)finish();
+      }else if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&recoverySession&&session?.access_token!==recoverySession.accessToken)){
+        recoverySession=null;
+      }
       hydrated=false;
       if(event==='SIGNED_OUT'){clearTimeout(syncTimer);signedCache.clear();window.GL.clearCloudContent?.();user=null;role='guest';lastCloudContent=null}
       // Supabase auth callbacks run under an auth lock. Re-enter only after it releases.
@@ -232,5 +269,5 @@
     });
     window.addEventListener('online',()=>{if(isStaff()&&pendingExists())retryPendingSync().catch(e=>setStatus('error',e?.message||String(e)))});
   }
-  window.GLBackend={BUCKET,configured,demoAllowed,isCloudMode,currentUser,currentRole,isStaff,getClient:ensureClient,getStatus,hydrate,refreshAuth,requireStaff,signIn,signUp,requestPasswordReset,updatePassword,signOut,scheduleContentSync,syncContentSnapshot,forceSync,retryPendingSync,uploadResourceFile,deleteStorageObject,resolveResourceUrl,signedUrl};
+  window.GLBackend={BUCKET,configured,demoAllowed,isCloudMode,currentUser,currentRole,isStaff,getClient:ensureClient,getStatus,hydrate,refreshAuth,requireStaff,signIn,signUp,resendSignup,requestPasswordReset,hadRecoveryCallback,hasRecoverySession,updatePassword,signOut,scheduleContentSync,syncContentSnapshot,forceSync,retryPendingSync,uploadResourceFile,deleteStorageObject,resolveResourceUrl,signedUrl};
 })();

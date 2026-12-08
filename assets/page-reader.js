@@ -18,14 +18,18 @@ const storeKey='lexipfad.reader.words.v1';
 const term=v=>String(v||'').trim().match(/^\p{L}[\p{L}\p{M}'’-]{0,59}$/u)?.[0]||'';
 let words=[];
 try{const data=JSON.parse(localStorage.getItem(storeKey)||'[]');if(Array.isArray(data))words=data.map(term).filter(Boolean).slice(0,250);}catch{}
+const pointKey='lexipfad.reader.points.v1',prefsKey='lexipfad.reader.prefs.v1';
+const points=new Map();
 const reviewKey='lexipfad.reader.review.v1',progressKey='lexipfad.reader.progress.v1';
 let reviews=new Map(),progress=new Map(),reviewing=null;
 try{
   const each=(key,f)=>{const a=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(a))a.slice(0,250).filter(p=>Array.isArray(p)&&p.length===2).forEach(f);};
   each(reviewKey,([w,{due,stage}={}])=>{if(term(w)&&Number.isSafeInteger(due)&&due>=0&&Number.isInteger(stage)&&stage>=-1&&stage<=4)reviews.set(w,{due,stage});});
+  each(pointKey,([id,point])=>{if(/^(sample-v1|[a-f0-9]{64})$/.test(id)&&Array.isArray(point)&&point.length===2&&point.every(n=>Number.isSafeInteger(n)&&n>=0))points.set(id,point);});
   each(progressKey,([id,i])=>{if(/^(sample-v1|[a-f0-9]{64})$/.test(id)&&Number.isInteger(i)&&i>=0&&i<280)progress.set(id,i);});
 }catch{/* Reopen with empty local progress when storage is invalid. */}
-let book=sample,pos=0,version=0,selected='',currentText=[],utterance;
+let book=sample,pos=0,version=0,selected='',currentText=[],utterance,partIndex=0,dialogTrigger=null,audioToken=0;
+const dialog=$('wordDialog'),audioStatus=$('readerAudioStatus');
 const output=$('readerText'),notice=$('readerStatus');
 function updateWord(v){
   selected=term(v);if(!selected)return;
@@ -38,9 +42,51 @@ function updateWord(v){
   }else result.textContent='برای این واژه هنوز مدخل آفلاین نداریم. می‌توانی آن را برای مرور ذخیره کنی.';
   $('wordSay').disabled=false;$('wordSave').disabled=words.includes(selected)||words.length>=250;
 }
-function revealWord(word){
+function contextFor(origin){
+  const row=origin?.closest('[data-reader-row]');
+  if(!row)return '';
+  const text=row.textContent;
+  let index=0;
+  for(let node=origin.previousSibling;node;node=node.previousSibling)index+=node.textContent.length;
+  if(typeof Intl.Segmenter==='function'){
+    const sentences=new Intl.Segmenter('de',{granularity:'sentence'}).segment(text);
+    const sentence=sentences.containing(index)?.segment.trim();
+    if(sentence&&sentence.length<=500)return sentence;
+  }
+  const left=Math.max(0,index-160),right=Math.min(text.length,index+340);
+  return (left?'…':'')+text.slice(left,right).trim()+(right<text.length?'…':'');
+}
+function revealWord(word,origin=null){
   updateWord(word);
-  $('wordResult').scrollIntoView({block:'nearest',behavior:'instant'});
+  if(!selected)return;
+  const row=origin?.closest('[data-reader-row]');
+  if(row){setPoint(Number(row.dataset.readerRow)); rove(origin);}
+  const context=contextFor(origin);
+  $('dialogWord').textContent=selected;
+  $('dialogDefinition').replaceChildren(...Array.from($('wordResult').childNodes,node=>node.cloneNode(true)));
+  $('dialogContext').textContent=context;
+  $('dialogContext').hidden=!context;
+  $('dialogContextLabel').hidden=!context;
+  $('dialogListen').disabled=!context;
+  $('dialogAudioStatus').textContent='';
+  $('dialogLookup').href='https://www.dwds.de/wb/'+encodeURIComponent(selected);
+  $('dialogSave').disabled=$('wordSave').disabled;
+  if(!dialog.open){dialogTrigger=origin||document.activeElement;dialog.showModal();}
+}
+dialog.addEventListener('close',()=>{if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
+function rove(word){
+  const previous=output.querySelector('[data-word][tabindex="0"]');
+  if(previous&&previous!==word)previous.tabIndex=-1;
+  if(word)word.tabIndex=0;
+}
+function setPoint(index){
+  if(!Number.isSafeInteger(index)||index<0||index>=currentText.length)return;
+  partIndex=index;
+  output.querySelector('.current-paragraph')?.classList.remove('current-paragraph');
+  output.children[index]?.classList.add('current-paragraph');
+  points.delete(book.id);
+  points.set(book.id,[pos,index]);
+  try{localStorage.setItem(pointKey,JSON.stringify([...points].slice(-30)));}catch{}
 }
 function putWords(next){
   try{localStorage.setItem(storeKey,JSON.stringify(next));words=next;renderWords();}
@@ -74,28 +120,58 @@ function renderWords(){
   const rows=words.map(word=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='soft-btn';b.lang='de';b.textContent=word;b.onclick=()=>updateWord(word);li.append(b);return li;});
   $('wordList').replaceChildren(...rows);$('wordClear').hidden=!words.length;$('wordSave').disabled=!selected||words.includes(selected)||words.length>=250;renderDue();
 }
-function speak(text){
-  if(!text)return;
-  const engine=window.speechSynthesis;
-  const voice=engine?.getVoices().find(v=>v.localService&&/^de(-|_)/i.test(v.lang));
-  if(!voice){notice.textContent='صدای آفلاین آلمانی برای این مرورگر پیدا نشد.';return;}
-  engine.cancel();utterance=new SpeechSynthesisUtterance(text.slice(0,4000));utterance.voice=voice;utterance.lang=voice.lang;
-  utterance.onerror=()=>{notice.textContent='پخش صدا انجام نشد.';};engine.speak(utterance);
-}
-async function chapter(position){
-  const v=++version;
+function stopAudio(){
+  audioToken++;
   window.speechSynthesis?.cancel();
+  utterance=null;
+  $('readerPause').disabled=true;$('readerPause').textContent='مکث';
+}
+function speak(items,{continueBook=false,dialogMode=false}={}){
+  const status=dialogMode?$('dialogAudioStatus'):audioStatus;
+  const engine=window.speechSynthesis;
+  const voice=engine?.getVoices().find(v=>v.localService&&/^de(?:$|[-_])/i.test(v.lang));
+  if(!voice||typeof SpeechSynthesisUtterance!=='function'){
+    status.textContent='صدای آفلاین آلمانی پیدا نشد. در تنظیمات دستگاه صدای آلمانی نصب کن.';
+    return;
+  }
+  stopAudio();
+  const version=audioToken,rate=Number($('readerRate').value)||1,first=partIndex;
+  function play(row,offset=0){
+    if(version!==audioToken)return;
+    const source=items[row];
+    if(!source){
+      utterance=null;$('readerPause').disabled=true;$('readerPause').textContent='مکث';
+      status.textContent=continueBook?'پایان خواندن این بخش.':'پخش پایان یافت.';return;
+    }
+    const remaining=source.slice(offset);
+    const next=remaining.length>800?remaining.lastIndexOf(' ',800):-1;
+    const size=next>0?next:Math.min(800,remaining.length);
+    if(continueBook&&!offset)setPoint(first+row);
+    status.textContent=continueBook?'در حال خواندن بند '+new Intl.NumberFormat('fa').format(first+row+1):'در حال پخش تلفظ…';
+    utterance=new SpeechSynthesisUtterance(remaining.slice(0,size));
+    utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=rate;
+    utterance.onend=()=>offset+size<source.length?play(row,offset+size):play(row+1);
+    utterance.onerror=()=>{if(version!==audioToken)return;stopAudio();status.textContent='پخش صدا انجام نشد.';};
+    $('readerPause').disabled=false;
+    engine.speak(utterance);
+  }
+  play(0);
+}
+async function chapter(position,paragraph=0,{restore=false}={}){
+  const v=++version;
+  stopAudio();audioStatus.textContent='';
+  $('readerMark').disabled=true;
   $('readerNext').disabled=true;$('readerPrev').disabled=true;$('readerSpeak').disabled=true;
   notice.textContent='در حال خواندن بخش…';
   try{
     const rows=await book.chapter(position);
     if(v!==version)return;
     const frag=document.createDocumentFragment();
-    for(const text of rows){
-      const p=document.createElement('p');
+    for(const [index,text] of rows.entries()){
+      const p=document.createElement('p');p.dataset.readerRow=String(index);
       for(const part of text.split(/(\p{L}[\p{L}\p{M}'’-]*)/u)){
         const word=term(part);
-        if(word){const span=document.createElement('span');span.dataset.word=word;span.textContent=word;p.append(span);}else if(part)p.append(document.createTextNode(part));
+        if(word){const span=document.createElement('span');span.dataset.word=word;span.tabIndex=-1;span.role='button';span.textContent=word;p.append(span);}else if(part)p.append(document.createTextNode(part));
       }
       frag.append(p);
     }
@@ -103,6 +179,11 @@ async function chapter(position){
     $('readerChapter').textContent=`بخش ${position+1} از ${book.count}`;
     notice.textContent=rows.length?'':'متن قابل خواندن در این بخش پیدا نشد.';
     if(rows.length){
+      const index=Math.max(0,Math.min(rows.length-1,paragraph));
+      setPoint(index);
+      rove(output.children[index]?.querySelector('[data-word]')||output.querySelector('[data-word]'));
+      if(restore&&index>0)output.children[index]?.scrollIntoView({block:'center',behavior:'instant'});
+      $('readerMark').disabled=false;
       progress.delete(book.id);progress.set(book.id,position);
       try{localStorage.setItem(progressKey,JSON.stringify([...progress].slice(-30)));}catch{}
     }
@@ -113,12 +194,49 @@ $('readerFile').onchange=async e=>{
  const input=e.target,file=input.files?.[0];if(!file)return;input.value='';
  const rev=++version;notice.textContent='در حال باز کردن فایل…';
  $('readerPrev').disabled=true;$('readerNext').disabled=true;
- try{const parsed=await openEpub(file);if(rev!==version)return;book=parsed;await chapter(Math.min(progress.get(book.id)||0,book.count-1));}
+ try{const parsed=await openEpub(file);if(rev!==version)return;book=parsed;const [saved,paragraph]=points.get(book.id)||[progress.get(book.id)||0,0];await chapter(Math.min(saved,book.count-1),paragraph,{restore:true});}
  catch{if(rev===version){notice.textContent='EPUB باز نشد. یک EPUB متنی بدون قفل و کوچک‌تر از ۱۶ مگابایت انتخاب کن.';$('readerPrev').disabled=pos===0;$('readerNext').disabled=pos+1>=book.count;}}
 };
 $('readerPrev').onclick=()=>chapter(pos-1);$('readerNext').onclick=()=>chapter(pos+1);
-$('readerSpeak').onclick=()=>speak(currentText.join(' '));$('readerStop').onclick=()=>window.speechSynthesis?.cancel();
-$('wordSay').onclick=()=>speak(selected);$('wordSave').onclick=()=>{if(selected&&!words.includes(selected)&&words.length<250)putWords([...words,selected]);};
+$('readerSpeak').onclick=()=>speak(currentText.slice(partIndex),{continueBook:true});
+$('readerStop').onclick=()=>{stopAudio();audioStatus.textContent='صدا متوقف شد.';};
+$('readerPause').onclick=()=>{
+  const engine=window.speechSynthesis;
+  if(!utterance||!engine)return;
+  if(engine.paused){engine.resume();$('readerPause').textContent='مکث';audioStatus.textContent='پخش ادامه دارد.';}
+  else{engine.pause();$('readerPause').textContent='ادامهٔ صدا';audioStatus.textContent='پخش مکث شد.';}
+};
+$('readerMark').onclick=()=>{
+  const start=Math.min(window.innerHeight*0.42,350);
+  let nearest=null,distance=Infinity;
+  for(const row of output.children){
+    const rect=row.getBoundingClientRect();
+    if(rect.bottom<=0||rect.top>=window.innerHeight)continue;
+    const gap=Math.max(0,rect.top-start,start-rect.bottom);
+    if(gap<distance){nearest=row;distance=gap;}
+  }
+  if(nearest)setPoint(Number(nearest.dataset.readerRow));
+  notice.textContent='جای خواندن: بند '+new Intl.NumberFormat('fa').format(partIndex+1)+'.';
+};
+function readPrefs(){
+  try{
+    const prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}');
+    if(['small','normal','large'].includes(prefs.size))$('readerSize').value=prefs.size;
+    if(['0.75','1','1.25'].includes(prefs.rate))$('readerRate').value=prefs.rate;
+  }catch{}
+  output.dataset.size=$('readerSize').value;
+}
+function writePrefs(){
+  output.dataset.size=$('readerSize').value;
+  try{localStorage.setItem(prefsKey,JSON.stringify({size:$('readerSize').value,rate:$('readerRate').value}));}catch{}
+}
+$('readerSize').onchange=writePrefs;$('readerRate').onchange=writePrefs;
+const saveSelected=()=>{if(selected&&!words.includes(selected)&&words.length<250)putWords([...words,selected]);};
+$('wordSay').onclick=()=>speak([selected]);
+$('wordSave').onclick=saveSelected;
+$('dialogSay').onclick=()=>speak([selected],{dialogMode:true});
+$('dialogListen').onclick=()=>speak([$('dialogContext').textContent],{dialogMode:true});
+$('dialogSave').onclick=()=>{saveSelected();$('dialogSave').disabled=$('wordSave').disabled;};
 $('wordClear').onclick=()=>{if(window.confirm('واژه‌های ذخیره‌شده و زمان‌بندی مرور در این مرورگر پاک شوند؟')){
  putWords([]);if(!words.length){reviews.clear();try{localStorage.removeItem(reviewKey);}catch{}resetReview();renderDue();}
 }};
@@ -131,12 +249,34 @@ $('reviewReveal').onclick=()=>{
 };
 $('reviewAgain').onclick=()=>score(false);$('reviewGot').onclick=()=>score(true);
 
-$('wordSearch').onsubmit=e=>{e.preventDefault();const valid=term($('readerWord').value);if(valid)updateWord(valid);else $('wordResult').textContent='برای کارت واژه، یک واژهٔ آلمانی وارد کن.';};
+$('wordSearch').onsubmit=e=>{e.preventDefault();const valid=term($('readerWord').value);if(valid)revealWord(valid);else $('wordResult').textContent='برای کارت واژه، یک واژهٔ آلمانی وارد کن.';};
 $('readerWord').oninput=()=>{selected='';$('wordResult').textContent='';$('wordSave').disabled=true;$('wordSay').disabled=true;};
-output.addEventListener('click',e=>{const s=term(window.getSelection()?.toString());const v=s||e.target.closest('[data-word]')?.dataset.word;if(v)revealWord(v);});
-let hold,start;
+let hold,start,heldTarget=null,heldAt=0;
+output.addEventListener('click',e=>{
+  const origin=e.target.closest('[data-word]');
+  if(origin===heldTarget&&Date.now()-heldAt<900)return;
+  if(origin&&!window.getSelection()?.toString().trim())revealWord(origin.dataset.word,origin);
+});
+output.addEventListener('keydown',e=>{
+  const word=e.target.closest('[data-word]');
+  if(!word)return;
+  if(['Enter',' '].includes(e.key)){e.preventDefault();revealWord(word.dataset.word,word);return;}
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();
+  const words=[...output.querySelectorAll('[data-word]')];
+  const next=words[words.indexOf(word)+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)];
+  if(next){rove(next);next.focus();}
+});
 const stopHold=()=>{clearTimeout(hold);start=null;};
-output.addEventListener('pointerdown',e=>{stopHold();const word=e.target.closest('[data-word]')?.dataset.word;if(word){start=[e.clientX,e.clientY];hold=setTimeout(()=>revealWord(word),430);}});
+output.addEventListener('pointerdown',e=>{
+  stopHold();heldTarget=null;
+  const word=e.target.closest('[data-word]');
+  if(word&&e.isPrimary&&e.button===0){
+    start=[e.clientX,e.clientY];
+    hold=setTimeout(()=>{heldTarget=word;heldAt=Date.now();revealWord(word.dataset.word,word);},430);
+  }
+});
 output.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>9)stopHold();});
 ['pointerup','pointercancel','pointerleave'].forEach(event=>output.addEventListener(event,stopHold));
-renderWords();void chapter(0);
+output.addEventListener('contextmenu',e=>{if(start&&e.target.closest('[data-word]'))e.preventDefault();});
+readPrefs();renderWords();void chapter(0,points.get(sample.id)?.[1]||0);

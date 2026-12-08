@@ -1,0 +1,34 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f8f5ee"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex,nofollow"><title>مرکز تمرین · Lexipfad</title><link rel="icon" href="assets/brand/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><script src="assets/theme-init.js"></script><link rel="stylesheet" href="assets/styles.css"></head>
+<body><a class="skip-link" href="#main">رفتن به محتوا</a><header class="topbar"><div class="shell topbar-inner"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/brand/lexipfad-icon.png" alt="" width="29" height="26" decoding="async"></span><span class="brand-copy"><span class="brand-title"><img class="brand-word brand-word-light" src="assets/brand/lexipfad-wordmark-light.png" alt="Lexipfad" width="85" height="24" decoding="async"><img class="brand-word brand-word-dark" src="assets/brand/lexipfad-wordmark-dark.png" alt="" width="85" height="24" decoding="async"></span><span class="brand-subtitle">کتابخانه کتاب‌ها</span></span></a><nav class="desktop-nav" aria-label="ناوبری اصلی"><a href="index.html">خانه</a><a href="index.html#levels">سطوح</a><a href="books.html">کتابخانه</a><a href="media.html">رسانه و مطالعه</a><a href="special.html">ویژه</a></nav><div class="header-actions"><details class="mobile-menu"><summary class="menu-btn" aria-label="باز کردن منو"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></summary><nav class="mobile-menu-panel" aria-label="منوی موبایل"><a href="index.html">خانه</a><a href="index.html#levels">سطوح</a><a href="books.html">کتابخانه کتاب‌ها</a><a href="resources.html">تمرین مهارت‌ها</a><a href="media.html">رسانه و مطالعه</a><a href="special.html">ویژه</a></nav></details></div></div></header>
+<main class="shell" id="main">
+<section class="neo-card page-card practice-section" aria-labelledby="practice-title">
+ <p class="eyebrow">MY LEXIPFAD</p><h1 id="practice-title">مرکز تمرین</h1>
+ <p>منابع فعلی خودت را برای بعد ذخیره کن، هدف هفتگی بگذار یا صدای خودت را برای تمرین ضبط کن.</p>
+ <div class="practice-actions"><a href="profile.html">بازگشت به پروفایل</a><a class="soft-btn" href="placement.html">سنجش تشخیصی</a></div>
+</section>
+<section class="neo-card page-card practice-section" aria-labelledby="progress-title">
+ <h2 id="progress-title">پیشرفت شخصی</h2>
+ <p>فقط مواردی که خودت ذخیره یا تکمیل می‌کنی در همین مرورگر می‌مانند. به سرور ارسال نمی‌شوند و رتبهٔ عمومی نیستند.</p>
+ <form id="practiceSettings" class="auth-form">
+  <label class="practice-opt"><input name="enabled" type="checkbox"> فعال‌کردن پیشرفت روی این دستگاه</label>
+  <div class="practice-fields"><label>سطح هدف<select class="input" name="level"><option>A1</option><option>A2</option><option>B1</option><option>B1+</option></select></label>
+  <label>هدف هفتگی<select class="input" name="goal"><option value="1">۱ منبع</option><option value="3">۳ منبع</option><option value="5">۵ منبع</option><option value="7">۷ منبع</option></select></label></div>
+  <div class="practice-actions"><button type="submit" class="primary-btn">ذخیرهٔ تنظیمات</button><button type="button" class="soft-btn" id="clearPractice">پاک‌کردن دادهٔ این تمرین</button></div>
+ </form>
+ <p role="status" id="practiceProgressStatus"></p>
+ <div id="practiceSummary" hidden><label for="weeklyProgress" id="weeklyLabel"></label><progress id="weeklyProgress" value="0" max="3"></progress>
+  <h3>فهرستِ برای بعد</h3><ul id="savedPracticeResources"></ul></div>
+ <div class="practice-actions"><a class="soft-btn" href="media.html?mode=watch">مرور فیلم و سریال و کارتون</a><a class="soft-btn" href="media.html?mode=listen">مرور پادکست و آهنگ</a><a class="soft-btn" href="reader.html">مطالعه و مرور واژه‌ها</a></div>
+</section>
+<section class="neo-card page-card practice-section" aria-labelledby="voice-title">
+ <h2 id="voice-title">تمرین صوتی شخصی</h2>
+ <p>می‌توانی متن دلخواهت را با صدای آلمانیِ نصب‌شدهٔ دستگاه بشنوی و پاسخ خودت را ضبط و دوباره گوش کنی. صدای ضبط‌شده ارسال یا ذخیره نمی‌شود. این بخش نمره یا بازخورد هوش مصنوعی نمی‌دهد.</p>
+ <label for="practiceVoiceText">متن آلمانیِ دلخواه (اختیاری)</label>
+ <textarea class="input" id="practiceVoiceText" lang="de" dir="ltr" maxlength="400" rows="3"></textarea>
+ <div class="practice-actions"><button type="button" class="soft-btn" id="runPracticeSpeech">خواندن متن با صدای دستگاه</button><button type="button" class="soft-btn" id="stopPracticeSpeech" disabled>توقف پخش متن</button></div>
+ <div class="practice-actions"><button type="button" class="primary-btn" id="practiceRecord">شروع ضبط (حداکثر ۳۰ ثانیه)</button><button type="button" class="soft-btn" id="practiceStop" disabled>پایان ضبط</button><button type="button" class="soft-btn" id="practiceDiscard" hidden>حذف ضبط</button></div>
+ <p id="practiceVoiceStatus" role="status"></p><audio id="practiceAudio" controls hidden aria-label="بازپخش صدای خودم"></audio>
+</section>
+<footer class="footer">Lexipfad</footer>
+</main><nav class="mobile-bottom-nav" aria-label="ناوبری موبایل"></nav>
+<script src="assets/runtime-config.js"></script><script src="assets/vendor/supabase-js-2.117.2.js"></script><script src="data/content.js"></script><script src="assets/app.js"></script><script src="assets/backend.js"></script><script src="assets/site-ui.js"></script><script src="assets/practice-state.js"></script><script src="assets/page-practice.js"></script></body></html>

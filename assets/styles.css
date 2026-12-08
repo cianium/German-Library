@@ -382,3 +382,24 @@ html[data-theme="dark"] .eyebrow-dot{background:#e0ab79}
 .reader-text [data-word] {cursor:pointer;text-decoration:underline dotted;text-underline-offset:.18em;}
 .reader-tools {display:flex;flex-wrap:wrap;gap:.45rem;}
 #wordList {display:flex;flex-wrap:wrap;gap:.45rem;padding:0;list-style:none;}
+
+/* Learner controls use the existing Lexipfad colors and spacing. */
+.practice-section{display:grid;gap:12px}
+.practice-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.practice-actions>:is(a,button){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.practice-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+.practice-fields label{display:grid;gap:6px}
+.practice-opt{display:flex;align-items:center;gap:8px;min-height:44px}
+.practice-section audio,.practice-section progress{width:min(100%,36rem)}
+.practice-section textarea{resize:vertical;min-height:90px}
+.media-action-box{display:flex;flex-wrap:wrap;gap:6px;padding:.4rem .3rem}
+.media-action-box button{min-height:44px;white-space:normal}
+.media-action-box button[aria-pressed=true]{border-width:2px;font-weight:700}
+.practice-section [hidden]{display:none!important}
+
+.media-track-slot{scroll-snap-align:start;min-width:0;display:grid;grid-template-rows:1fr auto}
+.media-track-slot>.resource-card{min-width:0}
+.media-practice-actions{margin-block:12px}
+
+.practice-question{min-width:0;border:1px solid var(--line);border-radius:14px;padding:12px;overflow-wrap:anywhere}
+.practice-question audio{max-width:100%}

@@ -3,6 +3,8 @@ Allow: /
 Disallow: /admin.html
 Disallow: /login.html
 Disallow: /profile.html
+Disallow: /practice.html
+Disallow: /placement.html
 Disallow: /article-studio.html
 Disallow: /article-preview.html
 Disallow: /api/

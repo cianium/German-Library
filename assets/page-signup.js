@@ -1,23 +1,46 @@
 GL.boot(()=>{
- const form=document.getElementById('signupForm'),notice=document.getElementById('signupNotice');
+ const form=document.getElementById('signupForm'),notice=document.getElementById('signupNotice'),resend=document.getElementById('resendSignup');
  const next=GL.qs('next')==='author-request.html'?'author-request.html':'profile.html';
  const login=document.querySelector('[data-signup-login]');
- if(login)login.href='login.html?next='+encodeURIComponent(next);
+ const loginPath='login.html?next='+encodeURIComponent(next);
+ const redirect=new URL(loginPath,location.href);redirect.searchParams.set('confirmation','1');
+ if(login)login.href=loginPath;
+ const generic='اگر این ایمیل برای ثبت‌نام قابل استفاده است، لینک تأیید را در ایمیل بررسی کن و بعد وارد شو.';
+ const show=text=>{notice.classList.remove('hidden');notice.textContent=text;};
+ let pendingEmail='',resendTimer=0,resendBusy=false;
+ const cooldown=()=>{
+   clearTimeout(resendTimer);resend.disabled=true;
+   resendTimer=setTimeout(()=>{resend.disabled=false;},30000);
+ };
+ if(!GLBackend.configured()){
+   show('سرویس ثبت‌نام هنوز پیکربندی نشده است.');
+   form.querySelectorAll('input,button').forEach(el=>{el.disabled=true;});
+ }
  form.addEventListener('submit',async e=>{
    e.preventDefault();
    const button=form.querySelector('button[type=submit]');
-   button.disabled=true;notice.classList.remove('hidden');notice.textContent='در حال ساخت حساب…';
+   if(button.disabled||resendBusy||!GLBackend.configured())return;
+   const name=form.elements.displayName.value.trim();
+   const email=form.elements.email.value.trim();
+   if(!name){show('نام نمایشی را وارد کن.');form.elements.displayName.focus();return;}
+   button.disabled=true;resend.disabled=true;show('در حال ساخت حساب…');
+   let navigating=false;
    try{
-     if(!GLBackend.configured()){notice.textContent='سرویس ثبت‌نام هنوز پیکربندی نشده است.';return;}
-     const name=form.displayName.value.trim();
-     const data=await GLBackend.signUp(form.email.value.trim(),form.password.value,name);
+     const data=await GLBackend.signUp(email,form.elements.password.value,name,redirect.href);
      if(data.session&&data.user){
-       if(name){try{await GLBackend.getClient().from('profiles').update({display_name:name}).eq('id',data.user.id);}catch{/* profile can use the auth display-name metadata */}}
-       location.replace(next);return;
+       if(name){try{await GLBackend.getClient().from('profiles').update({display_name:name}).eq('id',data.user.id);}catch{/* fallback is auth display-name metadata */}}
+       navigating=true;location.replace(next);return;
      }
-     notice.textContent='اگر این ایمیل برای ثبت‌نام قابل استفاده است، لینک تأیید را در ایمیل بررسی کن و بعد وارد شو.';
-     form.reset();
-   }catch{notice.textContent='ثبت‌نام انجام نشد. اطلاعات و اتصال را بررسی کن و دوباره تلاش کن.';}
-   finally{button.disabled=false;}
+     pendingEmail=email;show(generic);form.elements.password.value='';
+     resend.classList.remove('hidden');cooldown();
+   }catch{pendingEmail='';resend.classList.add('hidden');show('ثبت‌نام انجام نشد. اطلاعات و اتصال را بررسی کن و دوباره تلاش کن.');}
+   finally{if(!navigating)button.disabled=false;}
+ });
+ resend.addEventListener('click',async ()=>{
+   if(resend.disabled||resendBusy||!pendingEmail||!GLBackend.configured())return;
+   resendBusy=true;resend.disabled=true;show('در حال درخواست دوبارهٔ لینک…');
+   try{await GLBackend.resendSignup(pendingEmail,redirect.href);show(generic);}
+   catch{show('ارسال دوباره اکنون ممکن نیست. کمی بعد دوباره تلاش کن یا پوشهٔ هرزنامه را بررسی کن.');}
+   finally{resendBusy=false;cooldown();}
  });
 });

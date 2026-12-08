@@ -53,13 +53,19 @@ with sync_playwright() as pw:
         if existing:
             page.evaluate("""saved={id:'fixture-article',title:'Deutsche Grammatik B1', slug:'grammatik-b1',
                 author_id:'fixture-author',author_name:'Fixture Author',locale:'de',status:'needs_changes',
-                revision:4,updated_at:'2026-12-08T10:00:00Z',body_html:'<p>Text</p>'}""")
+                revision:4,updated_at:'2026-12-08T10:00:00Z',excerpt:'Zusammenfassung',body_html:'<p>Ein hilfreicher Einführungstext für Deutschlernende.</p>'}""")
         page.add_script_tag(content=STUDIO)
         if existing:
             page.locator('[data-edit-id]').click()
         else:
             page.locator('#newArticle').click()
             page.locator('#articleTitle').fill('Deutsche Grammatik B1')
+            page.locator('#studioTabPublish').click()
+            page.locator('#submitForReview').click()
+            expect(page.locator('#studioNotice')).to_contain_text('خلاصه را پیش از ارسال')
+            assert page.evaluate('attempts.length') == 0
+            expect(page.locator('#articleExcerpt')).to_be_focused()
+            page.locator('#articleExcerpt').fill('Zusammenfassung')
             page.locator('#articleBody').fill('Ein Einführungstext für Deutschlernende.')
         page.locator('#studioTabPublish').click()
         page.evaluate('failReview=true')
@@ -76,5 +82,57 @@ with sync_playwright() as pw:
         assert page.evaluate('attempts') == expected
         assert page.evaluate('saved.revision') == (5 if existing else 1)
         page.close()
+    page = browser.new_page(viewport={'width': 390, 'height': 844})
+    url = 'http://127.0.0.1:19099/article-studio.html'
+    page.route('**/*', lambda route: route.fulfill(content_type='text/html', body=HTML)
+               if route.request.url == url else route.abort())
+    page.add_init_script(MOCK)
+    page.on('dialog', lambda dialog: dialog.accept())
+    def start_author(account='fixture-author', baseline=None):
+        page.goto(url)
+        if account != 'fixture-author':
+            page.evaluate("id=>{GLBackend.refreshAuth=async()=>({user:{id,email:'second@example.test'},role:'author'})}", account)
+        if baseline:
+            page.evaluate('record=>{saved=record}', baseline)
+        page.add_script_tag(content=STUDIO)
+        if baseline:
+            page.locator('[data-edit-id]').click()
+        else:
+            page.locator('#newArticle').click()
+    start_author()
+    page.locator('#articleTitle').fill('Eine wichtige ungespeicherte Notiz')
+    page.locator('#articleBody').fill('Dieser Entwurf bleibt in diesem Tab erhalten.')
+    page.locator('#backToList').click()
+    page.wait_for_timeout(1900)
+    assert page.evaluate('attempts.length') == 0
+    start_author('different-author')
+    expect(page.locator('#draftRecoveryPanel')).to_be_hidden()
+    start_author()
+    expect(page.locator('#draftRecoveryPanel')).to_be_visible()
+    page.locator('#restoreDraftCopy').click()
+    expect(page.locator('#articleTitle')).to_have_value('Eine wichtige ungespeicherte Notiz')
+    expect(page.locator('#articleBody')).to_have_text('Dieser Entwurf bleibt in diesem Tab erhalten.')
+    page.wait_for_timeout(1900)
+    assert page.evaluate('attempts.length') == 0
+    page.locator('#saveArticle').click()
+    expect(page.locator('#saveState')).to_contain_text('ذخیره شد')
+    assert page.evaluate("sessionStorage.getItem('lexipfad:studio-draft:fixture-author:new')") is None
+    record={'id':'fixture-article','title':'Gespeicherte Fassung','slug':'gespeichert','author_id':'fixture-author',
+            'author_name':'Fixture Author','body_html':'<p>Eine Fassung mit wirklichem Text.</p>','excerpt':'Zusammenfassung',
+            'locale':'de','status':'draft','revision':7,'updated_at':'2026-12-08T10:00:00Z'}
+    start_author(baseline=record)
+    page.locator('#articleBody').fill('Ein weiterer noch nicht gespeicherter Text.')
+    page.locator('#backToList').click()
+    start_author(baseline={**record,'revision':8,'body_html':'<p>Neue Serverfassung.</p>'})
+    expect(page.locator('#draftRecoveryMessage')).to_contain_text('نسخهٔ سرور تغییر کرده است')
+    page.locator('#restoreDraftCopy').click()
+    expect(page.locator('#articleBody')).to_have_text('Ein weiterer noch nicht gespeicherter Text.')
+    page.wait_for_timeout(1900)
+    assert page.evaluate('attempts.length') == 0
+    page.locator('#saveArticle').click()
+    expect(page.locator('#saveState')).to_contain_text('ذخیره شد')
+    assert page.evaluate('attempts[0].filters.revision') == 8
+    page.close()
+    print('Article Studio draft recovery QA PASS: return, account isolation, stale-server warning, no implicit write')
     browser.close()
 print('Article Studio review QA PASS: one write, guarded revision, failed attempt unchanged, no late autosave')
