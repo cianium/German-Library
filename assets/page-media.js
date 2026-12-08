@@ -11,6 +11,7 @@ GL.boot(()=>{
   const modes={watch:['Film','Series','Cartoon'],listen:['Podcast','Music']};
   const normalize=text=>String(text??'').normalize('NFC').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/‌/g,' ').replace(/\s+/g,' ').trim();
   const number=new Intl.NumberFormat('fa-IR');
+  const intro=byId('mediaIntro'),allIntro=intro?.textContent||'';
   const originalTypeOptions=[...type.options];
   let mode=null, allowed=GL.MEDIA_TYPES;
   const shelfScrollPositions=()=>new Map([...shelves.querySelectorAll('.media-horizontal-grid')].map(list=>[list.id,list.scrollLeft]));
@@ -27,6 +28,7 @@ GL.boot(()=>{
     savedBox.checked=params.get('view')==='saved';
     completedBox.checked=params.get('view')==='completed';
     document.querySelector('main h1').textContent=mode==='watch'?'تماشا به آلمانی':mode==='listen'?'شنیدن به آلمانی':'رسانه و مطالعه';
+    if(intro)intro.textContent=mode==='watch'?'فیلم، سریال و کارتون را بر اساس سطح و دسته پیدا کن.':mode==='listen'?'پادکست و آهنگ را بر اساس سطح و دسته پیدا کن.':allIntro;
   }
   function applyParams(url,{includeKind=true, includeView=true}={}){
     const filters={kind:includeKind?type.value:'',level:level.value,q:search.value.trim(),
