@@ -18,7 +18,7 @@ for(const marker of ['editorTableDialog','imageCaption','linkInternal','linkExte
 
 const expected="[['index.html','home','خانه'],['levels.html','levels','سطوح'],['books.html','library','کتابخانه'],['media.html','media','رسانه'],['articles','articles','مقالات']]";
 assert(nav.includes(expected),'primary navigation has five v3.3 destinations in order');
-assert(nav.includes("?'articles':'home'"),'article pages activate articles destination');
+assert(nav.includes("location.pathname.startsWith('/articles')?'articles'"),'article pages activate desktop article destination');
 assert(read('../media.html').includes('href="articles"'),'Articles remain discoverable from Extras');assert(!nav.includes("+<a href=\"special.html\">منتخب‌ها</a>"),'desktop primary navigation stays limited to the five approved destinations');
 assert(read('../assets/styles.css').includes('.mobile-bottom-nav:not(.admin-mobile-nav),.desktop-nav{direction:ltr}'),'five destination order stays left-to-right in RTL pages');
 const migration=read('../backend/migrations/20261014_vnext_articles.sql');

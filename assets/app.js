@@ -4,7 +4,7 @@
   const LEVELS=['A1','A2','B1','B2','C1','C2'];
   const SKILLS=['Hören','Lesen','Grammatik','Wortschatz','Sprechen','Schreiben','Aussprache','Prüfung','Extra Practice'];
   const COLLECTIONS=['level','special','library','media'];
-  const MEDIA_TYPES=['Film','Series','Podcast','Article'];
+  const MEDIA_TYPES=['Film','Series','Cartoon','Podcast','Music','Article'];
   const BOOK_TYPES=['Kursbuch','Arbeitsbuch','Book'];
   const BOOK_CATEGORIES=['Lehrwerk','Arbeitsbuch','Grammatik','Wortschatz','Sprechen','Hören','Lesen','Schreiben','Aussprache','Prüfung','Sonstige'];
   const BOOK_CATEGORY_LABELS={Lehrwerk:'کتاب درسی',Arbeitsbuch:'کتاب کار',Grammatik:'دستور زبان',Wortschatz:'واژگان',Sprechen:'مکالمه',Hören:'شنیداری',Lesen:'خواندن',Schreiben:'نوشتن',Aussprache:'تلفظ',Prüfung:'آمادگی آزمون',Sonstige:'سایر کتاب‌ها'};
@@ -185,7 +185,7 @@
       if(resourceIds.has(r.id))errors.push(`Resource ID تکراری: ${r.id}`);resourceIds.add(r.id);
       if(!r.title)errors.push(`Resource بدون عنوان: ${r.id}`);
       if(r.status==='published'&&!r.courseId&&BOOK_TYPES.includes(r.type))errors.push(`${r.title||r.id}: فایل کتاب باید به Book Package متصل باشد`);
-      if(r.collection==='media'&&!MEDIA_TYPES.includes(r.type))errors.push(`${r.id}: رسانه باید Film، Series، Podcast یا Article باشد`);
+      if(r.collection==='media'&&!MEDIA_TYPES.includes(r.type))errors.push(`${r.id}: رسانه باید Film، Series، Cartoon، Podcast، Music یا Article باشد`);
       const course=r.courseId?getCourse(c,r.courseId):null;
       if(r.courseId&&!course)errors.push(`${r.title||r.id}: Course نامعتبر`);
       if(course){

@@ -22,7 +22,7 @@ with sync_playwright() as p:
         for nav_class in ('desktop-nav','mobile-bottom-nav'):
             assert page.locator(f'nav.{nav_class} > a').count()==5,f'{name}: {nav_class} must have five links'
         assert page.locator('nav.mobile-menu-panel a[href="/articles"]').count()==1,f'{name}: articles discoverable in menu'
-        assert page.locator('nav.mobile-bottom-nav a.active').count()==1,f'{name}: active tab unique'
+        assert page.locator('nav.mobile-bottom-nav a.active').count()==0,f'{name}: no unrelated mobile tab is selected for articles'
         for width in (320,390,768,1024):
             page.set_viewport_size({'width':width,'height':844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),f'{name}: overflow at {width}'

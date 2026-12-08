@@ -6,6 +6,7 @@
     levels:'<path d="M4 4h16v16H4zM4 10h16M10 4v16"/>',
     library:'<path d="M4 5v14M9 5v14M14 5v14M19 5v14M2 20h20"/>',
     media:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3Z"/>',
+    audio:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/>',
     articles:'<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v18H7.5A2.5 2.5 0 0 1 5 17.5z"/><path d="M5 6H3v14h14M9 7h7m-7 4h7m-7 4h5"/>',
     special:'<path d="m12 2 2.8 6.2L22 9l-5.2 4.7 1.5 7.3L12 17.4 5.7 21l1.5-7.3L2 9l7.2-.8z"/>',
     dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -24,10 +25,12 @@
   document.querySelectorAll('.header-actions').forEach(box=>{if(box.querySelector('[data-theme-toggle]'))return;const b=document.createElement('button');b.type='button';b.className='icon-btn theme-toggle';b.dataset.themeToggle='';box.prepend(b);b.addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'))});
   applyTheme(document.documentElement.dataset.theme);
   const navItems=[['index.html','home','خانه'],['levels.html','levels','سطوح'],['books.html','library','کتابخانه'],['media.html','media','رسانه'],['articles','articles','مقالات']];
+  const bottomItems=[['index.html','home','خانه'],['media.html?mode=watch','media','تماشا'],['media.html?mode=listen','audio','شنیدن'],['books.html','library','کتابخانه'],['profile.html','user','پروفایل']];
   const current=location.pathname.split('/').pop()||'index.html';
   const workspacePages=new Set(['admin.html','article-studio.html','article-preview.html','login.html','signup.html','author-request.html','reset-password.html']);
   const isWorkspace=workspacePages.has(current);
-  const activeKey=['levels.html','level.html','resources.html','resource.html','roadmap.html'].includes(current)?'levels':current==='media.html'?'media':current==='books.html'||current==='course.html'||current==='special.html'?'library':current==='articles'||current==='article.html'||location.pathname.startsWith('/articles')?'articles':'home';
+  const activeKey=['levels.html','level.html','resources.html','resource.html','roadmap.html'].includes(current)?'levels':current==='media.html'?'media':current==='books.html'||current==='course.html'||current==='special.html'||current==='reader.html'?'library':current==='articles'||current==='article.html'||location.pathname.startsWith('/articles')?'articles':current==='profile.html'?'user':current==='index.html'?'home':'';
+  const mobileKey=current==='media.html'&&new URLSearchParams(location.search).get('mode')==='listen'?'audio':activeKey;
   if(!isWorkspace){
     document.body.classList.add('public-page');
     document.querySelectorAll('.header-actions').forEach(box=>{
@@ -36,16 +39,16 @@
       search.innerHTML=svg('search');search.setAttribute('aria-label','جست‌وجوی منابع');search.title='جست‌وجوی منابع';
       if(!box.querySelector('[data-account-link]')){const account=document.createElement('a');account.className='icon-btn public-account-link';account.dataset.accountLink='';account.innerHTML=svg('user');box.insertBefore(account,box.querySelector('.mobile-menu')||null)}
     });
-    const updateAccount=()=>{const role=window.GLBackend?.currentRole?.()||'guest',staff=['admin','editor','author'].includes(role);document.querySelectorAll('[data-account-link]').forEach(a=>{a.href=staff?(role==='author'?'article-studio.html':'admin.html'):'login.html';a.setAttribute('aria-label',staff?'ورود به فضای کاری':'ورود به حساب');a.title=a.getAttribute('aria-label')})};
+    const updateAccount=()=>{document.querySelectorAll('[data-account-link]').forEach(a=>{a.href='profile.html';a.setAttribute('aria-label','پروفایل کاربر');a.title=a.getAttribute('aria-label')})};
     updateAccount();document.addEventListener('gl:auth-changed',updateAccount);
     if(window.visualViewport){const syncKeyboard=()=>document.body.classList.toggle('keyboard-open',window.visualViewport.height<window.innerHeight*.72);window.visualViewport.addEventListener('resize',syncKeyboard);window.visualViewport.addEventListener('scroll',syncKeyboard);syncKeyboard()}
   }
   document.querySelectorAll('.mobile-bottom-nav:not(.admin-mobile-nav)').forEach(nav=>{
     nav.classList.add('floating-glass-nav');
-    nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
+    nav.innerHTML=bottomItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
   });
   document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
-  document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')+'<a href="special.html">منتخب‌های ویژه</a>'});
+  document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')+'<a href="profile.html">پروفایل</a><a href="special.html">منتخب‌های ویژه</a>'});
   const socialLink=(url,icon,label)=>url
     ?`<a class="footer-social-link" href="${GL.esc(url)}" target="_blank" rel="noopener noreferrer">${svg(icon)}<span>${label}</span></a>`
     :`<span class="footer-social-link is-disabled" aria-disabled="true" title="نشانی رسمی هنوز ثبت نشده">${svg(icon)}<span>${label}</span></span>`;

@@ -1,1 +1,26 @@
-GL.boot(()=>{const form=document.getElementById('loginForm'),msg=document.getElementById('message'),demo=document.getElementById('demoNotice'),rawNext=GL.qs('next')||'',next=/^[a-z0-9_-]+\.html(?:\?[^#]*)?$/i.test(rawNext)?rawNext:'admin.html';if(!GLBackend.configured()){demo.classList.remove('hidden');const local=GLBackend.demoAllowed();demo.textContent=local?'Demo Mode محلی فعال است؛ برای تست مستقیم Admin را باز کن. برای ورود واقعی، Supabase را تنظیم کن.':'Backend مدیریت تنظیم نشده است؛ ورود روی Hosting تا اتصال Supabase غیرفعال است.';if(!local){form.querySelectorAll('input,button').forEach(el=>el.disabled=true)}}form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type=submit]');button.disabled=true;msg.textContent='در حال ورود…';try{await GLBackend.signIn(form.email.value.trim(),form.password.value);if(!GLBackend.isStaff()&&next!=='author-request.html'){msg.textContent='این حساب Role مدیریتی ندارد. برای درخواست نویسندگی از پیوند درخواست استفاده کن.';return}location.href=next}catch(err){msg.textContent=err.message||'ورود ناموفق بود.'}finally{button.disabled=false}}});
+GL.boot(()=>{
+  const form=document.getElementById('loginForm'),msg=document.getElementById('message'),notice=document.getElementById('demoNotice');
+  const requested=GL.qs('next');
+  const routes=new Set(['profile.html','admin.html','article-studio.html','author-request.html']);
+  const next=routes.has(requested)?requested:'profile.html';
+  const staffPage=next==='admin.html'||next==='article-studio.html';
+  if(staffPage)document.querySelector('main h1').textContent='ورود به فضای کاری';
+  if(!GLBackend.configured()){
+    notice.classList.remove('hidden');
+    notice.textContent=GLBackend.demoAllowed()?'ورود واقعی در پیش‌نمایش تنظیم نشده است.':'سرویس ورود هنوز پیکربندی نشده است.';
+    form.querySelectorAll('input,button').forEach(el=>el.disabled=true);
+  }
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const button=form.querySelector('button[type=submit]');
+    button.disabled=true;msg.textContent='در حال ورود…';
+    try{
+      const {user,role}=await GLBackend.signIn(form.email.value.trim(),form.password.value);
+      if(!user)throw new Error('Missing session');
+      if(staffPage&&!['admin','editor','author'].includes(role)){location.replace('profile.html?notice=workspace');return;}
+      if(next==='admin.html'&&role==='author'){location.replace('article-studio.html');return;}
+      location.replace(next);
+    }catch{msg.textContent='ورود انجام نشد. ایمیل، رمز عبور یا وضعیت اتصال را بررسی کن.';}
+    finally{button.disabled=false;}
+  });
+});

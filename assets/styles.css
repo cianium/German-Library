@@ -376,3 +376,9 @@ html[data-theme="dark"] .eyebrow-dot{background:#e0ab79}
   body.studio-keyboard-open .rich-toolbar{top:0}
 }
 @media(prefers-reduced-transparency:reduce){.studio-mobile-nav{background:var(--surface)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+
+/* Lexipfad study entry; use the existing cards and theme tokens. */
+.reader-text {font-size:clamp(1.05rem,3vw,1.35rem);line-height:1.9;overflow-wrap:anywhere;white-space:normal;}
+.reader-text [data-word] {cursor:pointer;text-decoration:underline dotted;text-underline-offset:.18em;}
+.reader-tools {display:flex;flex-wrap:wrap;gap:.45rem;}
+#wordList {display:flex;flex-wrap:wrap;gap:.45rem;padding:0;list-style:none;}
