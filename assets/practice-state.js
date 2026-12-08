@@ -4,10 +4,11 @@
  const levels=['A1','A2','B1','B1+'];
  const defaults=()=>({enabled:false,level:'A2',goal:3,saved:[],completed:[]});
  const safeId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9_-]{0,127}$/i.test(id)&&!['constructor','prototype'].includes(id);
- const scope=()=>{const id=window.GLBackend?.currentUser()?.id;return typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)?'user:'+id.toLowerCase():'local';};
+ const scope=()=>{const user=window.GLBackend?.currentUser?.();if(!user)return'local';const id=user.id;return typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)?'user:'+id.toLowerCase():null;};
  const key=(slot=scope())=>prefix+slot;
  function load(slot=scope()){
    const baseline=defaults();
+   if(!slot||slot!==scope())return baseline;
    try{
     const raw=JSON.parse(localStorage.getItem(key(slot))||'null');
     if(!raw?.enabled)return baseline;
@@ -17,7 +18,7 @@
    }catch{return baseline;}
  }
  function persist(data,slot){try{
-    if(slot!==scope())return false;
+    if(!slot||slot!==scope())return false;
     localStorage.setItem(key(slot),JSON.stringify(data));
     document.dispatchEvent(new CustomEvent('lex:practice-changed'));
     return true;
@@ -28,7 +29,7 @@
    return persist({...load(slot),enabled:true,level,goal},slot);
  }
  function clear(slot=scope()){try{
-   if(slot!==scope())return false;
+   if(!slot||slot!==scope())return false;
    localStorage.removeItem(key(slot));
    document.dispatchEvent(new CustomEvent('lex:practice-changed'));
    return true;

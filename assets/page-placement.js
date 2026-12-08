@@ -1,63 +1,93 @@
 (()=>{
+ const displayCount=new Intl.NumberFormat('fa-IR',{useGrouping:false}).format;
  'use strict';
  const $=id=>document.getElementById(id);
  const status=$('placementStatus'),start=$('placementStart'),form=$('placementAttempt'),result=$('placementResult'),level=$('placementLevel'),questionList=$('placementQuestions');
- const startButton=start.querySelector('button'),scoreButton=form.querySelector('button');
+ const startButton=start.querySelector('button'),scoreButton=form.querySelector('button'),cancel=$('placementCancel'),retry=$('placementRetry'),answerStatus=$('placementAnswered');
  let active=null,busy=false;
+ const levels=['A1','A2','B1','B1+'];
  const labels={reading:'خواندن',listening:'شنیدن'};
  const element=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
  const call=async(body)=>{
-   const response=await fetch('/api/placement',body?{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body)}:{cache:'no-store'});
-   if(!response.ok)throw Error('Request failed');return response.json();
+   const response=await fetch('/api/placement',{...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),cache:'no-store',signal:AbortSignal.timeout?.(15000)});
+   if(!response.ok){const error=Error('Request failed');error.status=response.status;throw error;}
+   return response.json();
  };
- async function initialize(){
+ async function initialize(focus=false){
+   if(busy)return;busy=true;retry.hidden=true;start.hidden=true;
+   status.textContent='در حال بررسی آزمون‌های موجود…';
    try{
     const options=await call();
     if(options.enabled!==true||!Array.isArray(options.levels)||!options.levels.length){status.textContent='سنجش هنوز فعال نیست؛ برای شروع به بانک سؤالِ بازبینی‌شده نیاز دارد.';return;}
-    level.replaceChildren(...options.levels.filter(l=>['A1','A2','B1','B1+'].includes(l)).map(l=>element('option',l)));
+    level.replaceChildren(...levels.filter(l=>options.levels.includes(l)).map(l=>element('option',l)));
     start.hidden=level.options.length===0;status.textContent=start.hidden?'آزمون معتبری در دسترس نیست.':'سطح مورد نظرت را انتخاب کن.';
-   }catch{status.textContent='سرویس سنجش در دسترس نیست. بعداً دوباره تلاش کن.';}
+    if(focus&&!start.hidden)level.focus();
+   }catch{status.textContent='سرویس سنجش در دسترس نیست. دوباره تلاش کن.';retry.hidden=false;if(focus)retry.focus();}
+   finally{busy=false;}
+ }
+ function back(message='سطح مورد نظرت را انتخاب کن.'){
+   active=null;form.hidden=true;questionList.replaceChildren();answerStatus.textContent='';result.hidden=true;start.hidden=false;
+   status.textContent=message;level.focus();
+ }
+ function answers(){return Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,Number(value)]));}
+ function progress(){
+   if(!active)return;
+   const value=displayCount(Object.keys(answers()).length)+' از '+displayCount(active.questions.length)+' سؤال پاسخ داده شده';
+   if(answerStatus.textContent!==value)answerStatus.textContent=value;
  }
  start.addEventListener('submit',async e=>{
-   e.preventDefault();if(busy)return;busy=true;startButton.disabled=true;status.textContent='در حال آماده‌سازی…';
+   e.preventDefault();if(busy||!levels.includes(level.value))return;busy=true;startButton.disabled=true;status.textContent='در حال آماده‌سازی…';
    try{
     const data=await call({action:'start',level:level.value});
-    if(typeof data.attempt!=='string'||!Array.isArray(data.questions)||data.questions.length<4)throw Error('Bad response');
-    active=data;questionList.replaceChildren();
+    if(typeof data.attempt!=='string'||!data.attempt||data.attempt.length>4096||data.level!==level.value||!Array.isArray(data.questions)||data.questions.length<4||data.questions.length>8)throw Error('Bad response');
+    const seen=new Set(),sections=[];
     for(const [index,q] of data.questions.entries()){
+     if(!q||!Object.hasOwn(labels,q.skill)||typeof q.id!=='string'||!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(q.id)||seen.has(q.id)||typeof q.question!=='string'||!q.question.trim()||!Array.isArray(q.options)||q.options.length!==4||!q.options.every(t=>typeof t==='string'&&t.trim()))throw Error('Bad question');
+     seen.add(q.id);
      const field=element('fieldset');field.className='practice-question';
-     field.append(element('legend',`${GL.num(index+1)}. ${labels[q.skill]||''}`));
-     if(typeof q.passage==='string'){const passage=element('p',q.passage);passage.dir='ltr';passage.lang='de';field.append(passage);}
-     if(typeof q.audio==='string'&&/^\/assets\/placement\/[a-zA-Z0-9_-]{1,100}\.(?:mp3|ogg|m4a|wav)$/.test(q.audio)){
-      const player=element('audio');player.src=q.audio;player.controls=true;player.preload='none';player.setAttribute('aria-label','صوت سؤال '+GL.num(index+1));field.append(player);
+     const legend=element('legend');legend.append(element('span',displayCount(index+1)+'. '+labels[q.skill]));
+     const prompt=element('span',q.question);prompt.dir='auto';legend.append(prompt);field.append(legend);
+     if(q.skill==='reading'&&typeof q.passage==='string'){const passage=element('p',q.passage);passage.dir='ltr';passage.lang='de';field.append(passage);}
+     if(q.skill==='listening'&&typeof q.audio==='string'&&/^\/assets\/placement\/[a-zA-Z0-9_-]{1,100}\.(?:mp3|ogg|m4a|wav)$/.test(q.audio)){
+      const player=element('audio');player.src=q.audio;player.controls=true;player.preload='none';player.setAttribute('aria-label','صوت سؤال '+displayCount(index+1));field.append(player);
      }
-     const prompt=element('p',q.question);prompt.dir='auto';field.append(prompt);
      q.options.forEach((value,i)=>{
       const label=element('label'),input=element('input');label.className='practice-opt';input.type='radio';input.name=q.id;input.value=String(i);input.required=true;
       const option=element('span',value);option.dir='auto';label.append(input,option);field.append(label);
      });
-     questionList.append(field);
+     sections.push(field);
     }
-    start.hidden=true;form.hidden=false;status.textContent='به همهٔ سؤال‌ها پاسخ بده. زمان پاسخ‌دهی ۳۰ دقیقه است.';
+    active=data;questionList.replaceChildren(...sections);start.hidden=true;form.hidden=false;progress();
+    status.textContent='به همهٔ سؤال‌ها پاسخ بده. زمان پاسخ‌دهی ۳۰ دقیقه است.';
     questionList.querySelector('input')?.focus();
-   }catch{status.textContent='آزمون باز نشد. دوباره تلاش کن.';}
+   }catch{status.textContent='آزمون باز نشد. دوباره تلاش کن.';startButton.focus();}
    finally{busy=false;startButton.disabled=false;}
  });
+ form.addEventListener('change',progress);
  form.addEventListener('submit',async e=>{
-   e.preventDefault();if(!active||busy)return;busy=true;scoreButton.disabled=true;
+   e.preventDefault();if(!active||busy)return;
+   const response=answers();
+   if(Object.keys(response).length!==active.questions.length){status.textContent='پیش از محاسبه، به همهٔ سؤال‌ها پاسخ بده.';return;}
+   busy=true;scoreButton.disabled=true;cancel.disabled=true;form.setAttribute('aria-busy','true');status.textContent='در حال محاسبهٔ نتیجه…';
+   const fields=[...questionList.querySelectorAll('fieldset')];fields.forEach(field=>{field.disabled=true;});
    try{
-    const answers=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,Number(value)]));
-    const data=await call({action:'score',attempt:active.attempt,answers});
+    const data=await call({action:'score',attempt:active.attempt,answers:response});
+    if(data.testedLevel!==active.level)throw Error('Bad level');
     const rows=Object.entries(labels).map(([skill,label])=>{
-      const mark=data.results?.[skill];
-      if(!mark||!Number.isInteger(mark.correct)||!Number.isInteger(mark.total))throw Error('Bad score');
-      return element('li',`${label}: ${GL.num(mark.correct)} از ${GL.num(mark.total)} پاسخ درست`);
+      const mark=data.results?.[skill],count=active.questions.filter(q=>q.skill===skill).length;
+      if(!mark||!Number.isInteger(mark.correct)||mark.correct<0||mark.correct>count||mark.total!==count)throw Error('Bad score');
+      return element('li',label+': '+displayCount(mark.correct)+' از '+displayCount(mark.total)+' پاسخ درست');
     });
-    $('placementScores').replaceChildren(...rows);status.textContent=`نتیجهٔ سطح انتخابی ${data.testedLevel} آماده است. این کارنامه معادل تعیین سطح رسمی نیست.`;
-    form.hidden=true;questionList.replaceChildren();active=null;result.hidden=false;result.focus();
-   }catch{status.textContent='نتیجه ثبت نشد. اگر زمان گذشته، صفحه را تازه کن و دوباره شروع کن.';}
-   finally{busy=false;scoreButton.disabled=false;}
+    $('placementScores').replaceChildren(...rows);status.textContent='نتیجهٔ سطح انتخابی '+data.testedLevel+' آماده است. این کارنامه معادل تعیین سطح رسمی نیست.';
+    form.hidden=true;questionList.replaceChildren();answerStatus.textContent='';active=null;result.hidden=false;result.focus();
+   }catch(error){
+    if(error.status===400)back('آزمون معتبر نیست یا زمان پاسخ‌گویی گذشته. دوباره شروع کن.');
+    else status.textContent='نتیجه محاسبه نشد. پاسخ‌ها هنوز اینجا هستند؛ دوباره تلاش کن.';
+   }
+   finally{busy=false;scoreButton.disabled=false;cancel.disabled=false;form.removeAttribute('aria-busy');fields.forEach(field=>{field.disabled=false;});}
  });
- $('placementRestart').addEventListener('click',()=>{result.hidden=true;start.hidden=false;status.textContent='سطح مورد نظرت را انتخاب کن.';level.focus();});
+ retry.addEventListener('click',()=>void initialize(true));
+ cancel.addEventListener('click',()=>{if(!busy&&(!Object.keys(answers()).length||window.confirm('با بازگشت، پاسخ‌های همین آزمون حذف می‌شوند. ادامه می‌دهی؟')))back();});
+ $('placementRestart').addEventListener('click',()=>back());
  void initialize();
 })();

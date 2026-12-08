@@ -403,3 +403,40 @@ html[data-theme="dark"] .eyebrow-dot{background:#e0ab79}
 
 .practice-question{min-width:0;border:1px solid var(--line);border-radius:14px;padding:12px;overflow-wrap:anywhere}
 .practice-question audio{max-width:100%}
+
+/* Customer navigation and discovery, using the existing Lexipfad tokens. */
+.learner-home-grid{display:grid;min-width:0;gap:12px}
+.learner-home-grid .home-hero{padding-block:26px 8px;max-width:none}
+.learner-home-grid .hero-desc{max-width:58ch}
+.learner-primary-actions{margin-top:16px}
+.learner-primary-actions a{min-height:44px}
+.learner-home-grid .home-search{margin-top:17px}
+.learner-home-grid .quick-links{margin-top:12px}
+.learner-hub{min-width:0;padding:16px;box-shadow:none}
+.learner-hub .eyebrow{margin:0}
+.learner-hub h2{margin:5px 0}
+.learner-hub p{margin:3px 0 12px;color:var(--text-soft)}
+.learner-hub-links{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.learner-hub-links a{position:relative;display:grid;align-content:center;gap:4px;min-height:64px;min-width:0;padding:8px;padding-inline-end:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);text-decoration:none}
+.learner-hub-links a:hover,.learner-hub-links a:focus-visible{border-color:var(--accent)}
+.learner-hub-links strong,.learner-hub-links small{overflow-wrap:anywhere;line-height:1.55}
+.learner-hub-links small{color:var(--text-soft)}
+.learner-hub-links a>span{position:absolute;inset-inline-end:7px;inset-block-start:5px;color:var(--accent-strong)}
+.learner-filters{display:grid;gap:10px;padding:12px;box-shadow:none}
+.learner-filters details>summary{cursor:pointer;min-height:44px;align-content:center;color:var(--text);font-weight:750}
+.learner-filters summary>span{margin-inline:6px;color:var(--accent-strong)}
+.learner-filter-grid{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.learner-results-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:7px 12px}
+.learner-results-line .filter-summary{margin:0}
+.library-skills{scroll-padding-inline:6px;padding-inline:3px}
+.library-skills button{min-height:44px;flex-shrink:0}
+@media(min-width:900px){
+ .learner-home-grid{grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);align-items:center;gap:34px;padding-block:22px}
+ .learner-home-grid .home-hero{padding-block:18px}
+ .learner-hub{padding:21px}
+ .learner-hub-links a{min-height:75px}
+}
+
+.detail-line dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+.detail-main .hero-actions [hidden]{display:none!important}
+.learner-results-line button:disabled{opacity:.55;cursor:not-allowed}

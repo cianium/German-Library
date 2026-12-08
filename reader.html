@@ -9,15 +9,15 @@
 <p id="readerStatus" role="status"></p></section>
 <section class="neo-card page-card" aria-labelledby="readerBook">
 <h2 id="readerBook"></h2>
-<p id="readerChapter" role="status"></p>
-<div class="reader-tools"><button id="readerPrev" class="soft-btn" type="button">فصل قبل</button> <button id="readerNext" class="soft-btn" type="button">فصل بعد</button> <button id="readerSpeak" class="soft-btn" type="button">خواندن صوتی از اینجا</button> <button id="readerStop" class="soft-btn" type="button">توقف صدا</button></div>
+<p id="readerChapter" role="status" tabindex="-1"></p>
+<div class="reader-tools"><button id="readerPrev" class="soft-btn" type="button">فصل قبل</button> <button id="readerNext" class="soft-btn" type="button">فصل بعد</button> <button id="readerSpeak" class="soft-btn" type="button">خواندن صوتی از اینجا</button> <button id="readerStop" class="soft-btn" type="button" disabled>توقف صدا</button></div>
 <div class="reader-tools reader-controls">
 <label for="readerSize">اندازهٔ متن</label><select id="readerSize" class="input"><option value="small">کوچک</option><option value="normal" selected>معمولی</option><option value="large">بزرگ</option></select>
 <label for="readerRate">سرعت صدا</label><select id="readerRate" class="input"><option value="0.75">آهسته</option><option value="1" selected>معمولی</option><option value="1.25">تند</option></select>
 <button id="readerPause" class="soft-btn" type="button" disabled>مکث</button>
 <button id="readerMark" class="soft-btn" type="button" disabled>ذخیرهٔ جای خواندن</button>
 </div><p id="readerAudioStatus" role="status"></p>
-<div id="readerText" class="reader-text ltr" data-size="normal" dir="ltr" lang="de"></div>
+<div id="readerText" class="reader-text ltr" aria-label="متن کتاب" aria-busy="false" data-size="normal" dir="ltr" lang="de"></div>
 </section>
 <section class="neo-card page-card" aria-labelledby="word-title"><h2 id="word-title">واژه در جمله</h2>
 <form id="wordSearch" class="auth-form"><div class="field"><label for="readerWord">واژهٔ آلمانی</label><input id="readerWord" class="input ltr" lang="de" maxlength="60" required></div><button class="soft-btn" type="submit">نمایش کارت واژه</button></form>
@@ -31,7 +31,7 @@
 <p id="dialogContextLabel">جملهٔ کتاب:</p>
 <blockquote id="dialogContext" lang="de" dir="ltr" aria-labelledby="dialogContextLabel"></blockquote>
 <div class="reader-tools"><button id="dialogSay" class="soft-btn" type="button">تلفظ واژه</button>
-<button id="dialogListen" class="soft-btn" type="button">شنیدن جمله</button>
+<button id="dialogListen" class="soft-btn" type="button">شنیدن جمله</button> <button id="dialogStop" class="soft-btn" type="button" disabled>توقف صدا</button>
 <button id="dialogSave" class="primary-btn" type="button">ذخیره برای مرور</button></div>
 <p id="dialogAudioStatus" role="status"></p>
 <p>در صورت انتخاب لینک زیر، فقط واژهٔ انتخابی به واژه‌نامهٔ خارجی فرستاده می‌شود.</p>

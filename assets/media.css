@@ -1,0 +1,75 @@
+.media-page .media-mode,
+.media-page .media-categories {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.media-mode .soft-btn,
+.media-page .media-summary .soft-btn,
+.media-page .media-practice-actions .soft-btn {
+  min-block-size: 44px;
+}
+.media-mode [aria-current="page"],
+.media-action-box [aria-pressed="true"] {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  font-weight: 800;
+}
+.media-page :is(a, button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+.media-page .media-shelf .section-head,
+.media-page .media-summary,
+.media-page .media-practice-actions,
+.media-page .media-views,
+.media-page .media-shelf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.media-page .media-summary,
+.media-page .media-shelf .section-head {
+  justify-content: space-between;
+}
+.media-page .media-views label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.media-page .media-views input {
+  inline-size: 18px;
+  block-size: 18px;
+  accent-color: var(--accent-strong);
+}
+.media-page .media-horizontal-grid {
+  margin: 0;
+  list-style: none;
+  padding-inline: 5px;
+  grid-auto-columns: min(84vw, 100%);
+  scroll-padding-inline: 5px;
+}
+.media-page .media-track-slot { min-inline-size: 0; }
+.media-page .resource-main h3,
+.media-page .resource-main p,
+.media-page .resource-provider { overflow-wrap: anywhere; }
+.media-page .media-shelf-controls button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 4px 10px;
+}
+.media-page .media-shelf-controls button[aria-disabled="true"] {
+  opacity: .58;
+  cursor: default;
+}
+@media (min-width: 680px) {
+  .media-page .media-horizontal-grid { grid-auto-columns: 43%; }
+}
+@media (min-width: 1080px) {
+  .media-page .media-horizontal-grid { grid-auto-columns: 31%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-page .media-horizontal-grid { scroll-behavior: auto; }
+}

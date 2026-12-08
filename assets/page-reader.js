@@ -28,7 +28,7 @@ try{
   each(pointKey,([id,point])=>{if(/^(sample-v1|[a-f0-9]{64})$/.test(id)&&Array.isArray(point)&&point.length===2&&point.every(n=>Number.isSafeInteger(n)&&n>=0))points.set(id,point);});
   each(progressKey,([id,i])=>{if(/^(sample-v1|[a-f0-9]{64})$/.test(id)&&Number.isInteger(i)&&i>=0&&i<280)progress.set(id,i);});
 }catch{/* Reopen with empty local progress when storage is invalid. */}
-let book=sample,pos=0,version=0,selected='',currentText=[],utterance,partIndex=0,dialogTrigger=null,audioToken=0;
+let book=sample,pos=0,version=0,selected='',currentText=[],utterance,partIndex=0,dialogTrigger=null,audioToken=0,audioInDialog=false,wordNodes=[],wordIndices=new Map();
 const dialog=$('wordDialog'),audioStatus=$('readerAudioStatus');
 const output=$('readerText'),notice=$('readerStatus');
 function updateWord(v){
@@ -73,7 +73,12 @@ function revealWord(word,origin=null){
   $('dialogSave').disabled=$('wordSave').disabled;
   if(!dialog.open){dialogTrigger=origin||document.activeElement;dialog.showModal();}
 }
-dialog.addEventListener('close',()=>{if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
+dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  if(audioInDialog)stopAudio();
+  const active=document.activeElement;
+  if(dialogTrigger?.isConnected&&(active===document.body||dialog.contains(active)))dialogTrigger.focus({preventScroll:true});
+});
 function rove(word){
   const previous=output.querySelector('[data-word][tabindex="0"]');
   if(previous&&previous!==word)previous.tabIndex=-1;
@@ -86,7 +91,7 @@ function setPoint(index){
   output.children[index]?.classList.add('current-paragraph');
   points.delete(book.id);
   points.set(book.id,[pos,index]);
-  try{localStorage.setItem(pointKey,JSON.stringify([...points].slice(-30)));}catch{}
+  try{localStorage.setItem(pointKey,JSON.stringify([...points].slice(-30)));return true;}catch{return false;}
 }
 function putWords(next){
   try{localStorage.setItem(storeKey,JSON.stringify(next));words=next;renderWords();}
@@ -117,13 +122,14 @@ function score(remembered){
   catch{notice.textContent='زمان مرور ذخیره نشد.';}
 }
 function renderWords(){
-  const rows=words.map(word=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='soft-btn';b.lang='de';b.textContent=word;b.onclick=()=>updateWord(word);li.append(b);return li;});
+  const rows=words.map(word=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='soft-btn';b.lang='de';b.textContent=word;b.onclick=()=>revealWord(word,b);li.append(b);return li;});
   $('wordList').replaceChildren(...rows);$('wordClear').hidden=!words.length;$('wordSave').disabled=!selected||words.includes(selected)||words.length>=250;renderDue();
 }
 function stopAudio(){
   audioToken++;
   window.speechSynthesis?.cancel();
-  utterance=null;
+  utterance=null;audioInDialog=false;
+  $('readerStop').disabled=true;$('dialogStop').disabled=true;
   $('readerPause').disabled=true;$('readerPause').textContent='مکث';
 }
 function speak(items,{continueBook=false,dialogMode=false}={}){
@@ -135,12 +141,13 @@ function speak(items,{continueBook=false,dialogMode=false}={}){
     return;
   }
   stopAudio();
+  audioInDialog=dialogMode;
   const version=audioToken,rate=Number($('readerRate').value)||1,first=partIndex;
   function play(row,offset=0){
     if(version!==audioToken)return;
     const source=items[row];
     if(!source){
-      utterance=null;$('readerPause').disabled=true;$('readerPause').textContent='مکث';
+      stopAudio();
       status.textContent=continueBook?'پایان خواندن این بخش.':'پخش پایان یافت.';return;
     }
     const remaining=source.slice(offset);
@@ -152,32 +159,37 @@ function speak(items,{continueBook=false,dialogMode=false}={}){
     utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=rate;
     utterance.onend=()=>offset+size<source.length?play(row,offset+size):play(row+1);
     utterance.onerror=()=>{if(version!==audioToken)return;stopAudio();status.textContent='پخش صدا انجام نشد.';};
-    $('readerPause').disabled=false;
+    $('readerStop').disabled=dialogMode;
+    $('dialogStop').disabled=!dialogMode;
+    $('readerPause').disabled=dialogMode;
     engine.speak(utterance);
   }
   play(0);
 }
-async function chapter(position,paragraph=0,{restore=false}={}){
+async function chapter(position,paragraph=0,{restore=false,announce=false}={}){
   const v=++version;
   stopAudio();audioStatus.textContent='';
   $('readerMark').disabled=true;
   $('readerNext').disabled=true;$('readerPrev').disabled=true;$('readerSpeak').disabled=true;
+  output.setAttribute('aria-busy','true');
   notice.textContent='در حال خواندن بخش…';
   try{
     const rows=await book.chapter(position);
     if(v!==version)return;
     const frag=document.createDocumentFragment();
+    wordNodes=[];wordIndices=new Map();
     for(const [index,text] of rows.entries()){
       const p=document.createElement('p');p.dataset.readerRow=String(index);
       for(const part of text.split(/(\p{L}[\p{L}\p{M}'’-]*)/u)){
         const word=term(part);
-        if(word){const span=document.createElement('span');span.dataset.word=word;span.tabIndex=-1;span.role='button';span.textContent=word;p.append(span);}else if(part)p.append(document.createTextNode(part));
+        if(word){const span=document.createElement('span');span.dataset.word=word;span.tabIndex=-1;span.role='button';span.textContent=word;wordIndices.set(span,wordNodes.length);wordNodes.push(span);p.append(span);}else if(part)p.append(document.createTextNode(part));
       }
       frag.append(p);
     }
     output.replaceChildren(frag);currentText=rows;pos=position;$('readerBook').textContent=book.title;
     $('readerChapter').textContent=`بخش ${position+1} از ${book.count}`;
     notice.textContent=rows.length?'':'متن قابل خواندن در این بخش پیدا نشد.';
+    if(announce)$('readerChapter').focus();
     if(rows.length){
       const index=Math.max(0,Math.min(rows.length-1,paragraph));
       setPoint(index);
@@ -188,16 +200,17 @@ async function chapter(position,paragraph=0,{restore=false}={}){
       try{localStorage.setItem(progressKey,JSON.stringify([...progress].slice(-30)));}catch{}
     }
   }catch{if(v===version){output.replaceChildren();currentText=[];notice.textContent='این بخش از EPUB قابل خواندن نیست.';}}
-  finally{if(v===version){$('readerPrev').disabled=position===0;$('readerNext').disabled=position+1>=book.count;$('readerSpeak').disabled=!currentText.length;pos=position;}}
+  finally{if(v===version){output.setAttribute('aria-busy','false');$('readerPrev').disabled=position===0;$('readerNext').disabled=position+1>=book.count;$('readerSpeak').disabled=!currentText.length;pos=position;}}
 }
 $('readerFile').onchange=async e=>{
  const input=e.target,file=input.files?.[0];if(!file)return;input.value='';
  const rev=++version;notice.textContent='در حال باز کردن فایل…';
- $('readerPrev').disabled=true;$('readerNext').disabled=true;
- try{const parsed=await openEpub(file);if(rev!==version)return;book=parsed;const [saved,paragraph]=points.get(book.id)||[progress.get(book.id)||0,0];await chapter(Math.min(saved,book.count-1),paragraph,{restore:true});}
- catch{if(rev===version){notice.textContent='EPUB باز نشد. یک EPUB متنی بدون قفل و کوچک‌تر از ۱۶ مگابایت انتخاب کن.';$('readerPrev').disabled=pos===0;$('readerNext').disabled=pos+1>=book.count;}}
+ stopAudio();audioStatus.textContent='';output.setAttribute('aria-busy','true');
+ $('readerPrev').disabled=true;$('readerNext').disabled=true;$('readerSpeak').disabled=true;$('readerMark').disabled=true;
+ try{const parsed=await openEpub(file);if(rev!==version)return;book=parsed;const [saved,paragraph]=points.get(book.id)||[progress.get(book.id)||0,0];await chapter(Math.min(saved,book.count-1),paragraph,{restore:true,announce:false});}
+ catch{if(rev===version){notice.textContent='EPUB باز نشد. یک EPUB متنی بدون قفل و کوچک‌تر از ۱۶ مگابایت انتخاب کن.';output.setAttribute('aria-busy','false');$('readerPrev').disabled=pos===0;$('readerNext').disabled=pos+1>=book.count;$('readerSpeak').disabled=!currentText.length;$('readerMark').disabled=!currentText.length;}}
 };
-$('readerPrev').onclick=()=>chapter(pos-1);$('readerNext').onclick=()=>chapter(pos+1);
+$('readerPrev').onclick=()=>chapter(pos-1,0,{announce:true});$('readerNext').onclick=()=>chapter(pos+1,0,{announce:true});
 $('readerSpeak').onclick=()=>speak(currentText.slice(partIndex),{continueBook:true});
 $('readerStop').onclick=()=>{stopAudio();audioStatus.textContent='صدا متوقف شد.';};
 $('readerPause').onclick=()=>{
@@ -215,8 +228,8 @@ $('readerMark').onclick=()=>{
     const gap=Math.max(0,rect.top-start,start-rect.bottom);
     if(gap<distance){nearest=row;distance=gap;}
   }
-  if(nearest)setPoint(Number(nearest.dataset.readerRow));
-  notice.textContent='جای خواندن: بند '+new Intl.NumberFormat('fa').format(partIndex+1)+'.';
+  const saved=setPoint(nearest?Number(nearest.dataset.readerRow):partIndex);
+  notice.textContent=saved?'جای خواندن ذخیره شد: بند '+new Intl.NumberFormat('fa').format(partIndex+1)+'.':'مرورگر اجازهٔ ذخیرهٔ جای خواندن را نداد.';
 };
 function readPrefs(){
   try{
@@ -236,6 +249,7 @@ $('wordSay').onclick=()=>speak([selected]);
 $('wordSave').onclick=saveSelected;
 $('dialogSay').onclick=()=>speak([selected],{dialogMode:true});
 $('dialogListen').onclick=()=>speak([$('dialogContext').textContent],{dialogMode:true});
+$('dialogStop').onclick=()=>{stopAudio();$('dialogAudioStatus').textContent='صدا متوقف شد.';};
 $('dialogSave').onclick=()=>{saveSelected();$('dialogSave').disabled=$('wordSave').disabled;};
 $('wordClear').onclick=()=>{if(window.confirm('واژه‌های ذخیره‌شده و زمان‌بندی مرور در این مرورگر پاک شوند؟')){
  putWords([]);if(!words.length){reviews.clear();try{localStorage.removeItem(reviewKey);}catch{}resetReview();renderDue();}
@@ -263,8 +277,7 @@ output.addEventListener('keydown',e=>{
   if(['Enter',' '].includes(e.key)){e.preventDefault();revealWord(word.dataset.word,word);return;}
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   e.preventDefault();
-  const words=[...output.querySelectorAll('[data-word]')];
-  const next=words[words.indexOf(word)+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)];
+  const next=wordNodes[wordIndices.get(word)+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)];
   if(next){rove(next);next.focus();}
 });
 const stopHold=()=>{clearTimeout(hold);start=null;};

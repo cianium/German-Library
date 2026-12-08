@@ -1,13 +1,57 @@
 GL.boot(()=>{
-  const c=GL.getContent(),search=document.getElementById('bookSearch'),level=document.getElementById('bookLevel'),type=document.getElementById('bookType'),list=document.getElementById('booksGrid'),count=document.getElementById('bookCount'),featured=document.getElementById('featuredBooks'),shelf=document.getElementById('booksShelves');
-  const types=GL.BOOK_CATEGORIES;
-  type.innerHTML='<option value="">همه دسته‌ها</option>'+types.map(t=>`<option value="${t}">${GL.BOOK_CATEGORY_LABELS[t]}</option>`).join('');
-  function render(){const q=search.value.trim().toLocaleLowerCase('fa');const rows=GL.getBooks(c).filter(b=>(!level.value||b.level===level.value)&&(!type.value||b.bookType===type.value)&&(!q||`${b.title} ${b.description} ${b.provider}`.toLocaleLowerCase('fa').includes(q)));
-    count.textContent=`${rows.length} کتاب`;list.innerHTML=rows.length?rows.map(b=>GL.courseCard(b,c)).join(''):'<div class="neo-card empty-state full-width"><h3>کتابی یافت نشد</h3><p>فیلتر را تغییر بده.</p></div>';
-    const picks=rows.filter(b=>b.featured).slice(0,8);featured.parentElement.hidden=!picks.length;featured.innerHTML=picks.map(b=>GL.courseCard(b,c)).join('');
-    const sections=types.map(t=>({t,rows:rows.filter(b=>b.bookType===t)})).filter(x=>x.rows.length);
-    shelf.innerHTML=sections.map(s=>`<section class="book-shelf"><div class="section-head"><h2 class="section-title">${GL.BOOK_CATEGORY_LABELS[s.t]}</h2><span class="section-subtitle">${s.rows.length} کتاب</span></div><div class="gl-horizontal-grid">${s.rows.map(b=>GL.courseCard(b,c)).join('')}</div></section>`).join('');
-    GL.hydrateCovers();
+  const byId=id=>document.getElementById(id);
+  const c=GL.getContent(),search=byId('bookSearch'),level=byId('bookLevel'),type=byId('bookType'),
+    list=byId('booksGrid'),all=byId('allBooksGrid'),count=byId('bookCount'),
+    featured=byId('featuredBooks'),shelf=byId('booksShelves'),clear=byId('clearBookFilters');
+  const types=GL.BOOK_CATEGORIES,books=GL.getBooks(c),fmt=new Intl.NumberFormat('fa');
+  for(const category of types)type.add(new Option(GL.BOOK_CATEGORY_LABELS[category],category));
+  const normalize=value=>String(value??'').normalize('NFC').toLocaleLowerCase('fa').replace(/ي/g,'ی').replace(/ك/g,'ک').trim();
+  const stringOf=book=>normalize([book.title,book.description,book.provider].join(' '));
+  const indexed=books.map(book=>({book,text:stringOf(book)}));
+  const query=new URLSearchParams(location.search);
+  search.value=(query.get('q')||'').slice(0,120);
+  level.value=[...level.options].some(o=>o.value===query.get('level'))?query.get('level'):'';
+  type.value=types.includes(query.get('category'))?query.get('category'):'';
+  const markup=rows=>rows.map(b=>GL.courseCard(b,c)).join('');
+  let browseReady=false;
+  function browse(){
+    if(browseReady)return;
+    const picks=books.filter(b=>b.featured).slice(0,8);
+    featured.innerHTML=markup(picks);
+    shelf.innerHTML=types.map(t=>({t,rows:books.filter(b=>b.bookType===t)})).filter(x=>x.rows.length).map(s=>
+      `<section class="book-shelf"><div class="section-head"><h2 class="section-title" id="book-shelf-${s.t}">${GL.BOOK_CATEGORY_LABELS[s.t]}</h2><span class="section-subtitle">${fmt.format(s.rows.length)} کتاب</span></div><div class="gl-horizontal-grid" role="region" aria-labelledby="book-shelf-${s.t}" tabindex="0">${markup(s.rows)}</div></section>`
+    ).join('');
+    all.innerHTML=markup(books);
+    browseReady=true;
   }
-  search.addEventListener('input',render);level.addEventListener('change',render);type.addEventListener('change',render);render();
+  function remember(){
+    const next=new URL(location.href);
+    for(const [key,value] of [['q',search.value.trim()],['level',level.value],['category',type.value]]){
+      if(value)next.searchParams.set(key,value);else next.searchParams.delete(key);
+    }
+    if(next.href!==location.href)history.replaceState(history.state,'',next);
+  }
+  function render(){
+    const q=normalize(search.value),active=Boolean(q||level.value||type.value);
+    const rows=active?indexed.filter(({book:b,text})=>
+      (!level.value||b.level===level.value)&&(!type.value||b.bookType===type.value)&&(!q||text.includes(q))
+    ).map(({book})=>book):books;
+    count.textContent=`${fmt.format(rows.length)} کتاب`;
+    clear.hidden=!active;
+    byId('bookResults').hidden=!active||!rows.length;
+    byId('bookEmpty').hidden=rows.length>0;
+    byId('bookEmptyHelp').textContent=active?'عبارت جست‌وجو را عوض کن یا فیلترها را پاک کن.':'فعلاً کتابی در این فهرست موجود نیست.';
+    byId('allBooksList').hidden=active||!books.length;
+    byId('featuredShelf').hidden=active||!books.some(b=>b.featured);
+    shelf.hidden=active;
+    if(active)list.innerHTML=markup(rows);
+    else{list.replaceChildren();browse();}
+    GL.hydrateCovers(active?list:document);
+  }
+  const changed=()=>{remember();render();};
+  search.addEventListener('input',changed);
+  level.addEventListener('change',changed);
+  type.addEventListener('change',changed);
+  clear.addEventListener('click',()=>{search.value='';level.value='';type.value='';changed();search.focus();});
+  render();
 });

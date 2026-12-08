@@ -41,12 +41,42 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     pause:()=>{paused=true;},resume:()=>{paused=false;},get paused(){return paused;}
    }});
   });
+  const catalog=base+'/books.html';
+  for(const width of [320,390,1440]){
+   await page.setViewportSize({width,height:844});await page.goto(catalog);
+   await page.locator('#bookCount').waitFor();
+   await page.waitForFunction(()=>document.querySelector('#allBooksGrid .gl-book-card'));
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  }
+  const fixtureBook=await page.evaluate(()=>GL.getBooks(GL.getContent())[0]);
+  await page.locator('#bookSearch').fill(fixtureBook.title);
+  assert.equal(await page.locator('#bookResults').isVisible(),true);
+  assert.equal(await page.locator('#allBooksList').isVisible(),false);
+  assert.equal(await page.locator('#booksGrid a').first().isVisible(),true);
+  await page.reload();
+  await page.waitForFunction(()=>!document.querySelector('#bookResults').hidden);
+  assert.equal(await page.locator('#bookSearch').inputValue(),fixtureBook.title);
+  await page.locator('#bookType').selectOption(fixtureBook.bookType);
+  assert.equal(await page.locator('#bookResults').isVisible(),true);
+  await page.locator('#bookSearch').fill('zzzz-title-does-not-exist');
+  assert.equal(await page.locator('#bookEmpty').isVisible(),true);
+  await page.locator('#clearBookFilters').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'bookSearch');
+  assert.equal(new URL(page.url()).search,'');
+  assert.equal(await page.locator('#allBooksList').isVisible(),true);
+  await page.locator('#allBooksList summary').click();
+  assert.equal(await page.locator('#allBooksGrid .gl-book-card').first().isVisible(),true);
+  await page.setViewportSize({width:390,height:844});
   const reader=base+'/reader.html';
   await page.goto(reader);
   await page.locator('#readerText p').first().waitFor();
   await page.locator('[data-word=Bibliothek]').first().tap();
   assert.match(await page.locator('#dialogDefinition').textContent(),/کتابخانه/);
   assert.equal(await page.locator('#dialogContext').textContent(),'Am Samstag besuche ich die Bibliothek.');
+  await page.locator('#dialogListen').click();
+  assert.equal(await page.locator('#dialogStop').isEnabled(),true);
+  await page.locator('#dialogStop').click();
+  assert.equal(await page.locator('#dialogStop').isDisabled(),true);
   await page.locator('#dialogSave').click();
   assert.equal(await page.locator('#dialogSave').isDisabled(),true);
   await page.keyboard.press('Escape');
@@ -62,6 +92,7 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   await page.locator('#readerFile').setInputFiles(fixture);
   await page.waitForFunction(()=>document.querySelector('#readerBook').textContent==='Reader Fixture');
   await page.locator('#readerNext').click();
+  await page.waitForFunction(()=>document.activeElement.id==='readerChapter');
   await page.locator('[data-word=Beta]').tap();
   assert.equal(await page.locator('#dialogContext').textContent(),'Beta wird getrennt erklärt.');
   assert.match(await page.locator('#dialogDefinition').textContent(),/نداریم/);
@@ -70,8 +101,8 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   await page.keyboard.press('Escape');
   await page.locator('#readerRate').selectOption('0.75');
   await page.locator('#readerSpeak').click();
-  assert.match(await page.evaluate(()=>played[0].text),/Alpha/);
-  assert.equal(await page.evaluate(()=>played[0].rate),0.75);
+  assert.match(await page.evaluate(()=>played.at(-1).text),/Alpha/);
+  assert.equal(await page.evaluate(()=>played.at(-1).rate),0.75);
   await page.locator('#readerPause').click();
   assert.equal(await page.evaluate(()=>speechSynthesis.paused),true);
   await page.locator('#readerPause').click();
@@ -82,6 +113,13 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   await page.waitForFunction(()=>document.querySelector('#readerChapter').textContent.includes('2 از 2'));
   assert.match(await page.locator('.current-paragraph').textContent(),/Alpha/);
   assert.equal(await page.locator('#readerSize').inputValue(),'large');
+  await page.locator('#readerFile').setInputFiles({name:'invalid.epub',mimeType:'application/epub+zip',buffer:Buffer.from('bad')});
+  await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent.includes('باز نشد'));
+  assert.equal(await page.locator('#readerSpeak').isEnabled(),true);
+  assert.equal(await page.locator('#readerText').getAttribute('aria-busy'),'false');
+  await page.locator('#wordList [lang=de]').first().click();
+  assert.equal(await page.locator('#dialogWord').textContent(),'Bibliothek');
+  await page.keyboard.press('Escape');
   await page.evaluate(()=>{speechSynthesis.getVoices=()=>[{lang:'de-DE',localService:false}];});
   await page.locator('#readerSpeak').click();
   assert.match(await page.locator('#readerAudioStatus').textContent(),/آفلاین آلمانی پیدا نشد/);
@@ -89,6 +127,6 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(outgoing,[]);
   assert.deepEqual(pageErrors,[]);
-  console.log('Reader browser QA passed: mobile, keyboard, context, private lookup, compressed two-chapter EPUB, vocabulary, local speech controls (mock), and reopen persistence.');
+  console.log('Customer catalog and reader browser QA passed: mobile, keyboard, context, private lookup, compressed two-chapter EPUB, vocabulary, local speech controls (mock), and reopen persistence.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));await fs.rm(temp,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1;});

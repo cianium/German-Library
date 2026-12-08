@@ -15,7 +15,21 @@
 <main class="shell" id="main">
   <div class="breadcrumb"><a href="index.html">خانه</a><span>←</span><span>تمرین مهارت‌ها</span></div>
   <section class="neo-card page-card"><div class="eyebrow"><span class="eyebrow-dot"></span> CEFR کتابخانه منابع</div><h1>تمرین مهارت‌ها</h1><p class="hero-desc">اینجا تمرین‌ها و منابع مستقل مهارتی را براساس سطح، مهارت و اولویت می‌بینی. کتاب‌ها در کتابخانه و فیلم، سریال، پادکست و مقاله‌ها در بخش رسانه قرار دارند.</p><div class="hero-actions"><a class="soft-btn" href="index.html#levels">رفتن به کتاب‌ها و سطوح ←</a></div></section>
-  <section class="section"><div class="library-skills" id="librarySkills" aria-label="فیلتر سریع مهارت‌ها"></div><div class="neo-card filters"><div class="field"><label for="q">جست‌وجو</label><input id="q" class="input" inputmode="search" placeholder="عنوان، توضیح یا ارائه‌دهنده"></div><div class="field"><label for="level">سطح</label><select id="level" class="select"><option value="">همه</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select></div><div class="field"><label for="skill">مهارت</label><select id="skill" class="select"><option value="">همه</option><option>Hören</option><option>Lesen</option><option>Grammatik</option><option>Wortschatz</option><option>Sprechen</option><option>Schreiben</option><option>Aussprache</option><option>Prüfung</option><option>Extra Practice</option></select></div><div class="field"><label for="priority">اولویت</label><select id="priority" class="select"><option value="">همه</option><option value="essential">ضروری</option><option value="recommended">پیشنهادی</option><option value="extra">اختیاری</option></select></div></div><div class="filter-summary" id="summary" role="status" aria-live="polite"></div><button class="soft-btn" id="clearFilters" type="button">پاک کردن فیلترها</button><div class="resource-grid" id="resultGrid"></div></section>
+  <section class="section" aria-label="جست‌وجو و نتیجه‌های تمرین">
+    <div class="library-skills" id="librarySkills" role="group" aria-label="فیلتر سریع مهارت‌ها"></div>
+    <div class="neo-card learner-filters">
+      <div class="field"><label for="q">جست‌وجوی تمرین</label><input id="q" class="input" type="search" dir="auto" maxlength="120" placeholder="عنوان، توضیح یا ارائه‌دهنده"></div>
+      <details id="advancedResourceFilters" open>
+        <summary>فیلترهای بیشتر <span id="resourceFilterCount"></span></summary>
+        <div class="learner-filter-grid">
+          <div class="field"><label for="level">سطح</label><select id="level" class="select"><option value="">همه</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select></div>
+          <div class="field"><label for="skill">مهارت</label><select id="skill" class="select"><option value="">همه</option><option>Hören</option><option>Lesen</option><option>Grammatik</option><option>Wortschatz</option><option>Sprechen</option><option>Schreiben</option><option>Aussprache</option><option>Prüfung</option><option>Extra Practice</option></select></div>
+          <div class="field"><label for="priority">اولویت</label><select id="priority" class="select"><option value="">همه</option><option value="essential">ضروری</option><option value="recommended">پیشنهادی</option><option value="extra">اختیاری</option></select></div>
+        </div>
+      </details>
+    </div>
+    <div class="learner-results-line"><div class="filter-summary" id="summary" role="status" aria-live="polite"></div><button class="soft-btn" id="clearFilters" type="button" disabled>پاک کردن فیلترها</button></div><div class="resource-grid" id="resultGrid"></div>
+  </section>
   <footer class="footer">Lexipfad · کمتر بگرد، بهتر انتخاب کن.<span class="footer-signature">Kian</span></footer>
 </main>
 <nav class="mobile-bottom-nav" aria-label="دسترسی سریع موبایل"><a href="index.html">خانه</a><a href="index.html#levels">سطوح</a><a class="active" href="resources.html">جست‌وجو</a><a href="special.html">ویژه</a></nav>

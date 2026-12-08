@@ -1,0 +1,22 @@
+/* Local customer panels only; shared navigation and the Lexipfad palette stay unchanged. */
+.customer-panel .page-card{min-width:0;margin-block:14px;padding:clamp(14px,3vw,26px)}
+.customer-panel .page-card :is(h1,h2,h3){margin-block:0 .45rem;overflow-wrap:anywhere}
+.customer-panel .practice-actions{gap:10px;margin-block:8px}
+.customer-panel .practice-actions>:is(a,button){min-height:44px;max-width:100%;text-align:center}
+.customer-panel-stack,.customer-panel-fieldset,.customer-panel #placementResult:not([hidden]){display:grid;min-width:0;gap:12px}
+.customer-panel-fieldset{border:0;margin:0;padding:0}
+.customer-panel [hidden]{display:none!important}
+.customer-panel .auth-form{max-width:100%;min-width:0;margin-block:8px}
+.customer-panel .input{width:100%;min-width:0}
+.customer-panel #profileEmail{overflow-wrap:anywhere}
+.customer-panel-status,.customer-panel #placementAnswered:not(:empty){border-radius:12px;padding:8px 12px;background:var(--surface-2);color:var(--text);overflow-wrap:anywhere}
+.customer-panel-progress{display:block;margin-block:6px}
+.customer-panel .practice-question{margin:0;padding:12px}
+.customer-panel .practice-question legend{max-width:100%;padding-inline:6px;overflow-wrap:anywhere}
+.customer-panel .practice-question legend span{display:block}
+.customer-panel .practice-question legend span:first-child{font-size:.875rem;color:var(--text-soft)}
+.customer-panel .practice-question legend span+span{font-weight:700}
+.customer-panel .practice-question .practice-opt{min-width:0;padding:5px;border-radius:8px;overflow-wrap:anywhere}
+.customer-panel .practice-question .practice-opt:focus-within{outline:2px solid currentColor;outline-offset:1px}
+.customer-panel #placementResult:focus{outline:2px solid var(--accent-strong);outline-offset:5px}
+@media(max-width:450px){.customer-panel .practice-actions>:is(a,button){flex:1 1 11rem}}

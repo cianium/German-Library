@@ -34,14 +34,25 @@
   if(!isWorkspace){
     document.body.classList.add('public-page');
     document.querySelectorAll('.header-actions').forEach(box=>{
-      let search=box.querySelector('a[href^="resources.html"]');
+      let search=box.querySelector(':scope > a[href^="resources.html"]');
       if(!search){search=document.createElement('a');search.href='resources.html';search.className='icon-btn public-search-link';box.insertBefore(search,box.querySelector('.mobile-menu')||null)}
-      search.innerHTML=svg('search');search.setAttribute('aria-label','جست‌وجوی منابع');search.title='جست‌وجوی منابع';
+      search.classList.add('public-search-link');search.innerHTML=svg('search');search.setAttribute('aria-label','جست‌وجوی منابع');search.title='جست‌وجوی منابع';
       if(!box.querySelector('[data-account-link]')){const account=document.createElement('a');account.className='icon-btn public-account-link';account.dataset.accountLink='';account.innerHTML=svg('user');box.insertBefore(account,box.querySelector('.mobile-menu')||null)}
     });
     const updateAccount=()=>{document.querySelectorAll('[data-account-link]').forEach(a=>{a.href='profile.html';a.setAttribute('aria-label','پروفایل کاربر');a.title=a.getAttribute('aria-label')})};
     updateAccount();document.addEventListener('gl:auth-changed',updateAccount);
-    if(window.visualViewport){const syncKeyboard=()=>document.body.classList.toggle('keyboard-open',window.visualViewport.height<window.innerHeight*.72);window.visualViewport.addEventListener('resize',syncKeyboard);window.visualViewport.addEventListener('scroll',syncKeyboard);syncKeyboard()}
+    if(window.visualViewport){
+      const syncKeyboard=()=>{
+        const field=document.activeElement;
+        const editing=field?.matches('textarea,[contenteditable="true"],input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=file])');
+        document.body.classList.toggle('keyboard-open',Boolean(editing&&window.visualViewport.scale<1.1&&window.visualViewport.height<window.innerHeight*.78));
+      };
+      window.visualViewport.addEventListener('resize',syncKeyboard);
+      window.addEventListener('pageshow',syncKeyboard);
+      document.addEventListener('focusin',syncKeyboard);
+      document.addEventListener('focusout',()=>requestAnimationFrame(syncKeyboard));
+      syncKeyboard();
+    }
   }
   document.querySelectorAll('.mobile-bottom-nav:not(.admin-mobile-nav)').forEach(nav=>{
     nav.classList.add('floating-glass-nav');
@@ -49,6 +60,21 @@
   });
   document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
   document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')+'<a href="profile.html">پروفایل</a><a href="special.html">منتخب‌های ویژه</a>'});
+  if(!isWorkspace){
+    const menus=[...document.querySelectorAll('details.mobile-menu')];
+    for(const menu of menus){
+      const trigger=menu.querySelector('summary');
+      menu.addEventListener('toggle',()=>trigger?.setAttribute('aria-label',menu.open?'بستن منو':'باز کردن منو'));
+      menu.addEventListener('keydown',event=>{
+        if(event.key!=='Escape'||!menu.open)return;
+        event.preventDefault();menu.open=false;trigger?.focus();
+      });
+      menu.addEventListener('click',event=>{if(event.target.closest('nav a'))menu.open=false;});
+    }
+    document.addEventListener('pointerdown',event=>{
+      for(const menu of menus)if(menu.open&&!menu.contains(event.target))menu.open=false;
+    });
+  }
   const socialLink=(url,icon,label)=>url
     ?`<a class="footer-social-link" href="${GL.esc(url)}" target="_blank" rel="noopener noreferrer">${svg(icon)}<span>${label}</span></a>`
     :`<span class="footer-social-link is-disabled" aria-disabled="true" title="نشانی رسمی هنوز ثبت نشده">${svg(icon)}<span>${label}</span></span>`;

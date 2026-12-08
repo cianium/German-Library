@@ -1,17 +1,23 @@
 (()=>{
+ const displayCount=new Intl.NumberFormat('fa-IR',{useGrouping:false}).format;
  'use strict';
  const $=id=>document.getElementById(id);
  const form=$('practiceSettings'), status=$('practiceProgressStatus'), summary=$('practiceSummary');
  const {enabled,level,goal}=form.elements;
- let settingsScope=null;
+ let settingsScope=null,ready=false,dirty=false;
  function paint(){
-   const slot=LexPractice.scope(),s=LexPractice.load(slot);
+   if(!ready)return;
+   const slot=LexPractice.scope(),s=LexPractice.load(slot),switched=slot!==settingsScope;
+   if(switched){dirty=false;dropVoice();$('practiceVoiceText').value='';status.textContent='';}
    settingsScope=slot;
-   enabled.checked=s.enabled;level.value=s.level;goal.value=String(s.goal);
+   $('practiceFields').disabled=!slot;
+   $('practiceScope').textContent=!slot?'هویت حساب مشخص نیست. برای جداسازی داده‌ها، ذخیره موقتاً غیرفعال است.':slot==='local'?'این پیشرفت برای حالت مهمان روی همین دستگاه است.':'این پیشرفت جداگانه برای همین حساب روی این دستگاه است.';
+   if(!dirty){enabled.checked=s.enabled;level.value=s.level;goal.value=String(s.goal);}
    summary.hidden=!s.enabled;$('clearPractice').disabled=!s.enabled;
-   if(!s.enabled)return;
+   if(!s.enabled){$('savedPracticeResources').replaceChildren();$('weeklyLabel').textContent='';$('weeklyProgress').value=0;return;}
+
    const done=LexPractice.weekProgress(s);
-   $('weeklyLabel').textContent=`${GL.num(done)} از ${GL.num(s.goal)} منبع تکمیل‌شده در این هفته (شنبه تا جمعه)`;
+   $('weeklyLabel').textContent=`${displayCount(done)} از ${displayCount(s.goal)} منبع تکمیل‌شده در این هفته (شنبه تا جمعه)`;
    $('weeklyProgress').max=s.goal;$('weeklyProgress').value=Math.min(done,s.goal);
    const ul=$('savedPracticeResources');ul.replaceChildren();
    const catalog=new Map(GL.getMedia(GL.getContent()).map(r=>[r.id,r]));
@@ -22,20 +28,24 @@
    }
    if(!ul.children.length){const li=document.createElement('li');li.textContent='منبع فعالی برای بعد ذخیره نکرده‌ای.';ul.append(li);}
  }
+ form.addEventListener('change',()=>{if(ready&&settingsScope){dirty=true;status.textContent='تنظیمات هنوز ذخیره نشده است.';}});
  form.addEventListener('submit',e=>{
-   e.preventDefault();
+   e.preventDefault();if(!ready||!settingsScope||settingsScope!==LexPractice.scope()){paint();return;}
    const off=!enabled.checked, prior=LexPractice.load(settingsScope);
    if(off&&prior.enabled&&!window.confirm('با غیرفعال‌کردن، دادهٔ پیشرفتِ همین حساب روی این دستگاه حذف می‌شود. ادامه می‌دهی؟')){enabled.checked=true;return;}
-   status.textContent=LexPractice.configure(!off,level.value,Number(goal.value),settingsScope)?'تنظیمات ذخیره شد.':'ذخیره انجام نشد. حساب یا تنظیمات مرورگر را بررسی کن.';
+   dirty=false;const saved=LexPractice.configure(!off,level.value,Number(goal.value),settingsScope);if(!saved)dirty=true;
+   status.textContent=saved?'تنظیمات ذخیره شد.':'ذخیره انجام نشد. حساب یا تنظیمات مرورگر را بررسی کن.';
  });
  $('clearPractice').addEventListener('click',()=>{
+   if(!ready||!settingsScope||settingsScope!==LexPractice.scope()){paint();return;}
    if(!window.confirm('فهرست منابع ذخیره‌شده و پیشرفتِ همین حساب روی این دستگاه پاک شود؟'))return;
+   dirty=false;
    status.textContent=LexPractice.clear(settingsScope)?'پیشرفت و فهرست این مرکز پاک شد. واژه‌ها و جای مطالعه در ریدر جدا هستند.':'داده پاک نشد. دوباره تلاش کن.';
  });
  document.addEventListener('lex:practice-changed',paint);
- document.addEventListener('gl:auth-changed',()=>{dropVoice();$('practiceVoiceText').value='';status.textContent='';paint();});
+ document.addEventListener('gl:auth-changed',paint);
  window.addEventListener('storage',e=>{if(e.key?.startsWith('lexipfad-practice-v1:'))paint();});
- void GL.boot(paint);
+ void GL.boot(()=>{ready=true;paint();});
 
  const prompt=$('practiceVoiceText'),voiceStatus=$('practiceVoiceStatus'),audio=$('practiceAudio');
  const runSpeech=$('runPracticeSpeech'),stopSpeech=$('stopPracticeSpeech');
@@ -52,7 +62,7 @@
    if(!local||!window.SpeechSynthesisUtterance){voiceStatus.textContent='صدای آلمانیِ محلی روی این مرورگر در دسترس نیست؛ متن به سرویس بیرونی ارسال نشد.';return;}
    const current=reading,utterance=new SpeechSynthesisUtterance(text);
    utterance.voice=local;utterance.lang=local.lang;utterance.rate=.9;
-   utterance.onend=()=>{if(current===reading)stopSpeech.disabled=true;};
+   utterance.onend=()=>{if(current===reading){stopSpeech.disabled=true;voiceStatus.textContent='خواندن متن پایان یافت.';}};
    utterance.onerror=()=>{if(current===reading){stopSpeech.disabled=true;voiceStatus.textContent='پخش صدای دستگاه انجام نشد.';}};
    stopSpeech.disabled=false;voiceStatus.textContent='در حال خواندن با صدای دستگاه…';synth.speak(utterance);
  });
@@ -103,5 +113,10 @@
  });
  stop.addEventListener('click',endRecording);
  discard.addEventListener('click',()=>{clearAudio();voiceStatus.textContent='ضبط حذف شد.';});
+ document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden)return;
+   if(start.disabled&&canRecord){dropVoice();voiceStatus.textContent='برای حفظ حریم خصوصی، ضبط یا درخواست میکروفون با خروج از زبانه متوقف شد.';}
+   else{audio.pause();if(!stopSpeech.disabled){stopReading();voiceStatus.textContent='پخش با خروج از زبانه متوقف شد.';}}
+ });
  window.addEventListener('pagehide',dropVoice);
 })();
