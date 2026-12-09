@@ -49,3 +49,9 @@ html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
 @media(prefers-reduced-motion:reduce){
  html{scroll-behavior:auto}
 }
+
+.library-media-shortcuts{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.6rem}
+#learning,#coach,#vocabulary{scroll-margin-block-start:5rem}
+.article-content details{border:1px solid var(--line);border-radius:.85rem;padding:.8rem;margin-block:1rem}
+.article-content details summary{cursor:pointer;font-weight:650;min-block-size:44px;align-content:center;overflow-wrap:anywhere}
+.article-content details summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}

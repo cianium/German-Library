@@ -6,15 +6,16 @@ const destinations=[
   {href:'/media.html',label:'رسانه',de:'Medien',icon:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3Z"/>'},
   {href:'/articles',label:'مقالات',de:'Artikel',icon:'<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v18H7.5A2.5 2.5 0 0 1 5 17.5z"/><path d="M9 7h7m-7 4h7m-7 4h5"/>'}
 ];
+const watch={href:'/media.html?mode=watch',label:'تماشا',de:'Videos',icon:destinations[3].icon};
+const listen={href:'/media.html?mode=listen',label:'شنیدن',de:'Hören',icon:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/>'};
 const bottom=[
-  destinations[0],
-  {href:'/media.html?mode=watch',label:'تماشا',de:'Videos',icon:destinations[3].icon},
-  destinations[2],
-  {href:'/media.html?mode=listen',label:'شنیدن',de:'Hören',icon:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/>'},
+  destinations[0],destinations[2],
+  {href:'/practice.html#learning',label:'یادگیری',de:'Lernen',icon:'<path d="M3 5.5C6 4 9 4 12 6v14c-3-2-6-2-9-.5zM21 5.5C18 4 15 4 12 6v14c3-2 6-2 9-.5z"/>'},
+  {href:'/practice.html#coach',label:'دستیار',de:'Assistent',icon:'<path d="M4 5h16v12h-9l-5 4v-4H4zM8 9h8m-8 4h5"/>'},
   {href:'/profile.html',label:'پروفایل',de:'Profil',icon:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>'}
 ];
-const desktop=[bottom[0],bottom[1],bottom[2],bottom[3],destinations[4]];
-const secondary=[destinations[4],destinations[1],{href:'/placement.html',label:'بررسی سطح',de:'Niveau testen'},{href:'/practice.html',label:'مرکز تمرین',de:'Üben'},{href:'/roadmap.html',label:'نقشهٔ راه',de:'Lernplan'},{href:'/special.html',label:'منتخب‌های ویژه'}];
+const desktop=[bottom[0],watch,bottom[1],listen,destinations[4]];
+const secondary=[watch,listen,destinations[4],destinations[1],{href:'/placement.html',label:'بررسی سطح',de:'Niveau testen'},{href:'/practice.html',label:'مرکز تمرین',de:'Üben'},{href:'/roadmap.html',label:'نقشهٔ راه',de:'Lernplan'},{href:'/special.html',label:'منتخب‌های ویژه',de:'Unsere Tipps'}];
 const active=a=>a.href==='/articles'?' class="active" aria-current="page"':'';
 const svg=content=>`<svg viewBox="0 0 24 24" aria-hidden="true">${content}</svg>`;
 const tr=(lang,fa,de)=>lang==='fa'?fa:de;

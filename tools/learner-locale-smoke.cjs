@@ -42,7 +42,7 @@ const routeSet=['index','books','levels','level','course','resources','resource'
    assert.ok(rect.x>=-1&&rect.x+rect.width<=width+1,JSON.stringify(rect));
    await p.keyboard.press('Escape');
    const labels=await p.locator('.mobile-bottom-nav a').allTextContents();
-   assert.deepEqual(labels,lang==='de'?['Start','Videos','Bibliothek','Hören','Profil']:['خانه','تماشا','کتابخانه','شنیدن','پروفایل']);
+   assert.deepEqual(labels,lang==='de'?['Start','Bibliothek','Lernen','Assistent','Profil']:['خانه','کتابخانه','یادگیری','دستیار','پروفایل']);
   }
   await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),p.locator('[data-lex-toggle]').click()]);
   assert.equal(await p.locator('html').getAttribute('lang'),lang==='de'?'fa':'de');

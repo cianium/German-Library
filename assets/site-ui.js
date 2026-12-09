@@ -15,6 +15,8 @@
     library:'<path d="M4 5v14M9 5v14M14 5v14M19 5v14M2 20h20"/>',
     media:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3Z"/>',
     audio:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/>',
+    practice:'<path d="M3 5.5C6 4 9 4 12 6v14c-3-2-6-2-9-.5zM21 5.5C18 4 15 4 12 6v14c3-2 6-2 9-.5z"/>',
+    assistant:'<path d="M4 5h16v12h-9l-5 4v-4H4zM8 9h8m-8 4h5"/>',
     articles:'<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v18H7.5A2.5 2.5 0 0 1 5 17.5z"/><path d="M5 6H3v14h14M9 7h7m-7 4h7m-7 4h5"/>',
     special:'<path d="m12 2 2.8 6.2L22 9l-5.2 4.7 1.5 7.3L12 17.4 5.7 21l1.5-7.3L2 9l7.2-.8z"/>',
     dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -36,14 +38,16 @@
   if(primaryHeader&&!document.querySelector('[data-lex-toggle]')){
     const button=languageButton();if(button)primaryHeader.insertBefore(button,primaryHeader.querySelector('.mobile-menu')||null);
   }
-  const bottomItems=[['index.html','home',local('خانه','Start')],['media.html?mode=watch','media',local('تماشا','Videos')],['books.html','library',local('کتابخانه','Bibliothek')],['media.html?mode=listen','audio',local('شنیدن','Hören')],['profile.html','user',local('پروفایل','Profil')]];
-  const navItems=[...bottomItems.slice(0,4),['articles','articles',local('مقالات','Artikel')]];
-  const menuItems=[['articles','articles',local('مقالات','Artikel')],['levels.html','levels',local('سطوح','Niveaus')],['placement.html','placement',local('بررسی سطح','Niveau testen')],['practice.html','practice',local('مرکز تمرین','Üben')],['roadmap.html','roadmap',local('نقشهٔ راه','Lernplan')],['special.html','special',local('منتخب‌های ویژه','Unsere Tipps')]];
+  const bottomItems=[['index.html','home',local('خانه','Start')],['books.html','library',local('کتابخانه','Bibliothek')],['practice.html#learning','practice',local('یادگیری','Lernen')],['practice.html#coach','assistant',local('دستیار','Assistent')],['profile.html','user',local('پروفایل','Profil')]];
+  const navItems=[bottomItems[0],['media.html?mode=watch','media',local('تماشا','Videos')],bottomItems[1],['media.html?mode=listen','audio',local('شنیدن','Hören')],['articles','articles',local('مقالات','Artikel')]];
+  const menuItems=[['media.html?mode=watch','media',local('تماشا','Videos')],['media.html?mode=listen','audio',local('شنیدن','Hören')],['articles','articles',local('مقالات','Artikel')],['levels.html','levels',local('سطوح','Niveaus')],['placement.html','placement',local('بررسی سطح','Niveau testen')],['practice.html','practice',local('مرکز تمرین','Üben')],['roadmap.html','roadmap',local('نقشهٔ راه','Lernplan')],['special.html','special',local('منتخب‌های ویژه','Unsere Tipps')]];
   const current=location.pathname.split('/').pop()||'index.html';
   const workspacePages=new Set(['admin.html','article-studio.html','article-preview.html','login.html','signup.html','author-request.html','reset-password.html']);
   const isWorkspace=workspacePages.has(current);
   const activeKey=['levels.html','level.html','resources.html','resource.html','roadmap.html'].includes(current)?'levels':current==='media.html'?'media':current==='books.html'||current==='course.html'||current==='special.html'||current==='reader.html'?'library':current==='articles'||current==='article.html'||location.pathname.startsWith('/articles')?'articles':['profile.html','practice.html','placement.html'].includes(current)?'user':current==='index.html'?'home':'';
-  const mobileKey=current==='media.html'&&new URLSearchParams(location.search).get('mode')==='listen'?'audio':activeKey;
+  const desktopKey=current==='media.html'&&new URLSearchParams(location.search).get('mode')==='listen'?'audio':activeKey;
+  const mobileFor=key=>['media','audio','levels','library'].includes(key)?'library':key==='articles'?'':key;
+  const currentMobileKey=()=>current==='practice.html'?(location.hash==='#coach'?'assistant':'practice'):current==='placement.html'?'practice':mobileFor(desktopKey);
   const menuKey=({ 'placement.html':'placement','practice.html':'practice','roadmap.html':'roadmap','special.html':'special' })[current]||activeKey;
   if(!isWorkspace){
     document.body.classList.add('public-page');
@@ -76,15 +80,17 @@
   }
   document.querySelectorAll('.mobile-bottom-nav:not(.admin-mobile-nav)').forEach(nav=>{
     nav.classList.add('floating-glass-nav');nav.setAttribute('aria-label',local('ناوبری اصلی موبایل','Hauptmenü'));
-    nav.innerHTML=bottomItems.map(([href,icon,label])=>`<a data-section-key="${icon}" href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
+    nav.innerHTML=bottomItems.map(([href,icon,label])=>`<a data-section-key="${icon}" href="${href}" ${currentMobileKey()===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
   });
-  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.setAttribute('aria-label',local('ناوبری اصلی','Hauptmenü'));nav.innerHTML=navItems.map(([href,icon,label])=>`<a data-section-key="${icon}" href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
-  if(!isWorkspace)window.LexNav=Object.freeze({setSection:key=>{
-    document.querySelectorAll('nav a[data-section-key]').forEach(a=>{
-      const active=a.dataset.sectionKey===key;a.classList.toggle('active',active);
-      if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
-    });
-  }});
+  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.setAttribute('aria-label',local('ناوبری اصلی','Hauptmenü'));nav.innerHTML=navItems.map(([href,icon,label])=>`<a data-section-key="${icon}" href="${href}" ${desktopKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
+  function highlightNavigation(selector,key){document.querySelectorAll(selector).forEach(a=>{const active=a.dataset.sectionKey===key;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});}
+  if(!isWorkspace){
+    window.LexNav=Object.freeze({setSection:key=>{
+      highlightNavigation('.desktop-nav a[data-section-key]',key);
+      highlightNavigation('.mobile-bottom-nav:not(.admin-mobile-nav) a[data-section-key]',mobileFor(key));
+    }});
+    if(current==='practice.html')window.addEventListener('hashchange',()=>highlightNavigation('.mobile-bottom-nav:not(.admin-mobile-nav) a[data-section-key]',currentMobileKey()));
+  }
   document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{
     nav.setAttribute('aria-label',local('منوی موبایل','Weitere Seiten'));
     nav.innerHTML=menuItems.map(([href,icon,label])=>`<a href="${href}" ${menuKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('');

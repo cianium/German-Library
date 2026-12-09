@@ -82,6 +82,13 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     page.locator('#mediaRemoveLink').click()
     assert body.locator('a[href*=course]').count()==0
     body.evaluate("(el)=>{el.innerHTML='<h2>Einführung</h2><p>Ein Satz im Dokument.</p><h3>Beispiele</h3><p>Ein weiteres Beispiel.</p>';el.dispatchEvent(new Event('input',{bubbles:true}));}")
+    page.locator('#addStudyBlock').click()
+    page.locator('#studyBlockQuestion').fill('Was bedeutet Buch?')
+    page.locator('#studyBlockAnswer').fill('کتاب <script>test</script>')
+    page.locator('#studyBlockForm button[type=submit]').click()
+    assert body.locator('details summary').last.inner_text()=='Was bedeutet Buch?'
+    assert body.locator('details p').last.inner_text()=='کتاب <script>test</script>'
+    assert body.locator('script').count()==0
     page.locator('#studioOutline summary').click()
     outline=page.locator('#studioOutlineItems')
     outline.get_by_role('button',name='Beispiele').wait_for()

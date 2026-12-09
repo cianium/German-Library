@@ -43,7 +43,7 @@ const root=path.resolve(__dirname,'../dist');
    assert.equal(await p.locator('#levelGrid a').count(),5);
    assert.equal(await p.locator('#levelGrid a[href*=C2]').count(),0);
    assert.equal(await p.locator('.lex-hero-reader img').evaluate(img=>img.complete&&img.naturalWidth===620),true);
-   assert.deepEqual(await p.locator('.mobile-bottom-nav a').allTextContents(),['خانه','تماشا','کتابخانه','شنیدن','پروفایل']);
+   assert.deepEqual(await p.locator('.mobile-bottom-nav a').allTextContents(),['خانه','کتابخانه','یادگیری','دستیار','پروفایل']);
    assert.equal(await p.locator('.mobile-bottom-nav').evaluate(nav=>getComputedStyle(nav).direction),'rtl');
    assert.equal(await p.locator('.footer-social-link').count(),0);
    await p.evaluate(()=>{window.lexQAUser={id:'11111111-1111-4111-8111-111111111111'};document.dispatchEvent(new CustomEvent('gl:auth-changed'));});
