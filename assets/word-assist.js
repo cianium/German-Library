@@ -160,7 +160,7 @@
    definition.append(dom('p',{},language==='fa'?found[0]:found[1]),dom('p',{lang:'de',dir:'ltr',class:'lex-word-example'},found[2]));
   }else definition.append(dom('p',{},wordOnly(record.word)?T('این واژه در واژه‌نامهٔ کوچکِ آفلاین نیست.','Das Wort steht nicht im kleinen Offline-Wörterbuch.'):T('برای تحلیل عبارت یا جمله، با رضایت خودت از دستیار کمک بگیر.','Du kannst die KI nach diesem Text fragen.')));
   contextText.textContent=record.context;contextGroup.hidden=!record.context;sayContext.hidden=!record.context;
-  feedback.textContent='';stop.disabled=true;resetCoach();coachContext.value=record.context;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;accountSave.disabled=false;
+  feedback.textContent='';stop.disabled=true;resetCoach();coachContext.value=record.context;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;accountMeaning.disabled=false;accountSave.disabled=false;
   updateSave();tool.hidden=true;dialog.showModal();return true;
  }
  function clearPress(){clearTimeout(press?.timer);press=null;}
@@ -234,25 +234,25 @@
    try{const list=savedWords();if(list.length>=250)return;localStorage.setItem(savedKey,JSON.stringify([current.word,...list]));updateSave();feedback.textContent=T('فقط در این مرورگر ذخیره شد.','Nur in diesem Browser gemerkt.');}catch{feedback.textContent=T('ذخیره انجام نشد.','Speichern fehlgeschlagen.');}
   });
   accountSave.addEventListener('click',()=>{
-   if(!current)return;accountForm.hidden=!accountForm.hidden;
+   if(!current||saveController)return;accountForm.hidden=!accountForm.hidden;
    if(!accountForm.hidden)accountMeaning.focus();
   });
   accountForm.addEventListener('submit',async event=>{
    event.preventDefault();if(!current||saveController||!accountMeaning.value.trim())return;
-   const record=current,request=new AbortController();saveController=request;accountSubmit.disabled=true;
+   const record=current,meaning=accountMeaning.value,request=new AbortController();saveController=request;accountSubmit.disabled=true;accountMeaning.disabled=true;
    const timeout=setTimeout(()=>request.abort(),15000);
    try{
     const availability=await fetch('/api/vocabulary',{cache:'no-store',redirect:'error',signal:request.signal});
     if(!availability.ok||(await availability.json()).available!==true)throw fail(T('دفترچه آنلاین فعلاً فعال نیست.','Die Online-Wortliste ist noch nicht verfügbar.'));
     const access=await token();if(request.signal.aborted)return;
     if(typeof access!=='string'||access.length<16||access.length>8192||/\s/.test(access))throw fail(T('ابتدا وارد حساب شو.','Bitte melde dich an.'));
-    const res=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({action:'save',word:record.word,meaning:accountMeaning.value,context:record.context}),cache:'no-store',redirect:'error',signal:request.signal});
+    const res=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({action:'save',word:record.word,meaning,context:record.context}),cache:'no-store',redirect:'error',signal:request.signal});
     if(!res.ok)throw fail(T('ذخیره در حساب انجام نشد.','Speichern hat nicht geklappt.'));
     const payload=await res.json();if(request.signal.aborted||current!==record)return;
     feedback.textContent=payload.data?.created?T('در دفترچه خصوصی و فلش‌کارت‌ها ذخیره شد.','In deiner Wortliste und deinen Karten gespeichert.'):T('این معنی قبلاً ذخیره شده است.','Diese Bedeutung ist schon gespeichert.');
     accountForm.hidden=true;accountMeaning.value='';
    }catch(error){if(current===record&&!request.signal.aborted)feedback.textContent=error?.learnerMessage?error.message:T('ارتباط برقرار نشد.','Keine Verbindung.');}
-   finally{clearTimeout(timeout);if(saveController===request){if(request.signal.aborted&&current===record)feedback.textContent=T('مهلت ذخیره تمام شد.','Zeit abgelaufen.');saveController=null;accountSubmit.disabled=false;}}
+   finally{clearTimeout(timeout);if(saveController===request){if(request.signal.aborted&&current===record)feedback.textContent=T('مهلت ذخیره تمام شد.','Zeit abgelaufen.');saveController=null;accountSubmit.disabled=false;accountMeaning.disabled=false;}}
   });
   agree.addEventListener('change',()=>{ask.disabled=!agree.checked||Boolean(controller);});
   ask.addEventListener('click',()=>void askForHelp());
@@ -266,7 +266,7 @@
   doc.addEventListener('pointermove',event=>{if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)clearPress();},{passive:true});
   for(const name of ['pointerup','pointercancel','scroll'])doc.addEventListener(name,clearPress,{capture:true,passive:true});
   doc.addEventListener('contextmenu',event=>{if(dialog.open&&performance.now()-deliberate<1200&&prose(event.target))event.preventDefault();});
-  const scrub=()=>{if(dialog.open){stopSpeech();resetCoach();saveController?.abort();saveController=null;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;coachContext.value=current?.context||'';}};
+  const scrub=()=>{if(dialog.open){stopSpeech();resetCoach();saveController?.abort();saveController=null;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;accountMeaning.disabled=false;coachContext.value=current?.context||'';}};
   doc.addEventListener('gl:auth-changed',scrub);
   win.addEventListener('storage',e=>{if(typeof e.key==='string'&&/^sb-.+-auth-token$/.test(e.key))scrub();});
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden){clearPress();scrub();}});

@@ -4,20 +4,20 @@ const tr=(fa,de)=>win.LexLocale?.lang==='fa'?fa:de;
 const root=$('lexVocabBody');if(!root)return;
 const status=$('lexVocabStatus'),login=$('lexVocabLogin'),add=$('lexVocabAdd'),search=$('lexVocabSearch'),list=$('lexVocabList');
 const next=$('lexVocabNext'),prev=$('lexVocabPrev'),card=$('lexVocabCard'),answer=$('lexVocabAnswer'),reveal=$('lexVocabReveal');
-let epoch=0,controller=null,busy=false,offset=0,queue=[],active=null,attempt=null,sessionUser=null;
+let epoch=0,controller=null,busy=false,offset=0,entryCount=0,queue=[],active=null,attempt=null,sessionUser=null,filters={search:'',level:'',category:''};
 const el=(tag,text='')=>{const n=doc.createElement(tag);n.textContent=text;return n;};
 const message=(fa,de)=>status.textContent=tr(fa,de);
 const err=(code)=>Object.assign(new Error('Vocabulary request failed'),{code});
 const session=async()=>{const result=await win.GLBackend?.getClient?.()?.auth?.getSession?.();return result?.data?.session||null;};
 const formData=form=>Object.fromEntries(new FormData(form));
-function lock(value){busy=value;for(const control of root.querySelectorAll('button,input,select'))control.disabled=value; if(!value){prev.disabled=offset===0;next.disabled=list.children.length<40;}}
-function clear(){epoch++;controller?.abort();controller=null;busy=false;sessionUser=null;offset=0;queue=[];active=null;attempt=null;root.hidden=true;login.hidden=true;list.replaceChildren();$('lexVocabStats').replaceChildren();$('lexVocabHistoryList').replaceChildren();card.hidden=true;answer.hidden=true;reveal.hidden=false;for(const id of ['lexVocabQuestion','lexVocabBack','lexVocabExample'])$(id).textContent='';add.reset();search.reset();lock(false);}
+function lock(value){busy=value;for(const control of root.querySelectorAll('button,input,select'))control.disabled=value; if(!value){prev.disabled=offset===0;next.disabled=entryCount<40;}}
+function clear(){epoch++;controller?.abort();controller=null;busy=false;sessionUser=null;offset=0;entryCount=0;filters={search:'',level:'',category:''};queue=[];active=null;attempt=null;root.hidden=true;login.hidden=true;list.replaceChildren();$('lexVocabStats').replaceChildren();$('lexVocabHistoryList').replaceChildren();card.hidden=true;answer.hidden=true;reveal.hidden=false;for(const id of ['lexVocabQuestion','lexVocabBack','lexVocabExample'])$(id).textContent='';add.reset();search.reset();lock(false);}
 async function call(body,expected=epoch){
  const s=await session();if(expected!==epoch)throw err('stale');
  if(!s?.access_token||s.user?.id!==sessionUser)throw err('sign-in-required');
  const res=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.access_token},body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:controller?.signal});
  if(expected!==epoch)throw err('stale');
- const payload=await res.json();if(!res.ok)throw err(payload.error||'unavailable');return payload.data;
+ const payload=await res.json();if(expected!==epoch)throw err('stale');if(!res.ok)throw err(payload.error||'unavailable');return payload.data;
 }
 function failure(e){
  if(e.code==='stale'||e.name==='AbortError')return;
@@ -35,7 +35,7 @@ function render(data){
  for(const [key,fa,de] of [['total','واژه‌ها','Wörter'],['due','آماده مرور','Jetzt lernen'],['new','کارت جدید','Neue Karten'],['reviewedToday','مرور امروز (UTC)','Heute gelernt (UTC)']]){
   stats.append(el('span',tr(fa,de)+': '+Number(data[key]||0)));
  }
- list.replaceChildren();
+ list.replaceChildren();entryCount=(data.entries||[]).length;
  for(const item of data.entries||[]){
   const li=el('li'),title=el('strong',item.word);title.lang='de';title.dir='ltr';
   const meaning=el('p',item.meaning);meaning.dir='auto';li.append(title,meaning);
@@ -48,7 +48,7 @@ function render(data){
  if(!list.children.length)list.append(el('li',tr('واژه‌ای پیدا نشد.','Keine Wörter gefunden.')));
  next.disabled=(data.entries||[]).length<40;prev.disabled=offset===0;
 }
-async function load(e){const data=await call({action:'list',...formData(search),offset},e);if(e===epoch)render(data);}
+async function load(e){let data=await call({action:'list',...filters,offset},e);if(e!==epoch)return;if(offset>0&&!data.entries?.length){offset=Math.max(0,offset-40);data=await call({action:'list',...filters,offset},e);}if(e===epoch)render(data);}
 async function initialize(){
  clear();const e=epoch;controller=new AbortController();
  try{
@@ -69,8 +69,8 @@ function showCard(){
  $('lexVocabExample').textContent=active.example||active.context||'';
  reveal.focus();
 }
-add.addEventListener('submit',e=>{e.preventDefault();void work(async epoch=>{const result=await call({action:'save',...formData(add)},epoch);add.reset();offset=0;await load(epoch);message(result.created?'واژه ذخیره شد.':'این واژه با همین معنی قبلاً ذخیره شده است.',result.created?'Wort gespeichert.':'Dieses Wort ist schon gespeichert.');});});
-search.addEventListener('submit',e=>{e.preventDefault();offset=0;void work(load);});
+add.addEventListener('submit',e=>{e.preventDefault();const values=formData(add);void work(async epoch=>{const result=await call({action:'save',...values},epoch);add.reset();offset=0;await load(epoch);message(result.created?'واژه ذخیره شد.':'این واژه با همین معنی قبلاً ذخیره شده است.',result.created?'Wort gespeichert.':'Dieses Wort ist schon gespeichert.');});});
+search.addEventListener('submit',e=>{e.preventDefault();if(busy)return;filters=formData(search);offset=0;void work(load);});
 next.addEventListener('click',()=>{offset+=40;void work(load);});prev.addEventListener('click',()=>{offset=Math.max(0,offset-40);void work(load);});
 $('lexVocabStart').addEventListener('click',()=>void work(async e=>{queue=await call({action:'due'},e);showCard();}));
 reveal.addEventListener('click',()=>{if(!active)return;answer.hidden=false;reveal.hidden=true;$('lexVocabRatings').querySelector('button').focus();});
@@ -85,5 +85,6 @@ $('lexVocabRefresh').addEventListener('click',()=>void initialize());
 doc.addEventListener('gl:auth-changed',()=>void initialize());
 win.addEventListener('storage',e=>{if(typeof e.key==='string'&&/^sb-.+-auth-token$/.test(e.key))void initialize();});
 win.addEventListener('pagehide',clear);
+win.addEventListener('pageshow',e=>{if(e.persisted)void initialize();});
 void initialize();
 })();
