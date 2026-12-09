@@ -49,6 +49,14 @@ export function normalizeVocabularyInput(body){
   }
   return {action,bookKey:body.bookKey};
  }
+ if(action==='article-quiz-get'){
+  if(!only(body,['action','articleId','version'])||typeof body.articleId!=='string'||!uuid.test(body.articleId)||typeof body.version!=='string'||body.version.length>96||!Number.isFinite(Date.parse(body.version)))return null;
+  return {action,articleId:body.articleId,version:body.version};
+ }
+ if(action==='article-quiz-submit'){
+  if(!only(body,['action','quizId','answers'])||typeof body.quizId!=='string'||!uuid.test(body.quizId)||!Array.isArray(body.answers)||body.answers.length<1||body.answers.length>10||body.answers.some(v=>!Number.isInteger(v)||v<0||v>3))return null;
+  return {action,quizId:body.quizId,answers:body.answers};
+ }
  if(action==='writer-stats')return only(body,['action'])?{action}:null;
  if(action==='article-signal-get'||action==='article-signal-set'){
   const fields=['action','articleId',...(action==='article-signal-set'?['kind','value']:[])];
@@ -94,6 +102,8 @@ export async function vocabularyOperation(request,c,user,input,signal,now=()=>ne
  if(input.action==='progress')return call('lex_learning_progress');
  if(input.action==='epub-get')return call('lex_epub_get',{p_book:input.bookKey});
  if(['epub-position','epub-note','epub-clear'].includes(input.action))return call('lex_epub_write',{p_book:input.bookKey,p_action:input.action.slice(5),...(input.action==='epub-position'?{p_chapter:input.chapter,p_paragraph:input.paragraph}:input.action==='epub-note'?{p_note:input.note}:{})});
+ if(input.action==='article-quiz-get')return call('lex_article_quiz_get',{p_article:input.articleId,p_version:input.version});
+ if(input.action==='article-quiz-submit')return call('lex_article_quiz_submit',{p_quiz:input.quizId,p_answers:input.answers});
  if(input.action==='writer-stats')return call('lex_writer_article_stats');
  if(input.action==='article-signal-get')return call('lex_article_signal_get',{p_article:input.articleId});
  if(input.action==='article-signal-set')return call('lex_article_signal_set',{p_article:input.articleId,p_kind:input.kind,p_value:input.value});

@@ -37,6 +37,8 @@ try{
   else if(path.endsWith('/lex_article_read_recent'))result=[];
   else if(path.endsWith('/lex_article_signal_set')){assert.equal(args.p_article,cardId);assert.equal(args.p_kind,'helpful');assert.equal(args.p_value,true);result={helpful:true,helpfulCount:1};}
   else if(path.endsWith('/lex_writer_article_stats'))result={error:'forbidden'};
+  else if(path.endsWith('/lex_article_quiz_get')){assert.equal(args.p_article,cardId);assert.equal(args.p_version,article.version);result={available:true,quizId:cardId,completed:false,questions:[{prompt:'Test?',options:['A','B']}]};}
+  else if(path.endsWith('/lex_article_quiz_submit')){assert.equal(args.p_quiz,cardId);assert.deepEqual(args.p_answers,[1]);result={completed:true,correct:1,total:1,replayed:false};}
   else if(path.endsWith('/lex_epub_write')){assert.equal(args.p_book,'sample-v1');assert.equal(args.p_action,'note');assert.equal(args.p_note,'My note\nMeine Notiz');result={saved:true,note:args.p_note};}
   else if(path.endsWith('/lex_learning_goal')){assert.equal(args.p_goal,10);result={goal:10};}
   else if(path.endsWith('/lex_vocab_review_context'))result=prior||{version,state:null,due:'2026-01-01T00:00:00Z'};
@@ -59,6 +61,9 @@ try{
  assert.equal((await send('POST',article)).value.data.position,42);
  assert.equal((await send('POST',{action:'article-signal-set',articleId:cardId,kind:'helpful',value:true})).value.data.helpfulCount,1);
  assert.equal((await send('POST',{action:'writer-stats'})).statusCode,403);
+ const quiz=(await send('POST',{action:'article-quiz-get',articleId:cardId,version:article.version})).value.data;assert.equal(quiz.questions[0].answer,undefined);
+ assert.equal((await send('POST',{action:'article-quiz-submit',quizId:cardId,answers:[1]})).value.data.correct,1);
+ for(const body of [{action:'article-quiz-submit',quizId:cardId,answers:[4]},{action:'article-quiz-submit',quizId:cardId,answers:[1],score:1},{action:'article-quiz-submit',quizId:cardId,answers:[1],user_id:user}])assert.equal(normalizeVocabularyInput(body),null);
  assert.equal((await send('POST',{action:'epub-note',bookKey:'sample-v1',note:'My note\r\nMeine Notiz'})).value.data.note,'My note\nMeine Notiz');
  assert.equal(normalizeVocabularyInput({action:'epub-position',bookKey:'sample-v1',chapter:280,paragraph:0}),null);
  assert.equal(normalizeVocabularyInput({action:'epub-note',bookKey:'sample-v1',note:'x',filename:'book.epub'}),null);
