@@ -59,6 +59,7 @@ jobs:
           node tools/coach-ui-browser-qa.cjs
           node tools/typed-media-detail-browser.cjs
           node tools/admin-media-editor-qa.cjs
+          node tools/admin-author-workflow-qa.cjs
   editorial:
     if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest
@@ -75,6 +76,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: npm run qa:studio:browser
       - run: npm run qa:ssr:browser
+      - run: python tools/author-request-browser-qa.py
   media-database:
     if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest

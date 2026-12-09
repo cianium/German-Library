@@ -22,3 +22,8 @@
 .studio-summary-items button[aria-pressed=true]{border-color:var(--accent-strong);font-weight:700}
 .article-body-editor details{border:1px solid var(--line);border-radius:.7rem;padding:.7rem;margin-block:.6rem}
 .article-body-editor details summary{font-weight:700;cursor:pointer}
+
+.studio-mobile-nav[hidden],#articleListPanel[hidden],#studioPerformance[hidden],#studioAdminLink[hidden]{display:none!important}
+.studio-work-tabs{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:1rem}
+.studio-work-tabs [aria-pressed=true],.studio-mobile-nav [aria-pressed=true]{color:var(--accent-strong);background:var(--accent-soft)}
+@media(max-width:899px){.studio-mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr));inset-inline:8px;gap:2px}.studio-mobile-nav button,.studio-mobile-nav a{min-width:0;font-size:clamp(.55rem,2.4vw,.7rem);overflow-wrap:anywhere;line-height:1.2}.studio-work-tabs{display:none}}

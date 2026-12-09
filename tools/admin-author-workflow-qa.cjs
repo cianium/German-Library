@@ -65,11 +65,8 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMo
      assert.equal(await p.evaluate(()=>authorReads),0);
      assert.equal(await p.evaluate(()=>authorOps.length),0);
      if(role==='author'){
-       await p.locator('#addResource').click();
-       await p.locator('#resourceForm').waitFor();
-       assert.equal(await p.locator('#resourceForm [name=status] option[value=published]').count(),0);
-       await p.keyboard.press('Escape');
-       assert.equal(await p.locator('#editorBackdrop').isVisible(),false);
+       await p.locator('#accessSlot a[href="article-studio.html"]').waitFor();
+       assert.equal(await p.locator('#adminApp').isVisible(),false);
      }
    } else{
     assert.equal(await p.evaluate(()=>authorReads),0);

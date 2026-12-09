@@ -1,6 +1,7 @@
 GL.boot(async()=>{
   const access=await GLBackend.requireStaff().catch(()=>({allowed:false,reason:'network'})),app=document.getElementById('adminApp'),accessSlot=document.getElementById('accessSlot');
   if(!access.allowed){app.classList.add('hidden');accessSlot.innerHTML=`<section class="neo-card empty-state"><h3>دسترسی مدیریت لازم است</h3><p>${access.reason==='login'?'ابتدا با حساب مدیر، ویراستار یا نویسنده وارد شو.':access.reason==='network'?'بررسی دسترسی ممکن نشد؛ اتصال را بررسی و صفحه را تازه کن.':access.reason==='config'?'سرویس لازم برای ورود به پنل مدیریت تنظیم نشده است.':'این حساب دسترسی مدیریتی ندارد.'}</p><a class="primary-btn" href="login.html?next=admin.html">ورود مدیریت</a></section>`;return}
+  if(access.role==='author'){app.classList.add('hidden');accessSlot.innerHTML='<section class="neo-card empty-state"><h3>فضای نویسندگی</h3><p>برای نوشتن مقاله از پنل اختصاصی نویسنده استفاده کن.</p><a class="primary-btn" href="article-studio.html">ورود به Writer Studio</a></section>';return;}
   const authorOnly=access.role==='author',myId=GLBackend.currentUser()?.id||'';
   const finance=window.GLLexFinance?.mount({enabled:access.role==='admin'&&!access.demo,accountId:myId});
   document.querySelector('.admin-mobile-nav').hidden=authorOnly;
