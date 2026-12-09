@@ -17,8 +17,9 @@ assert(studio.includes('category,tags,related_resource_ids,body_html,seo_title,f
 for(const marker of ['editorTableDialog','imageCaption','linkInternal','linkExternal','mediaRemoveLink'])assert(studioMarkup.includes(marker),`enhanced editor contains ${marker}`);
 
 const bottom=nav.match(/const bottomItems=(.*);/)?.[1]||'';
-assert.deepEqual([...bottom.matchAll(/\['([^']+)','[^']+',local/g)].map(x=>x[1]),['index.html','media.html?mode=watch','books.html','media.html?mode=listen','profile.html']);
-assert(nav.includes("const navItems=[...bottomItems.slice(0,4),['articles','articles',local('مقالات','Artikel')]]"),'desktop primary media links stay distinct while articles remain discoverable');
+assert.deepEqual([...bottom.matchAll(/\['([^']+)','[^']+',local/g)].map(x=>x[1]),['index.html','books.html','practice.html#learning','practice.html#coach','profile.html']);
+const desktop=nav.match(/const navItems=(.*);/)?.[1]||'';
+for(const href of ['media.html?mode=watch','media.html?mode=listen','articles'])assert(desktop.includes("['"+href+"'"),'desktop media and article destination '+href);
 assert(nav.includes("location.pathname.startsWith('/articles')?'articles'"),'article pages activate desktop article destination');
 assert(read('../media.html').includes('href="articles"'),'Articles remain discoverable from Extras');assert(!nav.includes("+<a href=\"special.html\">منتخب‌ها</a>"),'desktop primary navigation stays limited to the five approved destinations');
 assert(read('../assets/styles.css').includes('.mobile-bottom-nav:not(.admin-mobile-nav),.desktop-nav{direction:rtl}'),'five destination order follows RTL reading and keyboard order');

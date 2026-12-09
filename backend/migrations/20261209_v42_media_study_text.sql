@@ -49,7 +49,7 @@ begin
     raise check_violation using message='Unsupported media details field';
   end if;
 
-  if pg_column_size(d)>262144 then raise check_violation using message='Media metadata too large'; end if;
+  if (d ? 'study' or jsonb_path_exists(d,'$.episodes[*].study')) and octet_length(d::text)>262144 then raise check_violation using message='Media study metadata too large'; end if;
   if d ? 'study' and not public.lex_media_study_valid(d->'study') then raise check_violation using message='Study text requires rights and source'; end if;
   if d ? 'year' then
     if jsonb_typeof(d->'year') is distinct from 'number' then raise check_violation using message='Invalid media year'; end if;

@@ -57,6 +57,8 @@ jobs:
           node tools/word-assist-browser.cjs
           node tools/vocabulary-browser-qa.cjs
           node tools/coach-ui-browser-qa.cjs
+          node tools/typed-media-detail-browser.cjs
+          node tools/admin-media-editor-qa.cjs
   editorial:
     if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest

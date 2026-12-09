@@ -87,7 +87,9 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     page.locator('#studyBlockAnswer').fill('کتاب <script>test</script>')
     page.locator('#studyBlockForm button[type=submit]').click()
     assert body.locator('details summary').last.inner_text()=='Was bedeutet Buch?'
-    assert body.locator('details p').last.inner_text()=='کتاب <script>test</script>'
+    assert body.locator('details p').last.text_content()=='کتاب <script>test</script>'
+    body.locator('details summary').last.click()
+    assert body.locator('details p').last.is_visible()
     assert body.locator('script').count()==0
     page.locator('#studioOutline summary').click()
     outline=page.locator('#studioOutlineItems')

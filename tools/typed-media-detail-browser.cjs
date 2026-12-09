@@ -7,7 +7,7 @@ const mime={'.html':'text/html;charset=utf-8','.css':'text/css','.js':'applicati
 const episode=(season,number,title,url='https://media.example.invalid/episode',extra)=>({season,number,title,url,...extra});
 const rows=[
  {id:'qa-series',type:'Series',title:'QA series',mediaDetails:{year:2024,creator:'QA Creator',episodes:[
-  episode(2,2,'Last'),episode(1,2,'Second',undefined,{durationMinutes:33,description:'<b>Text stays literal</b>'}),episode(1,1,'<em>Sample label</em>'),
+  episode(2,2,'Last'),episode(1,2,'Second',undefined,{durationMinutes:33,description:'<b>Text stays literal</b>',study:{text:'Ich lese ein Buch.\n<em>Ein sicherer Text.</em>',rights:'owned',source:'QA eigener Text'}}),episode(1,1,'<em>Sample label</em>'),
  ]}},
  {id:'qa-invalid',type:'Series',title:'QA invalid',mediaDetails:{episodes:[
    episode(1,1,'HTTP blocked','http://media.example.invalid/bad'),episode(1,2,'Credentials blocked','https://qa@media.example.invalid/bad'),
@@ -56,13 +56,19 @@ const rows=[
   assert.equal(await p.title(),'QA series · Lexipfad');
   await p.getByText('QA Creator',{exact:true}).waitFor();
   await p.getByText('2024',{exact:true}).waitFor();
-  const season1=p.locator('#mediaEpisodes details').nth(0),season2=p.locator('#mediaEpisodes details').nth(1);
-  assert.match(await season1.locator('summary').textContent(),/Staffel 1/);
-  assert.match(await season2.locator('summary').textContent(),/Staffel 2/);
+  const season1=p.locator('#mediaEpisodes .resource-season').nth(0),season2=p.locator('#mediaEpisodes .resource-season').nth(1);
+  assert.match(await season1.locator(':scope > summary').textContent(),/Staffel 1/);
+  assert.match(await season2.locator(':scope > summary').textContent(),/Staffel 2/);
   assert.equal(await season1.evaluate(el=>el.open),true);
   assert.equal(await season2.evaluate(el=>el.open),false);
   assert.deepEqual(await season1.locator('h3').allTextContents(),['<em>Sample label</em>','Second']);
   assert.equal(await season1.locator('em').count(),0);
+  await season1.locator('.resource-study summary').click();
+  const study=season1.locator('.resource-study-text');
+  assert.equal(await study.getAttribute('data-lex-word-surface'),'');
+  assert.equal(await study.locator('p').first().textContent(),'Ich lese ein Buch.');
+  assert.equal(await study.locator('p').last().textContent(),'<em>Ein sicherer Text.</em>');
+  assert.equal(await study.locator('em').count(),0);
   assert.equal(await p.locator('#mediaEpisodes a[href^="http:"]').count(),0);
   const external=season1.getByRole('link',{name:/Folge ansehen: Second/});
   assert.equal(await external.getAttribute('target'),'_blank');
@@ -70,10 +76,10 @@ const rows=[
   assert.equal(await season1.locator('.resource-episode-kicker').nth(1).textContent(),'Folge 2 · 33 Min.');
   await p.locator('#jumpToEpisodes').click();
   assert.equal(await p.evaluate(()=>document.activeElement.id),'episodesTitle');
-  await season2.locator('summary').click();
+  await season2.locator(':scope > summary').click();
   await season2.getByRole('heading',{name:'Last'}).waitFor();
   assert.equal(await p.locator('iframe, video, audio').count(),0);
-  assert.equal(await p.locator('.mobile-bottom-nav [aria-current=page]').getAttribute('href'),'media.html?mode=watch');
+  assert.equal(await p.locator('.mobile-bottom-nav [aria-current=page]').getAttribute('href'),'books.html');
   assert.match(await p.locator('#crumbs a').last().getAttribute('href'),/mode=watch&kind=Series/);
   if(process.env.LEXIPFAD_MEDIA_CAPTURE_DIR){await p.setViewportSize({width:390,height:844});await p.locator('#episodesTitle').scrollIntoViewIfNeeded();await p.screenshot({path:process.env.LEXIPFAD_MEDIA_CAPTURE_DIR+'/series-mobile.png'});}
 
@@ -86,7 +92,7 @@ const rows=[
   assert.equal(await p.locator('#mediaEpisodes').count(),0);
   await open('qa-podcast');
   await p.getByRole('heading',{name:'Podcast-Folgen'}).waitFor();
-  assert.equal(await p.locator('#mediaEpisodes details').count(),0);
+  assert.equal(await p.locator('#mediaEpisodes .resource-season').count(),0);
   assert.equal(await p.locator('#mediaEpisodes li').count(),1);
   assert.equal(await p.locator('#openResourceLink').isVisible(),false);
   assert.equal(await p.locator('#resourceLinkStatus').textContent(),'');

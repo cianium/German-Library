@@ -81,7 +81,7 @@
     if(own(value,'year')&&!integer(value.year,1888,2100))return 'سال باید بین ۱۸۸۸ و ۲۱۰۰ باشد.';
     if(own(value,'creator')&&!shortString(value.creator,1,120))return 'نام سازنده باید بین ۱ تا ۱۲۰ نویسه باشد.';
     if(own(value,'album')&&(!musicKinds.has(kind)||!shortString(value.album,1,120)))return 'نام آلبوم فقط برای صوت و آهنگ و حداکثر ۱۲۰ نویسه است.';
-    if(JSON.stringify(value).length*3>245760)return 'حجم جزئیات رسانه بیش از حد مجاز است.';
+    if((own(value,'study')||(Array.isArray(value.episodes)&&value.episodes.some(row=>row&&own(row,'study'))))&&JSON.stringify(value).length*3>245760)return 'حجم جزئیات آموزشی بیش از حد مجاز است.';
     if(own(value,'study')&&mediaStudyError(value.study))return mediaStudyError(value.study);
     if(!own(value,'episodes'))return '';
     if(!episodeKinds.has(kind)||!Array.isArray(value.episodes)||value.episodes.length>80)return 'فهرست قسمت‌ها برای این نوع معتبر نیست یا بیش از ۸۰ قسمت دارد.';

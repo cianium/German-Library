@@ -49,7 +49,8 @@ GL.boot(async()=>{
  };
  const studyHtml=(value)=>{const study=safeStudy(value);if(!study)return '';
   const rights={owned:T('اثر خودمان','Eigener Text'),licensed:T('دارای مجوز','Mit Lizenz'),'public-domain':T('مالکیت عمومی','Gemeinfrei')};
-  const text=study.text.split(/\r?\n/).filter(line=>line.trim()).slice(0,12000).map(line=>'<p lang="de" dir="ltr" data-lex-word-prose>'+GL.esc(line)+'</p>').join('');
+  const lines=study.text.split(/\r?\n/).filter(line=>line.trim());
+  const text=(lines.length>240?[study.text]:lines).map(line=>'<p lang="de" dir="ltr" data-lex-word-prose>'+GL.esc(line)+'</p>').join('');
   return '<details class="resource-study"><summary>'+T('متن آموزشی','Text zum Lernen')+'</summary><div class="resource-study-text" lang="de" dir="ltr" data-lex-word-surface>'+text+'</div><p class="resource-study-source" dir="auto">'+GL.esc(rights[study.rights])+' · '+GL.esc(study.source)+'</p></details>';
  };
  const seasons=new Map(),seen=new Set();
