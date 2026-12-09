@@ -79,7 +79,7 @@ const rows=[
   await season2.locator(':scope > summary').click();
   await season2.getByRole('heading',{name:'Last'}).waitFor();
   assert.equal(await p.locator('iframe, video, audio').count(),0);
-  assert.equal(await p.locator('.mobile-bottom-nav [aria-current=page]').getAttribute('href'),'books.html');
+  assert.equal(await p.locator('.mobile-bottom-nav [aria-current=page]').getAttribute('href'),'media.html?mode=watch');
   assert.match(await p.locator('#crumbs a').last().getAttribute('href'),/mode=watch&kind=Series/);
   if(process.env.LEXIPFAD_MEDIA_CAPTURE_DIR){await p.setViewportSize({width:390,height:844});await p.locator('#episodesTitle').scrollIntoViewIfNeeded();await p.screenshot({path:process.env.LEXIPFAD_MEDIA_CAPTURE_DIR+'/series-mobile.png'});}
 

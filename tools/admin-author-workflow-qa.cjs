@@ -57,6 +57,21 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMo
    await p.goto(origin+'/admin.html');
    if(['guest','learner','author'].includes(role))await p.locator('#accessSlot h3').waitFor();
    else await p.locator('#adminApp').waitFor();
+   if(width===1440){
+     const tab=p.getByRole('tab',{name:'نمای کلی'});
+     await tab.focus();await p.keyboard.press('End');
+     const toolsTab=p.getByRole('tab',{name:'ابزارها'});
+     assert.equal(await toolsTab.getAttribute('aria-selected'),'true');
+     assert.equal(await toolsTab.evaluate(node=>node===document.activeElement),true);
+     assert.equal(await p.getByRole('tabpanel',{name:'ابزارها'}).isVisible(),true);
+     await p.getByText('هر نقش چه دسترسی‌ای دارد؟').click();
+     await p.getByText(/نقش مستقل «مدیر ارشد»/).waitFor();
+     await toolsTab.focus();await p.keyboard.press('ArrowRight');
+     assert.equal(await p.getByRole('tab',{name:'سطوح'}).getAttribute('aria-selected'),'true');
+     await p.keyboard.press('Home');
+     assert.equal(await tab.getAttribute('aria-selected'),'true');
+     await p.reload();await p.locator('#adminApp').waitFor();
+   }
    const quick=p.locator('[data-quick=authors]');
    assert.equal(await quick.isVisible(),role==='admin');
    if(role!=='admin'){

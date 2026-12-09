@@ -17,7 +17,7 @@ assert(studio.includes('category,tags,related_resource_ids,body_html,seo_title,f
 for(const marker of ['editorTableDialog','imageCaption','linkInternal','linkExternal','mediaRemoveLink'])assert(studioMarkup.includes(marker),`enhanced editor contains ${marker}`);
 
 const bottom=nav.match(/const bottomItems=(.*);/)?.[1]||'';
-assert.deepEqual([...bottom.matchAll(/\['([^']+)','[^']+',local/g)].map(x=>x[1]),['index.html','books.html','practice.html#learning','practice.html#coach','profile.html']);
+assert.deepEqual([...bottom.matchAll(/\['([^']+)','[^']+',local/g)].map(x=>x[1]),['learn.html','media.html?mode=watch','media.html?mode=listen','books.html','practice.html#coach']);
 const desktop=nav.match(/const navItems=(.*);/)?.[1]||'';
 for(const href of ['media.html?mode=watch','media.html?mode=listen','articles'])assert(desktop.includes("['"+href+"'"),'desktop media and article destination '+href);
 assert(nav.includes("location.pathname.startsWith('/articles')?'articles'"),'article pages activate desktop article destination');

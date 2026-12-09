@@ -110,12 +110,12 @@ sys.stdout.buffer.write(f.getvalue())
   await swapTo(null);assert.equal(await firstStep.isChecked(),true);
   await p.goto(origin+'/');
   const nav=p.locator('.mobile-bottom-nav');
-  assert.deepEqual(await nav.locator('a').allTextContents(),['خانه','کتابخانه','یادگیری','دستیار','پروفایل']);
+  assert.deepEqual(await nav.locator('a').allTextContents(),['یادگیری','تماشا','شنیدن','کتابخانه','دستیار']);
   await nav.getByRole('link',{name:'کتابخانه'}).click();
   await p.locator('.library-media-shortcuts a[href="media.html?mode=watch"]').click();
   await p.getByRole('heading',{name:'تماشا به آلمانی'}).waitFor();
   assert.deepEqual(await content(),['Fixture Film','Fixture Series','Fixture Cartoon']);
-  assert.equal(await nav.getByRole('link',{name:'کتابخانه'}).getAttribute('aria-current'),'page');
+  assert.equal(await nav.getByRole('link',{name:'تماشا'}).getAttribute('aria-current'),'page');
   await p.getByRole('button',{name:'کارتون'}).click(); assert.deepEqual(await content(),['Fixture Cartoon']);
   await nav.getByRole('link',{name:'کتابخانه'}).click();
   await p.locator('.library-media-shortcuts a[href="media.html?mode=listen"]').click();
@@ -123,7 +123,7 @@ sys.stdout.buffer.write(f.getvalue())
   assert.deepEqual(await content(),['Fixture Podcast','Fixture Music']);
   await p.getByRole('button',{name:'آهنگ'}).click();assert.deepEqual(await content(),['Fixture Music']);
   await nav.getByRole('link',{name:'کتابخانه'}).click();await p.locator('#booksShelves .neo-card').first().waitFor();
-  await nav.getByRole('link',{name:'پروفایل'}).click();await p.getByRole('link',{name:'ورود به حساب',exact:true}).click();
+  await p.locator('details.mobile-menu summary').click();await p.locator('nav.mobile-menu-panel').getByRole('link',{name:'پروفایل'}).click();await p.getByRole('link',{name:'ورود به حساب',exact:true}).click();
   await p.locator('#email').fill('qa@example.test');await p.locator('#password').fill('fixture-password');
   await p.getByRole('button',{name:'ورود',exact:true}).click();await p.waitForURL('**/profile.html');
   await p.waitForFunction(()=>document.getElementById('profileEmail').textContent==='qa@example.test');

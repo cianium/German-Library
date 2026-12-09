@@ -99,6 +99,18 @@
  <p class="eyebrow">LEXIPFAD COACH</p>
  <h2 id="coachTitle" data-de="Deutsch-Coach">مربی آلمانی</h2>
  <p data-de="Frag nach einem Wort, einem Satz oder einem Fehler. Der Coach kann sich irren.">دربارهٔ یک واژه، جمله یا اشتباه سؤال کن. پاسخ هوش مصنوعی ممکن است اشتباه باشد.</p>
+ <section class="coach-stage coach-local" aria-labelledby="coachLocalTitle">
+  <h3 id="coachLocalTitle" data-de="Dein nächster Schritt">قدم بعدی تو</h3>
+  <p data-de="Auf Wunsch schauen wir auf die Medien, die du hier selbst gemerkt oder abgeschlossen hast. Die Daten bleiben auf diesem Gerät. Das ist kein Sprachtest.">اگر بخواهی، فقط منابعی را که خودت در همین دستگاه ذخیره یا تکمیل کرده‌ای بررسی می‌کنیم. این داده‌ها از دستگاه خارج نمی‌شوند و نتیجه آزمون زبان نیست.</p>
+  <div class="practice-actions">
+   <button id="coachPlanShow" class="soft-btn" type="button" aria-controls="coachPlan" aria-expanded="false" data-de="Meinen Tipp zeigen">نمایش پیشنهاد من</button>
+   <button id="coachPlanHide" class="soft-btn" type="button" hidden data-de="Tipp ausblenden">پنهان‌کردن پیشنهاد</button>
+  </div>
+  <div id="coachPlan" hidden>
+   <p id="coachPlanStats" role="status"></p>
+   <ul id="coachPlanSteps"></ul>
+  </div>
+ </section>
  <p id="coachState" class="customer-panel-status" role="status" data-de="Verfügbarkeit wird geprüft …">در حال بررسی دسترسی…</p>
  <button type="button" class="soft-btn" id="coachRetry" hidden data-de="Erneut prüfen">بررسی دوباره</button>
  <a href="login.html" class="soft-btn" id="coachLogin" hidden data-de="Anmelden">ورود به حساب</a>

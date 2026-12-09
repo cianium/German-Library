@@ -1,8 +1,15 @@
-// Render the localized screen title before catalog hydration can wait on the network.
-if(window.LexLocale?.isGerman){
- const kind=new URLSearchParams(location.search).get('mode');
- document.getElementById('mediaTitle').textContent=kind==='watch'?'Auf Deutsch sehen':kind==='listen'?'Auf Deutsch hören':'Medien';
- document.getElementById('mediaIntro').textContent='Finde Videos, Podcasts und Musik für dein Niveau.';
+// Set the page identity before the data request completes.
+{
+ const mode=new URLSearchParams(location.search).get('mode');
+ const local=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
+ const copy=mode==='watch'
+   ? [local('تماشا به آلمانی','Auf Deutsch sehen'),local('فیلم، سریال و کارتون را بر اساس سطح و دسته پیدا کن.','Finde Filme, Serien und Trickfilme für dein Niveau.')]
+   : mode==='listen'
+     ? [local('شنیدن به آلمانی','Auf Deutsch hören'),local('پادکست و آهنگ را بر اساس سطح و دسته پیدا کن.','Finde Podcasts und Musik für dein Niveau.')]
+     : [local('رسانه و مطالعه','Medien'),local('فیلم، سریال، کارتون، پادکست و آهنگ را بر اساس سطح پیدا کن.','Finde Videos, Podcasts und Musik für dein Niveau.')];
+ document.getElementById('main').dataset.mediaMode=mode==='watch'||mode==='listen'?mode:'all';
+ document.getElementById('mediaTitle').textContent=copy[0];
+ document.getElementById('mediaIntro').textContent=copy[1];
 }
 GL.boot(()=>{
   const tr=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
@@ -13,6 +20,7 @@ GL.boot(()=>{
   const savedBox=byId('mediaSaved'), completedBox=byId('mediaCompleted'), views=byId('mediaViews');
   const practiceLink=byId('mediaPracticeLink');
   const tabs=[...document.querySelectorAll('[data-media-type]')];
+  const mediaPage=byId('main'), feature=byId('mediaFeature');
   const modeLinks=[...document.querySelectorAll('nav.media-mode a')];
   const groups=[['Film',tr('فیلم‌ها',"Filme")],['Series',tr('سریال‌ها',"Serien")],['Cartoon',tr('کارتون‌ها',"Trickfilme")],['Podcast',tr('پادکست‌ها',"Podcasts")],['Music',tr('آهنگ‌ها',"Musik")],['Article',tr('مقاله‌های منتخب',"Ausgewählte Artikel")]];
   const modes={watch:['Film','Series','Cartoon'],listen:['Podcast','Music']};
@@ -28,6 +36,7 @@ GL.boot(()=>{
     const url=new URL(location.href), params=url.searchParams;
     const candidate=params.get('mode');
     mode=Object.hasOwn(modes,candidate)?candidate:null;
+    mediaPage.dataset.mediaMode=mode||'all';
     allowed=mode?modes[mode]:GL.MEDIA_TYPES;
     type.value=allowed.includes(params.get('kind'))?params.get('kind'):'';
     level.value=availableLevels.has(params.get('level'))?params.get('level'):'';
@@ -72,6 +81,47 @@ GL.boot(()=>{
     const saved=state.saved.includes(row.id), done=state.completed.some(v=>v.id===row.id), id=GL.esc(row.id);
     return `<div class="media-action-box" role="group" aria-label="${tr('پیشرفت منبع:','Fortschritt:')} ${GL.esc(row.title)}"><button type="button" class="soft-btn" aria-pressed="${saved}" data-practice-key="saved" data-media-id="${id}">${saved?tr('در فهرست برای بعد',"Gemerkt"):tr('ذخیره برای بعد',"Für später merken")}</button><button type="button" class="soft-btn" aria-pressed="${done}" data-practice-key="completed" data-media-id="${id}">${done?tr('تکمیل شده',"Abgeschlossen"):tr('تکمیل کردم',"Als fertig markieren")}</button></div>`;
   }
+  const detailsLabel=row=>row.mediaDetails?.episodes?.length
+    ?tr('دیدن قسمت‌ها','Folgen ansehen'):tr('دیدن جزئیات','Details ansehen');
+  const getStudy=row=>Boolean(row.mediaDetails?.study?.text||row.mediaDetails?.episodes?.some(episode=>episode.study?.text));
+  const getCues=row=>Boolean(row.mediaDetails?.study?.cues?.length||row.mediaDetails?.episodes?.some(episode=>episode.study?.cues?.length));
+  const studyLabel=row=>getCues(row)?tr('متن زمان‌دار','Text mit Zeitmarken'):tr('متن آموزشی','Text zum Lernen');
+  const badge=text=>`<span class="media-cover-badge" dir="auto">${GL.esc(text)}</span>`;
+  function cardMeta(row){
+    const episodes=row.mediaDetails?.episodes?.length||0;
+    return [
+      row.level, episodes?`${number.format(episodes)} ${tr('قسمت',episodes===1?'Folge':'Folgen')}`:'',
+      row.durationMinutes>0&&row.durationMinutes<=1440?`${number.format(row.durationMinutes)} ${tr('دقیقه','Min.')}`:'',
+      getStudy(row)?studyLabel(row):''
+    ].filter(Boolean).map(badge).join('');
+  }
+  function renderCard(row){
+    if(!mode)return GL.resourceCard(row,{content});
+    const url=GL.esc(GL.resourceHref(row)), title=GL.esc(row.title), detail=detailsLabel(row);
+    const kind=GL.resourceTypeLabel(row.type), byline=[row.mediaDetails?.creator||row.provider,row.mediaDetails?.album].filter(Boolean).join(' · ');
+    const mark=`<span class="media-format-icon" aria-hidden="true">${GL.typeIcon(row.type)}</span>`;
+    return `<article class="resource-card media-format-card" data-format="${GL.esc(row.type)}">
+      <div class="media-format-art">${mark}<span class="media-format-kind">${GL.esc(kind)}</span></div>
+      <div class="media-format-copy"><h3 dir="auto">${title}</h3>
+      ${byline?`<p dir="auto" class="media-format-byline">${GL.esc(byline)}</p>`:''}
+      ${row.description?`<p dir="auto" class="media-format-description">${GL.esc(row.description)}</p>`:''}
+      <div class="media-format-meta">${cardMeta(row)}</div>
+      <a class="soft-btn media-format-open" href="${url}" aria-label="${GL.esc(detail+': '+row.title)}">${detail}<span aria-hidden="true">${tr('←','→')}</span></a>
+      </div>
+    </article>`;
+  }
+  function renderFeature(rows,activeFilters){
+    // Use editorial metadata, not random artwork or an invented popularity ranking.
+    const row=mode==='watch'&&!activeFilters?rows.find(row=>row.featured):null;
+    feature.hidden=!row;
+    if(!row){feature.replaceChildren();return;}
+    const href=GL.esc(GL.resourceHref(row));
+    feature.innerHTML=`<div class="media-feature-copy"><p class="eyebrow">${tr('انتخاب ویترین','Tipp zum Sehen')}</p>
+      <h2 dir="auto" id="mediaFeatureTitle">${GL.esc(row.title)}</h2>
+      <div class="media-format-meta">${cardMeta(row)}</div>
+      <a class="primary-btn" href="${href}">${detailsLabel(row)}</a>
+      </div><span class="media-feature-mark" aria-hidden="true">${GL.typeIcon(row.type)}</span>`;
+  }
   function syncShelf(list){
     const controls=list.closest('.media-shelf').querySelector('.media-shelf-controls');
     const extent=Math.max(0,list.scrollWidth-list.clientWidth);
@@ -100,7 +150,8 @@ GL.boot(()=>{
     queue.hidden=!queued.length;
     queueList.innerHTML=queued.map(row=>`<li><a href="${GL.esc(GL.resourceHref(row))}"><span class="media-queue-icon" aria-hidden="true">${GL.typeIcon(row.type)}</span><strong dir="auto">${GL.esc(row.title)}</strong><small>${GL.esc(groups.find(group=>group[0]===row.type)?.[1]||tr('رسانه',"Medium"))}${row.level?' · '+GL.esc(row.level):''}</small></a></li>`).join('');
     const activeFilters=Boolean(term||type.value||level.value||savedBox.checked||completedBox.checked);
-    const rows=all.filter(r=>(!type.value||r.type===type.value)&&(!level.value||r.level===level.value)&&(!term||normalize(`${r.title} ${r.description} ${r.provider}`).includes(term))&&(!savedBox.checked||state.saved.includes(r.id))&&(!completedBox.checked||completion.has(r.id)));
+    const rows=all.filter(r=>(!type.value||r.type===type.value)&&(!level.value||r.level===level.value)&&(!term||normalize(`${r.title} ${r.description} ${r.provider} ${r.mediaDetails?.creator||''} ${r.mediaDetails?.album||''}`).includes(term))&&(!savedBox.checked||state.saved.includes(r.id))&&(!completedBox.checked||completion.has(r.id)));
+    renderFeature(rows,activeFilters);
     if(completedBox.checked)rows.sort((a,b)=>completion.get(b.id)-completion.get(a.id));
     const summary=`${number.format(rows.length)} ${tr('منبع',rows.length===1?'Medium':'Medien')}`;
     if(count.textContent!==summary)count.textContent=summary;
@@ -115,7 +166,7 @@ GL.boot(()=>{
           </div>
         </div>
         <ul class="media-horizontal-grid" id="media-list-${key}" aria-labelledby="media-${key}" role="list">
-          ${items.map(r=>`<li class="media-track-slot">${GL.resourceCard(r,{content})}${renderActions(r,state)}</li>`).join('')}
+          ${items.map(r=>`<li class="media-track-slot">${renderCard(r)}${renderActions(r,state)}</li>`).join('')}
         </ul>
       </section>`
     ).join(''):`<div class="neo-card empty-state full-width"><h3>${savedBox.checked?tr('منبع ذخیره‌شده‌ای برای نمایش نیست',"Du hast hier noch nichts gemerkt."):completedBox.checked?tr('منبع تکمیل‌شده‌ای برای نمایش نیست',"Du hast hier noch nichts abgeschlossen."):activeFilters?tr('نتیجه‌ای برای این فیلترها پیدا نشد',"Keine Treffer für diese Filter."):tr('هنوز منبعی در این بخش منتشر نشده',"Hier gibt es noch keine Medien.")}</h3><p>${activeFilters?tr('برای دیدن منابع دیگر جست‌وجو یا فیلترها را تغییر بده.',"Ändere die Suche oder die Filter."):tr('از بخش دیگری دیدن کن یا بعداً دوباره سر بزن.',"Öffne einen anderen Bereich oder schau später wieder vorbei.")}</p></div>`;

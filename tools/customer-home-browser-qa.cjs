@@ -53,7 +53,13 @@ const root=path.resolve(__dirname,'../dist');
    assert.equal(await p.locator('#levelGrid a[href*=C2]').count(),1);
    assert.match(await p.locator('#levelGrid a[href*=C2]').textContent(),/۳ مهارت/);
    assert.equal(await p.locator('.lex-hero-reader img').evaluate(img=>img.complete&&img.naturalWidth===620),true);
-   assert.deepEqual(await p.locator('.mobile-bottom-nav a').allTextContents(),['خانه','کتابخانه','یادگیری','دستیار','پروفایل']);
+   assert.deepEqual(await p.locator('.mobile-bottom-nav a').allTextContents(),['یادگیری','تماشا','شنیدن','کتابخانه','دستیار']);
+   assert.deepEqual(await p.locator('.mobile-bottom-nav a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['learn.html','media.html?mode=watch','media.html?mode=listen','books.html','practice.html#coach']);
+   if(w<900){
+    const dock=await p.locator('.mobile-bottom-nav').boundingBox();
+    assert.ok(844-dock.y-dock.height>=5&&844-dock.y-dock.height<=14,'Dock floats just above viewport edge');
+    assert.ok(await p.locator('.mobile-bottom-nav a').evaluateAll(nodes=>nodes.every(a=>a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().width>=44)),'Accessible dock targets');
+   }
    assert.equal(await p.locator('.mobile-bottom-nav').evaluate(nav=>getComputedStyle(nav).direction),'rtl');
    assert.equal(await p.locator('.footer-social-link').count(),0);
    await p.evaluate(()=>{window.lexQAUser={id:'11111111-1111-4111-8111-111111111111'};document.dispatchEvent(new CustomEvent('gl:auth-changed'));});

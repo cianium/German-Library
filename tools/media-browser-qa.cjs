@@ -19,7 +19,7 @@ const fixtures=[
   ['Podcast','qa-podcast','QA Podcast','A2'],
   ['Music','qa-music','QA Music','B1'],
   ['Article','qa-article','QA Article','A1']
-].map(([type,id,title,level,description='QA'],i)=>({id,title,type,description,collection:'media',level,courseId:'',skill:'Hören',priority:'recommended',provider:'QA',url:'https://example.test/entry',status:'published',order:i+1}));
+].map(([type,id,title,level,description='QA'],i)=>({id,title,type,description,collection:'media',level,courseId:'',skill:'Hören',priority:'recommended',provider:'QA',url:'https://example.test/entry',status:'published',order:i+1,featured:id==='qa-film',...(id==='qa-podcast'?{mediaDetails:{creator:'QA Presenter',episodes:[{season:1,number:1,title:'QA Folge',url:'https://example.test/qa.mp3',study:{text:'QA Testtext.',rights:'owned',source:'QA',cues:[{start:0,end:2,text:'Guten Tag!'}]}}]}}:id==='qa-music'?{mediaDetails:{creator:'QA Künstler',album:'QA Album'}}:{})}));
 (async()=>{
   const server=http.createServer(async(req,res)=>{
     try{
@@ -36,6 +36,7 @@ const fixtures=[
     const origin='http://127.0.0.1:'+server.address().port;
     const context=await browser.newContext({viewport:{width:320,height:820},reducedMotion:'reduce'});
     const errors=[], writes=[], outbound=[];
+    await context.addCookies([{name:'lexipfad_language',value:'fa',url:origin}]);
     await context.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url());
       if(url.origin!==origin){outbound.push(url.origin);return route.abort();}
@@ -56,7 +57,8 @@ const fixtures=[
     await expectCurrent('watch');
     await fits();
     assert.equal(await page.getByRole('combobox').count(),1);
-    assert.equal(await page.locator('#mediaLevel option[value=C2]').count(),0);
+    assert.equal(await page.locator('#mediaLevel option[value=C2]').count(),1);
+    assert.equal(await page.locator('#mediaFeature').isVisible(),false);
     assert.equal(await page.locator('#mediaType').inputValue(),'');
     assert.equal(await page.getByRole('heading',{name:'QA Podcast'}).count(),0);
     const cartoons=page.getByRole('list',{name:'کارتون‌ها'});
@@ -88,6 +90,11 @@ const fixtures=[
     assert.equal(await page.evaluate(()=>document.activeElement.id),'mediaSearch');
     await page.locator('.media-mode').getByRole('link',{name:'شنیدن',exact:true}).click();
     await expectCurrent('listen');
+    assert.equal(await page.locator('main').getAttribute('data-media-mode'),'listen');
+    const podcast=page.locator('.media-format-card[data-format=Podcast]');
+    assert.match(await podcast.textContent(),/متن زمان‌دار/);
+    assert.equal(await podcast.getByRole('link',{name:'دیدن قسمت‌ها: QA Podcast'}).getAttribute('href'),'resource.html?id=qa-podcast');
+    assert.equal(await page.evaluate(()=>document.querySelectorAll('audio,video').length),0);
     assert.equal(await page.getByRole('heading',{name:'QA Film'}).count(),0);
     assert.equal(await page.getByRole('heading',{name:'QA Podcast'}).count(),1);
     assert.equal(await page.getByRole('heading',{name:'QA Music'}).count(),1);
@@ -124,8 +131,8 @@ const fixtures=[
     assert.equal(await page.locator('.media-track-slot').count(),2);
     assert.equal(await page.locator('#mediaQueue').isVisible(),false);
     await go('/media.html?mode=watch&level=C2');
-    assert.equal(await page.locator('#mediaLevel').inputValue(),'');
-    assert.equal(await page.getByRole('heading',{name:'QA Film C2',exact:true}).count(),0);
+    assert.equal(await page.locator('#mediaLevel').inputValue(),'C2');
+    assert.equal(await page.getByRole('heading',{name:'QA Film C2',exact:true}).count(),1);
     for(const mode of [null,'watch','listen']){
       await go('/media.html'+(mode?'?mode='+mode:''));
       await expectCurrent(mode);
@@ -134,9 +141,26 @@ const fixtures=[
         await fits();
       }
     }
+    await context.addCookies([{name:'lexipfad_language',value:'de',url:origin}]);
+    await go('/media.html?mode=watch');
+    await page.getByRole('region',{name:'QA Film',exact:true}).getByRole('link',{name:'Details ansehen'}).waitFor();
+    assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
+    await go('/media.html?mode=listen');
+    const podcastInGerman=page.locator('.media-format-card[data-format=Podcast]');
+    assert.match(await podcastInGerman.textContent(),/Text mit Zeitmarken/);
+    await podcastInGerman.getByRole('link',{name:'Folgen ansehen: QA Podcast'}).click();
+    await page.getByText('Text zum Lernen',{exact:true}).click();
+    await page.getByText('Guten Tag!',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>document.querySelectorAll('audio,video').length),0);
+    await page.goBack();
+    await page.getByRole('searchbox').fill('QA Künstler');
+    assert.equal(await page.locator('.media-track-slot').count(),1);
+    await page.getByRole('searchbox').fill('xyz absent');
+    await page.getByRole('heading',{name:'Keine Treffer für diese Filter.'}).waitFor();
+    await fits();
     assert.deepEqual(errors,[]);
     assert.deepEqual(writes,[]);
     assert.deepEqual(outbound,[]);
-    console.log('Media Chromium QA passed: 3 modes at 320/390/768/1440, RTL shelf keyboard paging, category/history/search/reset, opt-in/account-scoped saved rail and views; C1 ceiling; zero network writes.');
+    console.log('Media Chromium QA passed: 3 modes at 320/390/768/1440, RTL shelf keyboard paging, category/history/search/reset, opt-in/account-scoped saved rail and views; dedicated shelves, available text and C2 filter; zero network writes.');
   }finally{if(browser)await browser.close();server.close();}
 })().catch(err=>{console.error(err);process.exit(1);});

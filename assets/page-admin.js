@@ -1,11 +1,10 @@
 GL.boot(async()=>{
   const access=await GLBackend.requireStaff().catch(()=>({allowed:false,reason:'network'})),app=document.getElementById('adminApp'),accessSlot=document.getElementById('accessSlot');
-  if(!access.allowed){app.classList.add('hidden');accessSlot.innerHTML=`<section class="neo-card empty-state"><h3>دسترسی مدیریت لازم است</h3><p>${access.reason==='login'?'ابتدا با حساب مدیر، ویراستار یا نویسنده وارد شو.':access.reason==='network'?'بررسی دسترسی ممکن نشد؛ اتصال را بررسی و صفحه را تازه کن.':access.reason==='config'?'سرویس لازم برای ورود به پنل مدیریت تنظیم نشده است.':'این حساب دسترسی مدیریتی ندارد.'}</p><a class="primary-btn" href="login.html?next=admin.html">ورود مدیریت</a></section>`;return}
-  if(access.role==='author'){app.classList.add('hidden');accessSlot.innerHTML='<section class="neo-card empty-state"><h3>فضای نویسندگی</h3><p>برای نوشتن مقاله از پنل اختصاصی نویسنده استفاده کن.</p><a class="primary-btn" href="article-studio.html">ورود به Writer Studio</a></section>';return;}
+  if(!access.allowed){app.classList.add('hidden');accessSlot.innerHTML=`<section class="neo-card empty-state"><h3>دسترسی مدیریت لازم است</h3><p>${access.reason==='login'?'برای ورود به مدیریت، با حساب مدیر یا ویراستار وارد شو. نویسندگان پنل جدا دارند.':access.reason==='network'?'بررسی دسترسی ممکن نشد؛ اتصال را بررسی و صفحه را تازه کن.':access.reason==='config'?'سرویس لازم برای ورود به پنل مدیریت تنظیم نشده است.':'این حساب دسترسی مدیریتی ندارد.'}</p><a class="primary-btn" href="login.html?next=admin.html">ورود مدیریت</a></section>`;return}
+  if(access.role==='author'){app.classList.add('hidden');accessSlot.innerHTML='<section class="neo-card empty-state"><h3>فضای نویسندگی</h3><p>برای نوشتن مقاله از پنل اختصاصی نویسنده استفاده کن.</p><a class="primary-btn" href="article-studio.html">ورود به استودیوی نویسنده</a></section>';return;}
   const authorOnly=access.role==='author',myId=GLBackend.currentUser()?.id||'';
   const finance=window.GLLexFinance?.mount({enabled:access.role==='admin'&&!access.demo,accountId:myId});
-  document.querySelector('.admin-mobile-nav').hidden=authorOnly;
-  if(authorOnly){document.querySelectorAll('[data-tab]:not([data-tab="resources"])').forEach(el=>el.hidden=true);document.querySelectorAll('[data-quick]').forEach(el=>el.hidden=true);document.querySelector('.admin-tabs-wrap').hidden=true;document.querySelector('.admin-mobile-nav').hidden=true;document.querySelectorAll('#coursesPanel,#mediaPanel,#levelsPanel,#dataPanel,#overviewPanel').forEach(el=>el.classList.add('hidden'));document.getElementById('resourcesPanel').classList.remove('hidden');document.querySelector('#resourcesPanel .admin-tool-note').textContent='مدیریت منابع آموزشی و فایل‌های مرتبط با کتاب‌ها و رسانه‌ها؛ رکورد کتاب، سطح، نقش‌ها و تنظیمات سایت در این حساب قابل تغییر نیست.';document.querySelector('.admin-bulkbar').hidden=true;document.querySelector('.admin-page .admin-panel').insertAdjacentHTML('afterbegin','<p class="notice">حساب نویسنده فقط به مدیریت منابع آموزشی و مقاله‌های خودش دسترسی دارد. <a href="article-studio.html">رفتن به استودیوی مقالات</a></p>')}
+  document.querySelector('.admin-mobile-nav').hidden=false;
   const authors=window.GLLexAdminAuthors?.mount({enabled:access.role==='admin'&&!access.demo,accountId:myId});
   let content=GL.getContent(),editorDirty=false,importPreview=false,returnFocus=null,uploadBusy=false,selectedResources=new Set(),visibleResourceIds=[];const $=id=>document.getElementById(id),backdrop=$('editorBackdrop'),slot=$('editorSlot');
   $('modeBadge').textContent=access.demo?'پیش‌نمایش':'متصل';if(!access.demo)$('modeBadge').classList.add('ok');$('syncBadge').textContent=access.demo?'فقط محلی':'آماده';$('cloudText').textContent=access.demo?'سرویس داده تنظیم نشده؛ همگام‌سازی غیرفعال است.':'تغییرات خودکار همگام می‌شوند؛ از این دکمه برای همگام‌سازی دستی استفاده کن.';$('syncBtn').disabled=access.demo;$('resetBtn').disabled=!access.demo;if(!access.demo){$('signOutBtn').classList.remove('hidden');$('signOutBtn').onclick=async()=>{try{await GLBackend.signOut();location.href='login.html'}catch(e){GL.toast(e.message||'خروج ناموفق بود.')}}}
@@ -14,21 +13,34 @@ GL.boot(async()=>{
   const levelOptions=(s,allowEmpty=false)=>(allowEmpty?'<option value="">بدون سطح</option>':'')+GL.LEVELS.map(x=>`<option value="${x}" ${x===s?'selected':''}>${x}</option>`).join('');
   const courseOptions=(collection,level,selected='')=>'<option value="">بدون بستهٔ کتاب</option>'+content.courses.filter(c=>c.status!=='archived'&&c.collection===collection&&(!level||c.level===level)).sort(GL.byOrder).map(c=>`<option value="${GL.esc(c.id)}" ${c.id===selected?'selected':''}>${GL.esc(c.title)}</option>`).join('');
   function save(msg,sync=true){content=GL.normalizeContent(content);GL.saveContent(content,{sync:sync&&!importPreview});GL.toast(msg);renderAll()}
-  function switchTab(name){
+  const desktopTabs=[...document.querySelectorAll('.admin-tabs [role=tab]')];
+  desktopTabs.forEach(tab=>{
+    tab.tabIndex=tab.getAttribute('aria-selected')==='true'?0:-1;
+    const panel=document.getElementById(tab.getAttribute('aria-controls'));
+    if(panel){tab.id='admin-tab-'+tab.dataset.tab;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);}
+    tab.addEventListener('keydown',e=>{
+      const available=desktopTabs.filter(b=>!b.hidden&&!b.disabled);
+      const dir=getComputedStyle(tab).direction==='rtl'?-1:1, index=available.indexOf(tab);
+      const target=e.key==='Home'?available.at(0):e.key==='End'?available.at(-1):e.key==='ArrowRight'?available[(index+dir+available.length)%available.length]:e.key==='ArrowLeft'?available[(index-dir+available.length)%available.length]:null;
+      if(target){e.preventDefault();switchTab(target.dataset.tab,{scroll:false});target.focus();}
+    });
+  });
+  function switchTab(name,{scroll=true}={}){
     if(name==='finance'&&!finance?.allowed())return;
-    if(authorOnly&&name!=='resources')return;
     const panel=$(name+'Panel');
     if(!panel?.classList.contains('admin-tab'))return;
     document.querySelectorAll('[data-tab]').forEach(b=>{
       const active=b.dataset.tab===name;
       b.classList.toggle('active',active);
-      b.setAttribute(b.getAttribute('role')==='tab'?'aria-selected':'aria-pressed',String(active));
+      const isTab=b.getAttribute('role')==='tab';
+      b.setAttribute(isTab?'aria-selected':'aria-pressed',String(active));
+      if(isTab)b.tabIndex=active?0:-1;
     });
     document.querySelectorAll('.admin-tab').forEach(p=>p.classList.add('hidden'));
     panel.classList.remove('hidden');
     if(name==='finance'){finance.open();$('financeTitle')?.focus({preventScroll:true});}
     if(name==='data')authors?.load();
-    window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    if(scroll)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
   document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));$('roleSummary').textContent=access.demo?'حالت محلی پیش‌نمایش . تغییرات فقط در مرورگر ذخیره می‌شوند.':`نقش فعال: ${{admin:'مدیر',editor:'ویراستار',author:'نویسنده'}[access.role]||'زبان‌آموز'}. مجوز هر عملیات در پایگاه داده بررسی می‌شود.`;
   function openEditor(title,html){returnFocus=document.activeElement;editorDirty=false;$('editorTitle').textContent=title;slot.innerHTML=html;backdrop.classList.remove('hidden');document.querySelectorAll('main,header,.admin-mobile-nav').forEach(el=>el.inert=true);slot.querySelectorAll('.field').forEach((field,i)=>{const label=field.querySelector('label'),input=field.querySelector('input:not([type=hidden]),select,textarea');if(label&&input){input.id=input.id||`editor-field-${i}`;label.htmlFor=input.id}});document.body.style.overflow='hidden';setTimeout(()=>slot.querySelector('input:not([type=hidden]),select,textarea')?.focus(),0)}
@@ -187,7 +199,7 @@ GL.boot(async()=>{
   window.addEventListener('offline',()=>GL.toast('آفلاین شدی؛ تغییرات تا اتصال دوباره همگام نمی‌شوند.'));
   document.addEventListener('gl:content-synced',()=>{if(!importPreview){content=GL.getContent();renderAll()}});
   document.addEventListener('gl:auth-changed',()=>{
-    if(!access.demo&&(!GLBackend.isStaff()||GLBackend.currentUser()?.id!==myId||authorOnly!==(GLBackend.currentRole()==='author'))){
+    if(!access.demo&&(!GLBackend.isStaff()||GLBackend.currentUser()?.id!==myId||GLBackend.currentRole()==='author')){
       app.hidden=true;document.querySelector('.admin-mobile-nav').hidden=true;location.replace(GLBackend.isStaff()?'admin.html':'login.html?next=admin.html');return;
     }
     if(finance&&!finance.allowed()&&!$('financePanel').classList.contains('hidden'))switchTab('overview');

@@ -38,17 +38,21 @@
   if(primaryHeader&&!document.querySelector('[data-lex-toggle]')){
     const button=languageButton();if(button)primaryHeader.insertBefore(button,primaryHeader.querySelector('.mobile-menu')||null);
   }
-  const bottomItems=[['index.html','home',local('خانه','Start')],['books.html','library',local('کتابخانه','Bibliothek')],['practice.html#learning','practice',local('یادگیری','Lernen')],['practice.html#coach','assistant',local('دستیار','Assistent')],['profile.html','user',local('پروفایل','Profil')]];
-  const navItems=[bottomItems[0],['media.html?mode=watch','media',local('تماشا','Videos')],bottomItems[1],['media.html?mode=listen','audio',local('شنیدن','Hören')],['articles','articles',local('مقالات','Artikel')]];
-  const menuItems=[['media.html?mode=watch','media',local('تماشا','Videos')],['media.html?mode=listen','audio',local('شنیدن','Hören')],['articles','articles',local('مقالات','Artikel')],['author-request.html','writing',local('مرکز نویسندگی','Schreiben')],['levels.html','levels',local('سطوح','Niveaus')],['placement.html','placement',local('بررسی سطح','Niveau testen')],['practice.html','practice',local('مرکز تمرین','Üben')],['roadmap.html','roadmap',local('نقشهٔ راه','Lernplan')],['special.html','special',local('منتخب‌های ویژه','Unsere Tipps')]];
+  const bottomItems=[['learn.html','practice',local('یادگیری','Lernen')],['media.html?mode=watch','media',local('تماشا','Videos')],['media.html?mode=listen','audio',local('شنیدن','Hören')],['books.html','library',local('کتابخانه','Bibliothek')],['practice.html#coach','assistant',local('دستیار','Assistent')]];
+  const navItems=[['index.html','home',local('خانه','Start')],['media.html?mode=watch','media',local('تماشا','Videos')],bottomItems[3],['media.html?mode=listen','audio',local('شنیدن','Hören')],['articles','articles',local('مقالات','Artikel')]];
+  const menuGroups=[
+    [local('حساب و خانه','Start und Konto'),[navItems[0],['profile.html','user',local('پروفایل','Profil')]]],
+    [local('یادگیری','Lernen'),[bottomItems[0],['practice.html#vocabulary','review',local('مرور واژه‌ها','Wörter üben')],['levels.html','levels',local('سطوح','Niveaus')],['placement.html','placement',local('بررسی سطح','Niveau testen')],['practice.html','exercise',local('مرکز تمرین','Üben')],['roadmap.html','roadmap',local('نقشهٔ راه','Lernplan')],bottomItems[4]]],
+    [local('محتوا و نویسندگی','Inhalte und Schreiben'),[bottomItems[3],bottomItems[1],bottomItems[2],navItems[4],['author-request.html','writing',local('مرکز نویسندگی','Schreiben')],['special.html','special',local('منتخب‌های ویژه','Unsere Tipps')]]]
+  ];
   const current=location.pathname.split('/').pop()||'index.html';
   const workspacePages=new Set(['admin.html','article-studio.html','article-preview.html','login.html','signup.html','author-request.html','reset-password.html']);
   const isWorkspace=workspacePages.has(current);
   const activeKey=['levels.html','level.html','resources.html','resource.html','roadmap.html'].includes(current)?'levels':current==='media.html'?'media':current==='books.html'||current==='course.html'||current==='special.html'||current==='reader.html'?'library':current==='articles'||current==='article.html'||location.pathname.startsWith('/articles')?'articles':['profile.html','practice.html','placement.html'].includes(current)?'user':current==='index.html'?'home':'';
   const desktopKey=current==='media.html'&&new URLSearchParams(location.search).get('mode')==='listen'?'audio':activeKey;
-  const mobileFor=key=>['media','audio','levels','library'].includes(key)?'library':key==='articles'?'':key;
-  const currentMobileKey=()=>current==='practice.html'?(location.hash==='#coach'?'assistant':'practice'):current==='placement.html'?'practice':mobileFor(desktopKey);
-  const menuKey=({ 'placement.html':'placement','practice.html':'practice','roadmap.html':'roadmap','special.html':'special' })[current]||activeKey;
+  const mobileFor=key=>['levels','library','articles',''].includes(key)?'library':key;
+  const currentMobileKey=()=>current==='practice.html'?(location.hash==='#coach'?'assistant':'practice'):['placement.html','learn.html','roadmap.html'].includes(current)?'practice':mobileFor(desktopKey);
+  const menuKey=({ 'placement.html':'placement','practice.html':location.hash==='#coach'?'assistant':'exercise','learn.html':'practice','roadmap.html':'roadmap','special.html':'special' })[current]||activeKey;
   if(!isWorkspace){
     document.body.classList.add('public-page');
     document.querySelectorAll('.brand-subtitle').forEach(el=>{
@@ -93,7 +97,9 @@
   }
   document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{
     nav.setAttribute('aria-label',local('منوی موبایل','Weitere Seiten'));
-    nav.innerHTML=menuItems.map(([href,icon,label])=>`<a href="${href}" ${menuKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('');
+    nav.classList.add('lex-grouped-menu');
+    const chosen=current==='media.html'?desktopKey:menuKey;
+    nav.innerHTML=menuGroups.map(([title,items])=>`<div class="lex-menu-group"><p>${title}</p>${items.map(([href,icon,label])=>`<a href="${href}" ${chosen===icon?'class="active" aria-current="page"':''}>${svg(icons[icon]?icon:icon==='writing'?'articles':'practice')}<span>${label}</span></a>`).join('')}</div>`).join('');
     if(!isWorkspace){
       const toggle=document.createElement('button');toggle.type='button';toggle.className='soft-btn secondary-theme-toggle';toggle.dataset.themeToggle='';
       toggle.addEventListener('click',()=>{

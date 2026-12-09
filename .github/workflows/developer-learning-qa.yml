@@ -72,6 +72,9 @@ jobs:
           node tools/admin-author-workflow-qa.cjs
           node tools/epub-account-browser-qa.cjs
           node tools/customer-home-browser-qa.cjs
+          node tools/library-discovery-browser-qa.cjs
+          node tools/media-browser-qa.cjs
+          node tools/learning-lab-browser-qa.cjs
           node tools/reader-context-qa.cjs
           node tools/v35-learning-browser-qa.cjs
   editorial:

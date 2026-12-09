@@ -50,7 +50,11 @@ GL.boot(()=>{
     clear.hidden=!active;
     byId('bookResults').hidden=!active||!rows.length;
     byId('bookEmpty').hidden=rows.length>0;
-    byId('bookEmptyHelp').textContent=active?T("عبارت جست‌وجو را عوض کن یا فیلترها را پاک کن.","Versuche einen anderen Suchbegriff oder setze die Filter zurück."):T("فعلاً کتابی در این فهرست موجود نیست.","Hier gibt es noch keine Bücher.");
+    const emptyLevel=level.value&&!books.some(b=>b.level===level.value);
+    byId('bookEmptyHelp').textContent=emptyLevel
+      ?T(`فعلاً کتاب منتشرشده‌ای در سطح ${level.value} نداریم. می‌تونی سطح دیگری را انتخاب کنی.`,`Für ${level.value} gibt es hier noch keine Bücher. Wähle ein anderes Niveau.`)
+      :active?T("عبارت جست‌وجو را عوض کن یا فیلترها را پاک کن.","Suche anders oder setze die Filter zurück.")
+      :T("فعلاً کتابی در این فهرست موجود نیست.","Hier gibt es noch keine Bücher.");
     byId('allBooksList').hidden=active||!books.length;
     byId('featuredShelf').hidden=active||!books.some(b=>b.featured);
     shelf.hidden=active;

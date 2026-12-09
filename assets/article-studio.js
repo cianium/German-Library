@@ -4,6 +4,13 @@ GL.boot(async()=>{
  const escape=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  try{const auth=await GLBackend.refreshAuth();user=auth.user;role=auth.role;const gate=await GLBackend.requireStaff();if(!gate.allowed||!user||!['author','editor','admin'].includes(role))throw Error(gate.reason==='login'?'برای ورود به استودیو وارد حساب شو.':'این حساب به استودیوی مقاله دسترسی ندارد.');client=GLBackend.getClient();const [books,resources]=await Promise.all([client.from('courses').select('id,title,level_code,status').eq('status','published').order('title'),client.from('resources').select('id,title,level_code,status').eq('status','published').order('title')]);if(!books.error&&!resources.error){linkCandidates=[...books.data.map(x=>({type:'کتاب',title:x.title,url:new URL(`course.html?id=${encodeURIComponent(x.id)}`,location.origin).href})),...resources.data.map(x=>({type:'منبع',title:x.title,url:new URL(`resource.html?id=${encodeURIComponent(x.id)}`,location.origin).href}))];$('articleRelations').innerHTML='<optgroup label="کتاب‌ها">'+books.data.map(x=>`<option value="course:${escape(x.id)}">${escape(x.title)}${x.level_code?` · ${escape(x.level_code)}`:''}</option>`).join('')+'</optgroup><optgroup label="منابع">'+resources.data.map(x=>`<option value="resource:${escape(x.id)}">${escape(x.title)}${x.level_code?` · ${escape(x.level_code)}`:''}</option>`).join('')+'</optgroup>'}}catch(e){say(e.message||'دسترسی بررسی نشد؛ اتصال یا ورود را بررسی کن.',true);$('newArticle').disabled=true;return}
  const reviewer=['admin','editor'].includes(role);
+ const studioRoleGuide=$('studioRoleGuide');
+ if(studioRoleGuide)studioRoleGuide.textContent=role==='author'
+   ?'نقش نویسنده: پیش‌نویس خودت را بنویس و برای بررسی بفرست. تصمیم انتشار با ویراستار یا مدیر است.'
+   :role==='editor'
+     ?'نقش ویراستار: نوشته‌های ارسالی را بررسی کن و در صورت نیاز برای اصلاح برگردان.'
+     :'نقش مدیر: گردش بررسی و انتشار مقاله‌ها را مدیریت کن.';
+
  const sameStudioAccount=()=> (typeof GLBackend.currentUser!=='function'||GLBackend.currentUser()?.id===user.id)&&(typeof GLBackend.currentRole!=='function'||GLBackend.currentRole()===role);
  const studioNav=$('studioMobileNav');$('studioAdminLink').hidden=!reviewer;$('newArticle').disabled=false;listPanel.hidden=false;
  let view='dashboard',statsEpoch=0;

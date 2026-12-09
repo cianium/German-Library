@@ -42,7 +42,7 @@ const navTags=(markup,klass)=>markup.match(new RegExp(`<nav class="${klass}"[^>]
 for(const [name,markup] of [['desktop',desktopNav()],['mobile',mobileBottomNav()]]){
   const inner=navTags(markup,name==='desktop'?'desktop-nav':'mobile-bottom-nav');
   const hrefs=[...inner.matchAll(/<a\s+href="([^"]+)"/g)].map(x=>x[1]);
-  const expected=name==='desktop'?['/','/media.html?mode=watch','/books.html','/media.html?mode=listen','/articles']:['/','/books.html','/practice.html#learning','/practice.html#coach','/profile.html'];
+  const expected=name==='desktop'?['/','/media.html?mode=watch','/books.html','/media.html?mode=listen','/articles']:['/learn.html','/media.html?mode=watch','/media.html?mode=listen','/books.html','/practice.html#coach'];
   assert.deepEqual(hrefs,expected,`${name} SSR destinations match Lexipfad`);
   assert.equal((inner.match(/aria-current="page"/g)||[]).length,name==='desktop'?1:0,`${name} must not highlight an unrelated destination`);
 }

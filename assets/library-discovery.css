@@ -1,0 +1,20 @@
+/* Local to books.html: keep search and first content above the fold. */
+.lex-library .lex-library-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;padding:clamp(12px,3vw,24px)}
+.lex-library .lex-library-intro h1{margin-block:2px 6px}
+.lex-library .lex-library-intro .hero-desc{margin:0;max-inline-size:66ch;line-height:1.55}
+.lex-library-actions,.lex-library-more{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lex-library-actions :is(a,svg){flex-shrink:0}
+.lex-library-actions :is(a,button),.lex-library-more a{min-block-size:44px}
+.lex-library-actions svg{inline-size:1.25rem;block-size:1.25rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lex-library-actions a{display:inline-flex;align-items:center;gap:7px;line-height:1.25}
+.lex-library .lex-library-browse{margin-block-start:12px}
+.lex-library .lex-library-controls{display:grid;grid-template-columns:minmax(0,1.8fr) repeat(3,minmax(0,1fr));gap:8px;padding:10px}
+.lex-library .lex-library-controls .field{min-inline-size:0;gap:4px}
+.lex-library .lex-library-controls :is(input,select){min-inline-size:0;inline-size:100%;min-block-size:44px}
+.lex-library-more{margin-block:16px;justify-content:center}
+.lex-library :is(a,input,select,button,summary):focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px}
+@media(max-width:680px){
+ .lex-library .lex-library-intro{grid-template-columns:minmax(0,1fr)}
+ .lex-library .lex-library-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lex-library-search,.lex-library-kind{grid-column:1/-1}
+}

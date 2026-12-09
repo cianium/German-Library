@@ -4,6 +4,50 @@
  if(!$('coach'))return;
  const t=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
  const uiLang=()=>window.LexLocale?.lang==='de'?'de':'fa';
+ const plan=$('coachPlan'),planShow=$('coachPlanShow'),planHide=$('coachPlanHide');
+ // Optional feedback derived only from self-marked practice on this device.
+ // Never reference plan data in the text or audio request payload.
+ let planScope=null;
+ function hidePlan({returnFocus=false}={}){
+  if(!plan)return;
+  planScope=null;
+  plan.hidden=true;planHide.hidden=true;planShow.setAttribute('aria-expanded','false');
+  $('coachPlanStats').textContent='';$('coachPlanSteps').replaceChildren();
+  if(returnFocus)planShow.focus();
+ }
+ function drawPlan(){
+  const practice=window.LexPractice,scope=practice?.scope();
+  if(!plan||!scope||scope!==planScope)return hidePlan();
+  const data=practice.load(scope);
+  const links=[];
+  const tip=(href,fa,de)=>{links.push({href,label:t(fa,de)});};
+  const format=new Intl.NumberFormat(uiLang()==='fa'?'fa-IR':'de-DE');
+  let summary;
+  if(!data.enabled){
+   summary=t('هنوز دادهٔ محلی فعالی برای پیشنهاد شخصی وجود ندارد.','Auf diesem Gerät sind noch keine Übungsdaten aktiv.');
+   tip('#progress-title','اگر خواستی، پیشرفت محلی را در تنظیمات فعال کن.','Wenn du möchtest, speichere deinen Fortschritt auf diesem Gerät.');
+   tip('#voice','فعلاً یک جمله را با صدای دستگاه تمرین کن.','Übe bis dahin einen Satz mit der Gerätestimme.');
+  }else{
+   const completed=practice.weekProgress(data),goal=data.goal,saved=data.saved.filter(id=>!data.completed.some(row=>row.id===id)).length;
+   summary=t(`این هفته ${format.format(completed)} از ${format.format(goal)} منبع را خودت کامل علامت زده‌ای؛ منابع ذخیره‌شده و تکمیل‌نشده: ${format.format(saved)}.`,`Diese Woche hast du ${format.format(completed)} von ${format.format(goal)} Medien selbst als fertig markiert. ${format.format(saved)} gemerkte Medien sind noch offen.`);
+   if(completed>=goal)tip('#vocabulary','به هدف هفتگی رسیدی. اگر وقت داری واژه‌هایت را مرور کن.','Dein Wochenziel ist erreicht. Wiederhole deine Wörter, wenn du Zeit hast.');
+   else if(saved)tip('#savedPracticeResources','از فهرست خودت یک منبع ناتمام انتخاب کن.','Wähle ein offenes Medium aus deiner Liste.');
+   else tip('media.html','یک منبع کوتاه پیدا کن و با سرعت خودت شروع کن.','Wähle ein kurzes Medium und übe in deinem Tempo.');
+   tip('#voice','برای تنوع، یک جمله را بشنو و بلند تکرار کن.','Hör einen Satz und sprich ihn nach.');
+  }
+  $('coachPlanStats').textContent=summary;
+  $('coachPlanSteps').replaceChildren(...links.map(({href,label})=>{
+   const li=document.createElement('li'),a=document.createElement('a');a.href=href;a.textContent=label;li.append(a);return li;
+  }));
+  plan.hidden=false;planHide.hidden=false;planShow.setAttribute('aria-expanded','true');
+ }
+ planShow?.addEventListener('click',()=>{planScope=window.LexPractice?.scope();drawPlan();});
+ planHide?.addEventListener('click',()=>hidePlan({returnFocus:true}));
+ document.addEventListener('lex:practice-changed',()=>{if(planScope)drawPlan();});
+ document.addEventListener('gl:auth-changed',()=>{if(planScope&&planScope!==window.LexPractice?.scope())hidePlan();});
+ document.addEventListener('gl:backend-status',()=>{if(planScope&&planScope!==window.LexPractice?.scope())hidePlan();});
+ window.addEventListener('storage',e=>{if(planScope&&(!e.key||e.key==='lexipfad-practice-v1:'+planScope))drawPlan();});
+ window.addEventListener('pagehide',()=>hidePlan());
  const panel=$('coachControls'),state=$('coachState'),status=$('coachStatus'),retry=$('coachRetry'),login=$('coachLogin');
  state.removeAttribute('data-de');
  const message=$('coachMessage'),context=$('coachContext'),textConsent=$('coachTextConsent'),voiceConsent=$('coachVoiceConsent'),level=$('coachLevel');

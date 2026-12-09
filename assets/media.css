@@ -146,3 +146,89 @@
 .media-page .media-queue-icon svg { inline-size: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .media-page .media-track-slot { scroll-snap-align: start; }
 .media-page :is(.media-queue,.media-views)[hidden] { display: none; }
+
+/* Two catalog personalities, one set of library and playback contracts. */
+.media-page[data-media-mode="watch"] .media-hero {
+  color: #fff6ed;
+  border-color: #593130;
+  background: radial-gradient(ellipse at 95% 0%, #753936 0%, transparent 64%), #2b2023;
+}
+.media-page[data-media-mode="watch"] .media-hero :is(.eyebrow,.hero-desc) { color: #fae2d5; }
+.media-page[data-media-mode="watch"] .media-hero a:focus-visible { outline-color: #ffceaa; }
+.media-page .media-feature {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; align-items: end; min-block-size: 154px; padding: 18px;
+  margin-block: 12px; border-radius: 20px; color: #fff;
+  background: linear-gradient(125deg,#2c263b,#663544);
+}
+.media-page .media-feature[hidden] { display: none; }
+.media-feature-copy { z-index: 1; min-inline-size: 0; }
+.media-page .media-feature .eyebrow { color: #ffe2cc; }
+.media-feature h2 { margin: 3px 0; overflow-wrap: anywhere; }
+.media-feature .primary-btn { margin-block-start: 8px; min-block-size: 44px; }
+.media-feature-mark { position: absolute; inset-inline-end: 7%; inset-block-start: 20%; color: #ffddd6; opacity: .14; }
+.media-feature-mark svg { inline-size: min(30vw,150px); fill: none; stroke: currentColor; stroke-width: 1; }
+
+.media-page .media-format-card {
+  display: block; min-inline-size: 0; padding: 0; border-radius: 18px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--surface);
+}
+.media-page .media-format-art {
+  aspect-ratio: 16 / 9; position: relative; display: grid; place-items: center;
+  color: #ffe9db; background: radial-gradient(ellipse at 75% 16%, #8a474c, #422932 64%);
+}
+.media-format-card[data-format="Series"] .media-format-art { background: radial-gradient(ellipse at 75% 16%, #416889, #2d334c 64%); }
+.media-format-card[data-format="Cartoon"] .media-format-art { background: radial-gradient(ellipse at 75% 16%, #b27547, #633c42 64%); }
+.media-page .media-format-icon { display: grid; place-items: center; }
+.media-format-icon svg { inline-size: 46px; block-size: 46px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.media-page .media-format-kind { position: absolute; inset-inline-start: 8px; inset-block-end: 8px; padding: 2px 6px; border-radius: 7px; color: #fff; background: #211b2a; font-size: .75rem; }
+.media-page .media-format-copy { padding: 10px 12px; min-inline-size: 0; }
+.media-page .media-format-copy h3 { margin: 0; overflow-wrap: anywhere; }
+.media-format-copy p { margin: 3px 0 0; overflow-wrap: anywhere; color: var(--text-soft); }
+.media-format-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.media-format-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 7px; }
+.media-cover-badge { border-radius: 6px; padding: 1px 5px; background: var(--surface-2); color: var(--text); font-size: .76rem; }
+.media-format-open { display: inline-flex; gap: 7px; min-block-size: 44px; align-items: center; margin-block-start: 7px; }
+.media-format-open span { display: inline-block; }
+.media-page[data-media-mode="watch"] .media-horizontal-grid { grid-auto-columns: min(68vw, 255px); }
+.media-page[data-media-mode="watch"] .media-track-slot { display: flex; flex-direction: column; }
+.media-page[data-media-mode="watch"] .media-track-slot .media-format-card { flex: 1 1 auto; height: auto; }
+.media-page[data-media-mode="listen"] .media-hero { background: linear-gradient(125deg,var(--surface) 30%, var(--accent-soft)); }
+.media-page[data-media-mode="listen"] .media-horizontal-grid {
+  display: grid; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr);
+  overflow: visible; gap: 8px; scroll-snap-type: none;
+}
+.media-page[data-media-mode="listen"] .media-format-card { display: grid; align-items: start; grid-template-columns: 58px minmax(0,1fr); gap: 9px; padding: 9px; }
+.media-page[data-media-mode="listen"] .media-format-copy { padding: 0; }
+.media-page[data-media-mode="listen"] .media-format-kind { inset: auto; position: static; text-align: center; line-height: 1.25; padding: 2px; }
+.media-page[data-media-mode="listen"] .media-format-art { display: flex; flex-direction: column; justify-content: center; gap: 3px; aspect-ratio: 1; border-radius: 11px; background: linear-gradient(140deg,#4d3964,#291f3f); }
+.media-page[data-media-mode="listen"] .media-format-card[data-format="Music"] .media-format-art { background: linear-gradient(140deg,#165c64,#1a3e53); }
+.media-page[data-media-mode="listen"] .media-format-icon svg { inline-size: 23px; block-size: 23px; }
+.media-page[data-media-mode="listen"] .media-format-byline { font-size: .9rem; }
+.media-page[data-media-mode="listen"] .media-format-open { margin-block-start: 4px; }
+@media(min-width: 820px) {
+  .media-page[data-media-mode="listen"] .media-horizontal-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media(min-width: 1120px) {
+  .media-page[data-media-mode="watch"] .media-horizontal-grid { grid-auto-columns: min(23vw,300px); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+ .media-format-card { transition: border-color .2s ease; }
+ .media-format-open span { transition: translate .2s ease; }
+ .media-format-card:hover { border-color: var(--accent); }
+ .media-format-open:hover span { translate: 3px 0; }
+ [dir="rtl"] .media-format-open:hover span { translate: -3px 0; }
+}
+.media-page[data-media-mode="watch"] .media-mode [aria-current="page"] {
+  color: #fff3e8;
+  border-color: #ffceaa;
+  background: #663b38;
+}
+@media (max-width: 560px) {
+  .media-page[data-media-mode] .media-hero { margin-block-start: 10px; padding: 15px; }
+  .media-page[data-media-mode] .media-hero .media-mode { margin-block-start: 9px; gap: 5px; }
+  .media-page[data-media-mode] .media-mode .soft-btn { padding-inline: 9px; }
+  .media-page .media-feature { min-block-size: 136px; padding: 12px 15px; }
+  .media-page .media-practice-actions { gap: 0 8px; }
+  .media-page .media-practice-actions #mediaPracticeLink { min-block-size: 44px; margin-inline-start: -8px; padding-inline: 8px; }
+}
