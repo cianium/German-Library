@@ -90,6 +90,9 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
    await assert.rejects(as('editor',()=>run("update public.resources set media_details=null where id='legacy'")),{code:'23502'});
    await as('editor',()=>run("update public.resources set status='archived' where id='series'"));
    assert.equal(await as('anon',()=>scalar("select count(*)::int from public.resources where id='series'")),0);
+   for(const name of ['20261209_v39_coach_quota.sql','20261209_v40_private_vocabulary.sql','20261209_v41_learning_progress.sql']){
+    const migration=await read('backend/migrations/'+name);await run(migration);await run(migration);
+   }
    const studyMigration=await read('backend/migrations/20261209_v42_media_study_text.sql');
    await run(studyMigration);await run(studyMigration);
    const study={text:'Ich lese ein Buch.',rights:'owned',source:'QA original text'};
@@ -184,6 +187,12 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
     await assert.rejects(as('editor',()=>insert('bad-timed','Film',{study:{...study,cues}})),{code:'23514'});
    }
    console.log('Timed media cue validation PASS');
+   const epub=await read('backend/migrations/20261209_v47_epub_private_notes.sql');await run(epub);await run(epub);
+   assert.equal(await sql('select public.lexipfad_consume_coach_quota($1,1)',[ids.learner]),true);
+   assert.equal(Number((await sql('select public.lex_learning_progress($1)',[ids.learner])).xp),0);
+   assert.equal((await sql("select public.lex_epub_write($1,'sample-v1','note',null,null,'Full chain fixture')",[ids.learner])).note,'Full chain fixture');
+   assert.equal((await sql("select public.lex_epub_get($1,'sample-v1')",[ids.learner3])).saved,false);
+   console.log('Full migration chain through v47 PASS (isolated PostgreSQL fixture)');
    console.log('Typed media PostgreSQL QA PASS: full chain/reapply, legacy defaults, parent publish gates, scoped draft visibility, typed fields and valid episodic access');
  }finally{await db.end();}
 })().catch(err=>{console.error(err);process.exit(1);});

@@ -51,6 +51,16 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_not_a_real_key
           SITE_URL: https://example.invalid
         run: npm run build
+      - name: Install runtime dependencies for VPS fixture
+        run: npm ci --ignore-scripts
+      - name: Test VPS HTTP transport (isolated fixtures)
+        env:
+          SUPABASE_URL: https://lexipfad-synthetic.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_qa_fixture
+          SITE_URL: https://example.invalid
+          LEXIPFAD_COACH_ENABLED: 'false'
+          LEXIPFAD_VOCAB_ENABLED: 'false'
+        run: node tools/vps-http-qa.mjs
       - name: Verify reading and vocabulary interactions
         run: |
           export PLAYWRIGHT_DIR="$RUNNER_TEMP/lex-browser/node_modules/playwright"
@@ -102,7 +112,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/lex-pg" --no-save --ignore-scripts pg@8.16.3
-      - name: Test media, reading and writer isolation migrations
+      - name: Test full migration chain and isolation through v47
         env:
           LEXIPFAD_QA_PG_PASSWORD: lex-media-fixture-0123456789abcdef0123456789abcdef
           LEXIPFAD_QA_PG_PORT: ${{ job.services.postgres.ports[5432] }}

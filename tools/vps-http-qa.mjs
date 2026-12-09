@@ -36,6 +36,11 @@ try{
  assert.equal((await direct(base+'/api/placement',{method:'POST',headers:{'content-type':'application/json'},body:'{'+ 'a'.repeat(8500)})).status,413);
  assert.equal((await direct(base+'/api/placement',{method:'POST',headers:{'content-type':'application/json','sec-fetch-site':'cross-site'},body:'{}'})).status,403);
  assert.equal((await direct(base+'/sitemap.xml')).status,200);
+ const articleFeed=await direct(base+'/api/articles?format=feed');
+ assert.equal(articleFeed.status,200);assert.deepEqual(await articleFeed.json(),{articles:[]});
+ const popular=await direct(base+'/api/articles?format=popular');assert.equal(popular.status,200);assert.deepEqual(await popular.json(),{articles:[]});
+ const vocabulary=await direct(base+'/api/vocabulary');assert.equal(vocabulary.status,200);assert.deepEqual(await vocabulary.json(),{available:false});
+ assert.match(vocabulary.headers.get('cache-control'),/no-store/);
  const coach=await direct(base+'/api/coach');
  assert.equal(coach.status,200);assert.deepEqual(await coach.json(),{available:false,voice:false});
  assert.match(coach.headers.get('cache-control'),/no-store/);
