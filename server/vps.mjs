@@ -17,7 +17,7 @@ const projectRoot=fileURLToPath(new URL('../',import.meta.url));
 const media={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
  '.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json',
  '.woff2':'font/woff2','.woff':'font/woff','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg',
- '.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.vtt':'text/vtt; charset=utf-8'};
+ '.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.aac':'audio/aac','.flac':'audio/flac','.oga':'audio/ogg','.opus':'audio/ogg','.mp4':'video/mp4','.webm':'video/webm','.ogv':'video/ogg','.vtt':'text/vtt; charset=utf-8'};
 const routes=new Map(Object.entries({'/health':health,'/api/health':health,'/articles':articles,'/api/articles':articles,'/api/article':article,'/sitemap.xml':sitemap,'/api/sitemap':sitemap,'/api/placement':placement,'/api/coach':coach,'/api/vocabulary':vocabulary}));
 const placementMaxBody=8192;
 const send=(req,res,status,value,extra={})=>{
@@ -25,6 +25,18 @@ const send=(req,res,status,value,extra={})=>{
  for(const [k,v] of Object.entries({'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8',...extra}))res.setHeader(k,v);
  res.end(req.method==='HEAD'?'':value);
 };
+// Public static media only. Ignore unsupported multi-range requests rather than
+// manufacturing multipart responses. Never expose a private upload directory.
+function mediaRange(header,size){
+ if(typeof header!=='string')return null;
+ const match=/^bytes=(\d*)-(\d*)$/.exec(header.trim());
+ if(!match||(!match[1]&&!match[2]))return null;
+ const first=match[1]?Number(match[1]):null,last=match[2]?Number(match[2]):null;
+ if((first!==null&&!Number.isSafeInteger(first))||(last!==null&&!Number.isSafeInteger(last))||size===0)return false;
+ if(first===null){if(last===0)return false;return {start:Math.max(0,size-last),end:size-1};}
+ if(first>=size||(last!==null&&last<first))return false;
+ return {start:first,end:last===null?size-1:Math.min(last,size-1)};
+}
 async function readJsonBody(req,limit){
  const chunks=[];let size=0;
  for await(const chunk of req.iterator({destroyOnReturn:false})){
@@ -74,6 +86,13 @@ export async function makeLexipfadServer({directory=path.join(projectRoot,'dist'
    const etag=`W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
    res.setHeader('Content-Type',type);res.setHeader('Cache-Control',cache);res.setHeader('ETag',etag);
    if(cache!=='no-store, max-age=0'&&req.headers['if-none-match']===etag){res.statusCode=304;res.end();return;}
+   const rangeable=/^(?:audio|video)\//.test(type);
+   if(rangeable)res.setHeader('Accept-Ranges','bytes');
+   // The existing ETag is weak; it cannot satisfy If-Range. Send the complete
+   // representation when a validator was supplied, as required by HTTP.
+   const range=rangeable&&req.method==='GET'&&!req.headers['if-range']?mediaRange(req.headers.range,info.size):null;
+   if(range===false){res.statusCode=416;res.setHeader('Content-Range','bytes */'+info.size);res.setHeader('Content-Length',0);res.end();return;}
+   if(range){res.statusCode=206;res.setHeader('Content-Range','bytes '+range.start+'-'+range.end+'/'+info.size);res.setHeader('Content-Length',range.end-range.start+1);createReadStream(actual,range).on('error',()=>res.destroy()).pipe(res);return;}
    res.setHeader('Content-Length',info.size);
    if(req.method==='HEAD'){res.end();return;}
    createReadStream(actual).on('error',()=>res.destroy()).pipe(res);
