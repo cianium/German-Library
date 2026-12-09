@@ -45,6 +45,15 @@ GL.boot(()=>{
    feedStatus.textContent=feed.children.length?'':T('هنوز مقاله‌ای منتشر نشده است.','Noch keine Artikel veröffentlicht.');
   }catch{feedStatus.textContent=T('مقالات از صفحهٔ مقالات در دسترس‌اند.','Öffne die Artikelseite.');}})();
  }
+ const popular=document.getElementById('homePopularArticles'),popularFeed=document.getElementById('homePopularFeed');
+ if(popular&&popularFeed)void(async()=>{try{
+  const res=await fetch('/api/articles?format=popular',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});if(!res.ok)return;const data=await res.json();
+  for(const a of Array.isArray(data.articles)?data.articles.slice(0,3):[]){if(typeof a.slug!=='string'||!(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).test(a.slug)||typeof a.title!=='string'||!Number.isSafeInteger(a.helpful_count)||a.helpful_count<=0)continue;
+   const link=document.createElement('a');link.className='neo-card lex-home-article';link.href='/articles/'+encodeURIComponent(a.slug);
+   const title=document.createElement('strong');title.dir='auto';title.textContent=a.title;
+   const count=document.createElement('small');count.textContent=format(a.helpful_count)+T(' رأی مفید',' hilfreich');link.append(title,count);popularFeed.append(link);
+  }popular.hidden=!popularFeed.children.length;
+ }catch{popular.hidden=true;}})();
  document.addEventListener('gl:auth-changed',update);
  document.addEventListener('lex:practice-changed',update);
  window.addEventListener('pageshow',update);

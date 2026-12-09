@@ -36,6 +36,14 @@ export function normalizeVocabularyInput(body){
   return {action,search,level,category,offset};
  }
  if(['due','history','progress'].includes(action))return only(body,['action'])?{action}:null;
+ if(action==='writer-stats')return only(body,['action'])?{action}:null;
+ if(action==='article-signal-get'||action==='article-signal-set'){
+  const fields=['action','articleId',...(action==='article-signal-set'?['kind','value']:[])];
+  if(!only(body,fields)||typeof body.articleId!=='string'||!uuid.test(body.articleId))return null;
+  if(action==='article-signal-get')return {action,articleId:body.articleId};
+  if(!['helpful','read'].includes(body.kind)||typeof body.value!=='boolean')return null;
+  return {action,articleId:body.articleId,kind:body.kind,value:body.value};
+ }
  if(action==='article-recent')return only(body,['action'])?{action}:null;
  if(action==='article-clear')return only(body,['action','articleId'])&&typeof body.articleId==='string'&&uuid.test(body.articleId)?{action,articleId:body.articleId}:null;
  if(action==='article-get'||action==='article-save'){
@@ -71,6 +79,9 @@ export async function vocabularyOperation(request,c,user,input,signal,now=()=>ne
  if(input.action==='due')return call('lex_vocab_due');
  if(input.action==='history')return call('lex_vocab_history');
  if(input.action==='progress')return call('lex_learning_progress');
+ if(input.action==='writer-stats')return call('lex_writer_article_stats');
+ if(input.action==='article-signal-get')return call('lex_article_signal_get',{p_article:input.articleId});
+ if(input.action==='article-signal-set')return call('lex_article_signal_set',{p_article:input.articleId,p_kind:input.kind,p_value:input.value});
  if(input.action==='article-recent')return call('lex_article_read_recent');
  if(input.action==='article-clear')return call('lex_article_read_clear',{p_article:input.articleId});
  if(input.action==='article-get')return call('lex_article_read_get',{p_article:input.articleId,p_version:input.version});

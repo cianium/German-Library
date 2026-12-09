@@ -68,3 +68,6 @@ html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
 .lex-home-article span{color:var(--text-soft);font-size:.92rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .lex-article-cta{margin-block:1rem}
 #homeArticleStatus:empty{display:none}
+
+.lex-engagement{margin-block:1rem}
+.lex-engagement button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-strong)}

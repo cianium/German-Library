@@ -35,6 +35,8 @@ try{
   else if(path.endsWith('/lex_learning_progress'))result={xp:0,goal:5,today:0};
   else if(path.endsWith('/lex_article_read_save')){assert.equal(args.p_article,cardId);assert.equal(args.p_version,article.version);assert.equal(args.p_position,42);assert.equal(args.p_completed,false);result={saved:true,position:42,completed:false};}
   else if(path.endsWith('/lex_article_read_recent'))result=[];
+  else if(path.endsWith('/lex_article_signal_set')){assert.equal(args.p_article,cardId);assert.equal(args.p_kind,'helpful');assert.equal(args.p_value,true);result={helpful:true,helpfulCount:1};}
+  else if(path.endsWith('/lex_writer_article_stats'))result={error:'forbidden'};
   else if(path.endsWith('/lex_learning_goal')){assert.equal(args.p_goal,10);result={goal:10};}
   else if(path.endsWith('/lex_vocab_review_context'))result=prior||{version,state:null,due:'2026-01-01T00:00:00Z'};
   else if(path.endsWith('/lex_vocab_apply_review')){
@@ -54,6 +56,9 @@ try{
  assert.equal((await send('POST',{action:'progress'})).value.data.xp,0);
  assert.equal((await send('POST',{action:'goal',goal:10})).value.data.goal,10);
  assert.equal((await send('POST',article)).value.data.position,42);
+ assert.equal((await send('POST',{action:'article-signal-set',articleId:cardId,kind:'helpful',value:true})).value.data.helpfulCount,1);
+ assert.equal((await send('POST',{action:'writer-stats'})).statusCode,403);
+ assert.equal(normalizeVocabularyInput({action:'article-signal-set',articleId:cardId,kind:'helpful',value:true,user_id:user}),null);
  assert.deepEqual((await send('POST',{action:'article-recent'})).value.data,[]);
  version=1;assert.equal((await send('POST',review)).statusCode,409);assert.equal(applied,0);
  version=0;assert.equal((await send('POST',review)).statusCode,200);assert.equal(applied,1);

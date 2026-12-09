@@ -26,7 +26,7 @@ export default async function handler(req,res){
   const data=await vocabularyOperation(fetch,config,id,input,work.signal);
   if(data===null||typeof data!=='object')throw new Error('Unexpected database result');
   if(data.error){
-   const code={'not-found':404,conflict:409,invalid:400,limit:409}[data.error];
+   const code={'not-found':404,conflict:409,invalid:400,limit:409,forbidden:403}[data.error];
    if(!code)throw new Error('Unexpected database error');
    return send(code,{error:data.error});
   }
