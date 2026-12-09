@@ -36,6 +36,10 @@ try{
  assert.equal((await direct(base+'/api/placement',{method:'POST',headers:{'content-type':'application/json'},body:'{'+ 'a'.repeat(8500)})).status,413);
  assert.equal((await direct(base+'/api/placement',{method:'POST',headers:{'content-type':'application/json','sec-fetch-site':'cross-site'},body:'{}'})).status,403);
  assert.equal((await direct(base+'/sitemap.xml')).status,200);
+ const coach=await direct(base+'/api/coach');
+ assert.equal(coach.status,200);assert.deepEqual(await coach.json(),{available:false,voice:false});
+ assert.match(coach.headers.get('cache-control'),/no-store/);
+
  console.log('VPS HTTP QA: static, localized SSR, API routing, permissions, cache, health split and body bounds passed with fixture.');
 }finally{
  globalThis.fetch=direct;

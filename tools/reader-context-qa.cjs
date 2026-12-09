@@ -27,9 +27,10 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
  let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
-  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
   const page=await context.newPage(),outgoing=[],pageErrors=[];
   const base='http://127.0.0.1:'+server.address().port;
+  await context.addCookies([{name:'lexipfad_language',value:'fa',url:base}]);
   await context.route('**/*',r=>{if(r.request().url().startsWith(base+'/'))return r.continue();outgoing.push(r.request().url());return r.abort();});
   page.on('pageerror',e=>pageErrors.push(e.message));
   await page.addInitScript(()=>{
@@ -93,6 +94,11 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   assert.equal(await page.locator('#dialogStop').isDisabled(),true);
   await page.locator('#dialogSave').click();
   assert.equal(await page.locator('#dialogSave').isDisabled(),true);
+  await page.locator('#dialogCoach').click();
+  await page.locator('.lex-word-dialog[open]').waitFor();
+  assert.equal(await page.locator('#lexWordTitle').textContent(),'Bibliothek');
+  assert.match(await page.locator('.lex-word-context').textContent(),/Am Samstag besuche ich die Bibliothek\./);
+  assert.equal(await page.locator('#wordDialog').isVisible(),false);
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.word),'Bibliothek');
   await page.keyboard.press('ArrowRight');

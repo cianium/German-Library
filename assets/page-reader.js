@@ -258,6 +258,18 @@ $('dialogSay').onclick=()=>speak([selected],{dialogMode:true});
 $('dialogListen').onclick=()=>speak([$('dialogContext').textContent],{dialogMode:true});
 $('dialogStop').onclick=()=>{stopAudio();$('dialogAudioStatus').textContent=tr('صدا متوقف شد.',"Ton gestoppt.");};
 $('dialogSave').onclick=()=>{saveSelected();$('dialogSave').disabled=$('wordSave').disabled;};
+const coachButton=$('dialogCoach');
+if(coachButton){
+ const enable=()=>{coachButton.hidden=!window.LexWordAssist?.open;};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',enable,{once:true});else queueMicrotask(enable);
+ coachButton.addEventListener('click',()=>{
+   if(!window.LexWordAssist?.open||!selected)return;
+   const details={word:selected,context:$('dialogContext').textContent,opener:dialogTrigger};
+   dialog.addEventListener('close',()=>window.LexWordAssist.open(details),{once:true});
+   dialog.close();
+ });
+}
+
 $('wordClear').onclick=()=>{if(window.confirm(tr('واژه‌های ذخیره‌شده و زمان‌بندی مرور در این مرورگر پاک شوند؟',"Gemerkte Wörter und Termine in diesem Browser löschen?"))){
  putWords([]);if(!words.length){reviews.clear();try{localStorage.removeItem(reviewKey);}catch{}resetReview();renderDue();}
 }};

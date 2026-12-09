@@ -1,0 +1,23 @@
+.lex-word-entry{position:fixed;z-index:90;inset-inline-end:max(16px,env(safe-area-inset-right));inset-block-end:calc(88px + env(safe-area-inset-bottom));min-block-size:44px;max-inline-size:min(260px,calc(100vw - 32px));box-shadow:0 6px 22px rgb(0 0 0 / 16%)}
+.lex-word-entry[hidden],.lex-word-dialog [hidden]{display:none!important}
+.lex-word-dialog{box-sizing:border-box;inline-size:min(36rem,calc(100% - 1.5rem));max-block-size:84dvh;margin:auto;padding:16px;overflow:auto;overscroll-behavior:contain;color:var(--text,CanvasText);background:var(--surface,Canvas);border:1px solid var(--line);border-radius:18px}
+.lex-word-dialog::backdrop{background:rgb(0 0 0 / 52%)}
+.lex-word-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0 6px;position:sticky;inset-block-start:-16px;background:var(--surface,Canvas);z-index:1}
+.lex-word-dialog :is(h2,h3,p,blockquote){overflow-wrap:anywhere}
+.lex-word-dialog h2{margin:0;font-size:clamp(1.35rem,4vw,2rem)}
+.lex-word-dialog h3{margin-block:4px;font-size:.95rem}
+.lex-word-dialog p{margin-block:6px}
+.lex-word-dialog button,.lex-word-dialog summary{min-block-size:44px}
+.lex-word-context{margin:4px 0 12px;padding:10px;border-inline-start:3px solid var(--accent-strong, currentColor);border-radius:8px;background:var(--surface-2,Canvas)}
+.lex-word-controls{display:flex;flex-wrap:wrap;gap:6px}
+.lex-word-example,.lex-word-feedback{color:var(--text-soft, currentColor)}
+.lex-word-feedback:empty{margin:0}
+.lex-word-coach{margin-block-start:12px;border-block-start:1px solid var(--line)}
+.lex-word-coach summary{padding-block:8px;font-weight:720;cursor:pointer}
+.lex-word-coach textarea{display:block;width:100%;margin-block:4px 8px;resize:vertical}
+.lex-word-consent{display:flex;align-items:center;min-block-size:44px;gap:8px;margin-block:4px 8px;cursor:pointer}
+.lex-word-consent input{inline-size:18px;block-size:18px;flex:none}
+.lex-word-answer:not(:empty){border-block-start:1px solid var(--line);margin-block-start:10px;padding-block-start:8px}
+.lex-word-dialog :is(button,input,textarea,summary):focus-visible,.lex-word-entry:focus-visible{outline:2px solid var(--accent-strong,currentColor);outline-offset:2px}
+@media(max-width:660px){.lex-word-dialog{inline-size:100%;max-inline-size:100%;max-block-size:74dvh;margin-block:auto 0;border-end-start-radius:0;border-end-end-radius:0;padding-block-end:max(16px,env(safe-area-inset-bottom))}}
+@media(min-width:900px){.lex-word-entry{inset-block-end:20px}}

@@ -6,6 +6,7 @@ GL.boot(async()=>{
  const c=GL.getContent(),course=GL.getCourse(c,GL.qs('id')),header=byId('courseHeader');
  const crumbs=byId('crumbs'),section=byId('assets'),grid=byId('assetGrid'),links=byId('materialLinks');
  const esc=GL.esc, shelves=window.LexCatalogShelves;
+ const prose=(text,isPublic)=>window.LexDetailWordSurfaces?.attrs(text,isPublic)??' dir="auto"';
  const library='books.html',libraryName=t('کتابخانه','Bibliothek');
  const separator=`<span aria-hidden="true">${t('←','→')}</span>`;
  const link=(href,label)=>`<a href="${esc(href)}">${esc(label)}</a>`;
@@ -28,7 +29,7 @@ GL.boot(async()=>{
  const cover=course.coverUrl||course.coverStoragePath?GL.coverMarkup(course):'';
  header.innerHTML=`<div class="course-catalog-header">${cover}<div>
   <div class="eyebrow"><span class="eyebrow-dot"></span> ${shelves.kindLabel(kind)}${staffPreview?` · ${t('پیش‌نمایش مدیریت','Verwaltungsvorschau')}`:''}</div>
-  <h1 dir="auto">${esc(course.title)}</h1>${course.description?`<p class="hero-desc" dir="auto">${esc(course.description)}</p>`:''}
+  <h1 dir="auto">${esc(course.title)}</h1>${course.description?`<p class="hero-desc"${prose(course.description,!staffPreview)}>${esc(course.description)}</p>`:''}
   <div class="meta-row"><span class="meta-pill">${esc(course.level||t('بدون سطح مشخص','Ohne Niveau'))}</span>
    <span class="meta-pill">${GL.bookCategoryLabel(course.bookType)}</span>
    ${fileType?`<span class="meta-pill" dir="ltr">${fileType}</span>`:''}
@@ -60,7 +61,7 @@ GL.boot(async()=>{
    const type=shelves.fileType(row),destination=GL.resourceHref(row)+(staffPreview?'&preview=1':'');
    const label=row.status==='published'?t('دیدن جزئیات و دسترسی','Details und Zugang'):t('پیش‌نمایش فایل','Dateivorschau');
    return `<li class="neo-card course-file"><div class="meta-row"><span class="meta-pill">${esc(GL.resourceTypeLabel(row.type))}</span>${type?`<span class="meta-pill" dir="ltr">${type}</span>`:''}</div>
-    <h4 dir="auto">${esc(row.title)}</h4>${row.description?`<p dir="auto">${esc(row.description)}</p>`:''}
+    <h4 dir="auto">${esc(row.title)}</h4>${row.description?`<p${prose(row.description,!staffPreview&&row.status==='published')}>${esc(row.description)}</p>`:''}
     <a class="soft-btn" href="${esc(destination)}" aria-label="${esc(label+': '+row.title)}">${label}</a></li>`;
  }
  grid.innerHTML=groups.length?groups.map(group=>`<section class="course-asset-section" id="course-files-${group.id}" aria-labelledby="course-files-${group.id}-title">

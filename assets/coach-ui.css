@@ -1,0 +1,13 @@
+.coach-panel{scroll-margin-block-start:90px}
+.coach-panel .coach-stage{display:grid;min-inline-size:0;gap:12px;padding-block:16px;margin-block:12px;border-block-start:1px solid var(--line)}
+.coach-panel .coach-stage h3,.coach-panel .coach-stage p{margin-block:0;overflow-wrap:anywhere}
+.coach-panel textarea{max-inline-size:100%;resize:vertical}
+.coach-panel .coach-stage>button{justify-self:start}
+.coach-panel :is(button,a,select){min-block-size:44px}
+.coach-panel :is(button,a):focus-visible,.coach-panel #coachResultTitle:focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px}
+.coach-panel #coachStatus:empty{display:none}
+.coach-panel #coachAudio{inline-size:100%;max-inline-size:100%}
+.coach-panel #coachAnswer{margin:0;display:grid;gap:10px}
+.coach-panel #coachAnswer>div{padding:10px;background:var(--surface-2);border-radius:8px;overflow-wrap:anywhere}
+.coach-panel #coachAnswer dt{font-weight:750}
+.coach-panel #coachAnswer dd{margin:0;white-space:pre-wrap}

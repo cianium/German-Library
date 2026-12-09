@@ -4,6 +4,7 @@ GL.boot(async()=>{
  const count=new Intl.NumberFormat(T('fa-IR','de-DE'),{useGrouping:false}).format;
  const $=id=>document.getElementById(id);
  const c=GL.getContent(),r=GL.getResource(c,GL.qs('id')),slot=$('resourceSlot');
+ const prose=(text,isPublic)=>window.LexDetailWordSurfaces?.attrs(text,isPublic)??' dir="auto"';
  const preview=GL.qs('preview')==='1',isPublic=!!r&&GL.isPublicResource(c,r);let staffPreview=false;
  if(r&&!isPublic&&preview){
   try{staffPreview=(await GLBackend.requireStaff()).allowed===true;}catch{}
@@ -60,7 +61,7 @@ GL.boot(async()=>{
  const renderEpisodes=entries=>`<ol class="resource-episode-list" role="list">${entries.sort((a,b)=>a.number-b.number).map(entry=>`
   <li class="resource-episode">
     <div><p class="resource-episode-kicker">${T('قسمت','Folge')} ${count(entry.number)}${entry.durationMinutes?' · '+count(entry.durationMinutes)+T(' دقیقه',' Min.'):''}</p>
-    <h3 dir="auto">${GL.esc(entry.title)}</h3>${entry.description?`<p dir="auto" class="resource-episode-description">${GL.esc(entry.description)}</p>`:''}</div>
+    <h3 dir="auto">${GL.esc(entry.title)}</h3>${entry.description?`<p class="resource-episode-description"${prose(entry.description,isPublic&&!staffPreview)}>${GL.esc(entry.description)}</p>`:''}</div>
     <a class="soft-btn" href="${GL.esc(entry.url)}" target="_blank" rel="noopener noreferrer" aria-label="${GL.esc(action+': '+entry.title+' ('+T('زبانهٔ جدید','neuer Tab')+')')}">${action}<span aria-hidden="true">↗</span></a>
   </li>`).join('')}</ol>`;
  const episodesTitle=series?T('فصل‌ها و قسمت‌ها','Staffeln und Folgen'):T('قسمت‌های پادکست','Podcast-Folgen');
@@ -82,7 +83,7 @@ GL.boot(async()=>{
  slot.innerHTML=`<section class="detail-grid resource-detail-grid" data-resource-kind="${theme}"><article class="neo-card detail-main resource-detail-main">
   <div class="resource-detail-tag"><span class="resource-detail-icon" aria-hidden="true">${GL.typeIcon(r.type)}</span><span>${intro} · ${GL.esc(labelType)}</span></div>
   ${staffPreview?`<p class="eyebrow">${T('پیش‌نمایش مدیریت','Verwaltungsvorschau')} · ${safeStatus}</p>`:''}
-  <h1 dir="auto">${GL.esc(r.title)}</h1>${r.description?`<p class="hero-desc" dir="auto">${GL.esc(r.description)}</p>`:''}
+  <h1 dir="auto">${GL.esc(r.title)}</h1>${r.description?`<p class="hero-desc"${prose(r.description,isPublic&&!staffPreview)}>${GL.esc(r.description)}</p>`:''}
   <div class="hero-actions"><a id="openResourceLink" class="primary-btn" target="_blank" rel="noopener noreferrer" hidden>${sourceAccess}</a><button type="button" class="primary-btn" id="retryResource" hidden>${T("تلاش دوباره","Erneut versuchen")}</button>${seen.size?`<a class="soft-btn" id="jumpToEpisodes" href="#episodesTitle">${episodesTitle}</a>`:''}<a class="soft-btn" href="${GL.esc(context.href)}">${T("بازگشت به ","Zurück: ")}${GL.esc(context.label)}</a></div>
   ${sourceNote?`<p class="resource-source-note" id="resourceSourceNote" hidden>${sourceNote}</p>`:''}
   <p id="resourceLinkStatus" role="status"></p></article>
