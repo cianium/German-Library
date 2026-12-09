@@ -1,0 +1,34 @@
+name: Developer learning integration QA
+on:
+  push:
+    branches: [Developer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    if: github.ref == 'refs/heads/Developer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: lex_vocab_fixture_only
+          POSTGRES_DB: lex_vocab_fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lex_vocab_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test isolated additive migration
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp backend "$FIXTURE_CONTAINER:/tmp/backend"
+          docker cp tools "$FIXTURE_CONTAINER:/tmp/tools"
+          docker exec "$FIXTURE_CONTAINER" psql -U postgres -d lex_vocab_fixture -v ON_ERROR_STOP=1 -f /tmp/tools/vocabulary-postgres-qa.sql
