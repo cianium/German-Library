@@ -67,11 +67,20 @@
     try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password&&u.href.length<=2048?u.href:'';}catch{return '';}
   }
   function mediaStudyError(value){
-    return !object(value)||Object.keys(value).some(k=>!['text','rights','source'].includes(k))
+    if(!object(value)||Object.keys(value).some(k=>!['text','rights','source','cues'].includes(k))
       ||!shortString(value.text,1,12000)||!['owned','licensed','public-domain'].includes(value.rights)
-      ||!shortString(value.source,1,500)?'متن آموزشی به نوع مجوز و منبع معتبر نیاز دارد.':'';
+      ||!shortString(value.source,1,500))return 'متن آموزشی به نوع مجوز و منبع معتبر نیاز دارد.';
+    if(own(value,'cues')){
+      if(!Array.isArray(value.cues)||value.cues.length<1||value.cues.length>120)return 'تعداد قطعه‌های زیرنویس باید بین ۱ تا ۱۲۰ باشد.';
+      let end=0;
+      for(const cue of value.cues){
+        if(!object(cue)||Object.keys(cue).some(k=>!['start','end','text'].includes(k))||!range(cue.start,0,86400)||!range(cue.end,0,86400)||cue.start<end||cue.end<=cue.start||!shortString(cue.text,1,300))return 'زمان‌بندی زیرنویس باید معتبر، مرتب و بدون هم‌پوشانی باشد.';
+        end=cue.end;
+      }
+    }
+    return '';
   }
-  const normalizedStudy=value=>({text:value.text.trim(),rights:value.rights,source:value.source.trim()});
+  const normalizedStudy=value=>({text:value.text.trim(),rights:value.rights,source:value.source.trim(),...(value.cues?{cues:value.cues.map(c=>({start:c.start,end:c.end,text:c.text.trim()}))}:{})});
   function mediaDetailsError(kind,value){
     if(value===undefined)return '';
     if(!object(value))return 'جزئیات رسانه باید معتبر باشد.';

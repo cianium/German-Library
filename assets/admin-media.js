@@ -37,13 +37,20 @@
     const string=node=>node?.value.trim()||undefined;
     function studyValues(model){
       const text=string(model.studyText),rights=string(model.studyRights),source=string(model.studySource);
-      return text||rights||source?{text:text||'',rights:rights||'',source:source||''}:undefined;
+      const raw=string(model.studyCueText);
+      const cues=raw?raw.split(/\r?\n/).filter(line=>line.trim()).map(line=>{
+        const match=/^\s*(\d{1,5}(?:\.\d{1,3})?)\s*\|\s*(\d{1,5}(?:\.\d{1,3})?)\s*\|\s*(.+)$/.exec(line);
+        return match?{start:Number(match[1]),end:Number(match[2]),text:match[3].trim()}:{start:null,end:null,text:line};
+      }):undefined;
+      return text||rights||source||raw?{text:text||cues?.map(c=>c.text).join('\n')||'',rights:rights||'',source:source||'',...(cues?{cues}:{})}:undefined;
     }
     function studyFields(where,model,initial={}){
       const panel=make('details',undefined,'media-study-editor');
       panel.append(make('summary','متن آموزشی و حقوق نشر (اختیاری)'));
       panel.append(make('p','فقط متن آلمانی متعلق به خودتان، دارای مجوز انتشار عمومی یا مالکیت عمومی را درج کنید. اعلام مجوز جایگزین بررسی حقوق نشر نیست.'));
       model.studyText=field(panel,'متن آلمانی، زیرنویس متنی یا گفت‌وگو','studyText',{multiline:true,maxlength:12000,dir:'ltr',lang:'de',rows:5},initial.text);
+      panel.append(make('p','زیرنویس زمان‌بندی‌شده اختیاری است. هر سطر: شروع | پایان | متن (ثانیه)، مانند 0 | 3.5 | Guten Morgen. حداکثر ۱۲۰ قطعه، بدون هم‌پوشانی.'));
+      model.studyCueText=field(panel,'زیرنویس زمان‌بندی‌شده','studyCueText',{multiline:true,maxlength:40000,dir:'ltr',lang:'de',rows:5},initial.cues?.map(c=>c.start+' | '+c.end+' | '+c.text).join('\n'));
       const label=make('label','نوع حق انتشار عمومی'),select=make('select',undefined,'select');
       select.id='media-meta-'+(++seq);label.htmlFor=select.id;
       for(const [value,title] of [['','انتخاب نشده'],['owned','اثر متعلق به ما'],['licensed','دارای مجوز انتشار'],['public-domain','مالکیت عمومی']]){const option=make('option',title);option.value=value;select.append(option);}

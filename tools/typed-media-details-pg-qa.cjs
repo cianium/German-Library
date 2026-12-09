@@ -176,6 +176,14 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
    await as('editor',()=>run("update public.articles set status='archived' where id=$1",[writerArticle]));
    assert.deepEqual((await stat(ids.learner)).articles,[]);
    console.log('Article engagement PostgreSQL QA PASS: explicit idempotent votes, undo, author isolation, public totals, account cascade and archive');
+   const timing=await read('backend/migrations/20261209_v46_timed_media_study.sql');await run(timing);await run(timing);
+   const timed={...study,cues:[{start:0,end:2.5,text:'Guten Morgen.'},{start:2.5,end:5,text:'Ich lese.'}]};
+   await as('editor',()=>insert('timed-film','Film',{study:timed},'published','https://fixture.invalid/film.mp4'));
+   assert.deepEqual(await as('anon',()=>scalar("select media_details->'study' from public.resources where id='timed-film'")),timed);
+   for(const cues of [null,[],[{start:4,end:3,text:'bad'}],[{start:0,end:3,text:'one'},{start:2,end:4,text:'overlap'}],[{start:'0',end:4,text:'bad'}],[{start:0,end:86401,text:'bad'}]]){
+    await assert.rejects(as('editor',()=>insert('bad-timed','Film',{study:{...study,cues}})),{code:'23514'});
+   }
+   console.log('Timed media cue validation PASS');
    console.log('Typed media PostgreSQL QA PASS: full chain/reapply, legacy defaults, parent publish gates, scoped draft visibility, typed fields and valid episodic access');
  }finally{await db.end();}
 })().catch(err=>{console.error(err);process.exit(1);});
