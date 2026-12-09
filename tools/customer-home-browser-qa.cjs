@@ -51,7 +51,7 @@ const root=path.resolve(__dirname,'../dist');
    assert.equal(await p.locator('#homeArticleFeed img').count(),0);
    assert.equal(await p.locator('#levelGrid a').count(),6);
    assert.equal(await p.locator('#levelGrid a[href*=C2]').count(),1);
-   assert.match(await p.locator('#levelGrid a[href*=C2]').textContent(),/هنوز منابع کتابخانه ثبت نشده/);
+   assert.match(await p.locator('#levelGrid a[href*=C2]').textContent(),/۳ مهارت/);
    assert.equal(await p.locator('.lex-hero-reader img').evaluate(img=>img.complete&&img.naturalWidth===620),true);
    assert.deepEqual(await p.locator('.mobile-bottom-nav a').allTextContents(),['خانه','کتابخانه','یادگیری','دستیار','پروفایل']);
    assert.equal(await p.locator('.mobile-bottom-nav').evaluate(nav=>getComputedStyle(nav).direction),'rtl');
