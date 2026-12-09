@@ -45,6 +45,12 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/lex-browser" --no-save --ignore-scripts playwright@1.64.1
           "$RUNNER_TEMP/lex-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Build isolated browser fixture
+        env:
+          SUPABASE_URL: https://ci-placeholder.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_not_a_real_key
+          SITE_URL: https://example.invalid
+        run: npm run build
       - name: Verify reading and vocabulary interactions
         run: |
           export PLAYWRIGHT_DIR="$RUNNER_TEMP/lex-browser/node_modules/playwright"

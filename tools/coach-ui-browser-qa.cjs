@@ -26,7 +26,7 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:"ready"}),currentUs
  for(const lang of ['de','fa']){
   const c=await browser.newContext({viewport:{width:320,height:844},reducedMotion:'reduce'}),p=await c.newPage(),error=[],outbound=[],sent=[];
   if(lang==='fa')await c.addCookies([{name:'lexipfad_language',value:'fa',url:origin}]);
-  let capabilities={available:true,voice:true},slow=false,release;
+  let capabilities={available:true,voice:true,provider:'openai'},slow=false,release;
   await c.addInitScript(()=>{
    window.localSpoken=[];
    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
@@ -43,7 +43,7 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:"ready"}),currentUs
    if(u.pathname==='/assets/backend.js')return r.fulfill({contentType:'application/javascript',body:backend});
    if(u.pathname==='/api/coach'){
     if(r.request().method()==='GET')return r.fulfill({json:capabilities});
-    sent.push({body:r.request().postDataJSON(),auth:r.request().headers().authorization});
+    sent.push({body:r.request().postDataJSON(),auth:r.request().headers().authorization,provider:r.request().headers()['x-lexipfad-coach-provider']});
     if(slow)await new Promise(r=>{release=r;});
     try{return await r.fulfill({json:{transcript:sent.at(-1).body.mode==='voice'?'Ich übe.':'',answer:{
      meaning:'Sinn',explanation:'<em>Text bleibt Text</em>',example:'Ich übe.',translation:'Übersetzung',practice:'Sag es noch einmal.',german:'Deutsche Antwort.'
@@ -52,7 +52,8 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:"ready"}),currentUs
    return r.continue();
   });
   const switchTo=id=>p.evaluate(id=>{window.qaAccount=id;document.dispatchEvent(new CustomEvent('gl:auth-changed'));},id);
-  await p.goto(origin+'/practice.html#coach');
+  const navigation=await p.goto(origin+'/practice.html#coach');
+  assert.equal(navigation.status(),200,'built practice page must exist');
   await p.locator('#coachControls').waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px');
   await p.locator('#coachMessage').fill('Was bedeutet üben?');
@@ -66,7 +67,7 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:"ready"}),currentUs
   await p.locator('#coachResult').waitFor();
   assert.equal(await p.locator('#coachAnswer em').count(),0,'answer treated as plain text');
   assert.equal(await p.evaluate(()=>document.activeElement?.id),'coachResultTitle');
-  assert.deepEqual(sent[0],{auth:'Bearer test-only',body:{mode:'tutor',language:lang,level:'B1+',consent:true,message:'Was bedeutet üben?',context:'Ich übe heute.'}});
+  assert.deepEqual(sent[0],{auth:'Bearer test-only',provider:'openai',body:{mode:'tutor',language:lang,level:'B1+',consent:true,message:'Was bedeutet üben?',context:'Ich übe heute.'}});
   await p.locator('#coachSpeak').click();
   assert.deepEqual(await p.evaluate(()=>window.localSpoken),[{text:'Ich übe.',local:true}]);
   await p.locator('#coachSpeakStop').click();
@@ -88,6 +89,7 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:"ready"}),currentUs
   assert.match(await p.locator('#coachAnswer').textContent(),/Ich übe/);
   assert.equal(await p.locator('#coachLocalPreview').isVisible(),false);
   assert.equal(sent[1].auth,'Bearer test-only');
+  assert.equal(sent[1].provider,'openai');
   assert.deepEqual(Object.keys(sent[1].body).sort(),['audio','consent','format','language','level','mode']);
   assert.ok(sent[1].body.audio.length>0&&sent[1].body.audio.length<=380000);
   assert.ok(['webm','ogg','mp4'].includes(sent[1].body.format));

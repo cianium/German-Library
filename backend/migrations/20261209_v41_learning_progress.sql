@@ -24,7 +24,7 @@ returns jsonb language sql stable security invoker set search_path='' as $$
   -- A word/meaning counts once on each day regardless of direction, grade, or number of repetitions.
   select (r.reviewed_at at time zone 'UTC')::date as day,count(distinct c.entry_id)::integer as words
   from public.lex_vocab_reviews r join public.lex_vocab_cards c on c.user_id=r.user_id and c.id=r.card_id
-  where r.user_id=p_user and r.reviewed_at<=now() group by 1
+  where r.user_id=p_user and (r.reviewed_at at time zone 'UTC')::date<=(select today from params) group by 1
  ), totals as (
   select coalesce(sum(least(words,20)*5),0)::bigint as xp,count(*)::integer as active_days from daily
  ), numbered as (
