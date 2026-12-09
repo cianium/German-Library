@@ -27,3 +27,5 @@
 .studio-work-tabs{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:1rem}
 .studio-work-tabs [aria-pressed=true],.studio-mobile-nav [aria-pressed=true]{color:var(--accent-strong);background:var(--accent-soft)}
 @media(max-width:899px){.studio-mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr));inset-inline:8px;gap:2px}.studio-mobile-nav button,.studio-mobile-nav a{min-width:0;font-size:clamp(.55rem,2.4vw,.7rem);overflow-wrap:anywhere;line-height:1.2}.studio-work-tabs{display:none}}
+
+.studio-schedule{display:grid;gap:.45rem;margin-block:1rem;padding:.75rem;border:1px solid var(--line);border-radius:.8rem}.studio-schedule[hidden],.studio-schedule [hidden]{display:none!important}.studio-schedule input{max-width:100%;min-width:0}
