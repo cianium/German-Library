@@ -90,6 +90,20 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
    await assert.rejects(as('editor',()=>run("update public.resources set media_details=null where id='legacy'")),{code:'23502'});
    await as('editor',()=>run("update public.resources set status='archived' where id='series'"));
    assert.equal(await as('anon',()=>scalar("select count(*)::int from public.resources where id='series'")),0);
+   const studyMigration=await read('backend/migrations/20261209_v42_media_study_text.sql');
+   await run(studyMigration);await run(studyMigration);
+   const study={text:'Ich lese ein Buch.',rights:'owned',source:'QA original text'};
+   await as('editor',()=>insert('study-film','Film',{study},'published','https://fixture.invalid/film'));
+   assert.deepEqual(await as('anon',()=>scalar("select media_details->'study' from public.resources where id='study-film'")),study);
+   await as('learner',()=>insert('study-podcast','Podcast',{episodes:[{...ep,study}]}));
+   assert.equal(await as('anon',()=>scalar("select count(*)::int from public.resources where id='study-podcast'")),0);
+   await as('editor',()=>run("update public.resources set status='published' where id='study-podcast'"));
+   assert.deepEqual(await as('anon',()=>scalar("select media_details #> '{episodes,0,study}' from public.resources where id='study-podcast'")),study);
+   for(const bad of [{...study,rights:'unlicensed'},{...study,source:''},{text:'no rights'},{...study,text:'x'.repeat(12001)}]){
+    await assert.rejects(as('editor',()=>insert('bad-study','Film',{study:bad})),{code:'23514'});
+    await assert.rejects(as('editor',()=>insert('bad-episode-study','Series',{episodes:[{...ep,study:bad}]})),{code:'23514'});
+   }
+   console.log('Media rights and study text PostgreSQL QA PASS');
    console.log('Typed media PostgreSQL QA PASS: full chain/reapply, legacy defaults, parent publish gates, scoped draft visibility, typed fields and valid episodic access');
  }finally{await db.end();}
 })().catch(err=>{console.error(err);process.exit(1);});

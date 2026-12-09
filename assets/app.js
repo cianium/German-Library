@@ -66,26 +66,35 @@
     if(raw.length>2048||!/^https:\/\//i.test(raw)||/[\s\\\u0000-\u001f\u007f]/.test(raw))return '';
     try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password&&u.href.length<=2048?u.href:'';}catch{return '';}
   }
+  function mediaStudyError(value){
+    return !object(value)||Object.keys(value).some(k=>!['text','rights','source'].includes(k))
+      ||!shortString(value.text,1,12000)||!['owned','licensed','public-domain'].includes(value.rights)
+      ||!shortString(value.source,1,500)?'متن آموزشی به نوع مجوز و منبع معتبر نیاز دارد.':'';
+  }
+  const normalizedStudy=value=>({text:value.text.trim(),rights:value.rights,source:value.source.trim()});
   function mediaDetailsError(kind,value){
     if(value===undefined)return '';
     if(!object(value))return 'جزئیات رسانه باید معتبر باشد.';
     const keys=Object.keys(value);
     if(!keys.length)return '';
-    if(!typedKinds.has(kind)||keys.some(k=>!['year','creator','album','episodes'].includes(k)))return 'این نوع رسانه چنین جزئیاتی ندارد.';
+    if(!typedKinds.has(kind)||keys.some(k=>!['year','creator','album','episodes','study'].includes(k)))return 'این نوع رسانه چنین جزئیاتی ندارد.';
     if(own(value,'year')&&!integer(value.year,1888,2100))return 'سال باید بین ۱۸۸۸ و ۲۱۰۰ باشد.';
     if(own(value,'creator')&&!shortString(value.creator,1,120))return 'نام سازنده باید بین ۱ تا ۱۲۰ نویسه باشد.';
     if(own(value,'album')&&(!musicKinds.has(kind)||!shortString(value.album,1,120)))return 'نام آلبوم فقط برای صوت و آهنگ و حداکثر ۱۲۰ نویسه است.';
+    if(JSON.stringify(value).length*3>245760)return 'حجم جزئیات رسانه بیش از حد مجاز است.';
+    if(own(value,'study')&&mediaStudyError(value.study))return mediaStudyError(value.study);
     if(!own(value,'episodes'))return '';
     if(!episodeKinds.has(kind)||!Array.isArray(value.episodes)||value.episodes.length>80)return 'فهرست قسمت‌ها برای این نوع معتبر نیست یا بیش از ۸۰ قسمت دارد.';
     const seen=new Set();
     for(const [i,row] of value.episodes.entries()){
       const at='ردیف '+(i+1)+': ';
-      if(!object(row)||Object.keys(row).some(k=>!['season','number','title','url','durationMinutes','description'].includes(k)))return at+'ساختار قسمت معتبر نیست.';
+      if(!object(row)||Object.keys(row).some(k=>!['season','number','title','url','durationMinutes','description','study'].includes(k)))return at+'ساختار قسمت معتبر نیست.';
       if(!integer(row.season,1,100)||!integer(row.number,1,1000)||(kind==='Podcast'&&row.season!==1))return at+'شمارهٔ فصل یا قسمت معتبر نیست.';
       const position=row.season+':'+row.number;
       if(seen.has(position))return at+'شمارهٔ تکراری در همان فصل.';
       seen.add(position);
       if(!shortString(row.title,1,160)||!episodeUrl(row.url))return at+'عنوان و پیوند امن HTTPS لازم است.';
+      if(own(row,'study')&&mediaStudyError(row.study))return at+mediaStudyError(row.study);
       if(own(row,'description')&&!shortString(row.description,0,500))return at+'توضیح قسمت حداکثر ۵۰۰ نویسه است.';
       if(own(row,'durationMinutes')&&!range(row.durationMinutes,0,1440))return at+'مدت قسمت بین صفر تا ۱۴۴۰ دقیقه است.';
     }
@@ -97,8 +106,9 @@
     if(own(value,'year'))out.year=value.year;
     if(own(value,'creator'))out.creator=value.creator.trim();
     if(own(value,'album'))out.album=value.album.trim();
+    if(own(value,'study'))out.study=normalizedStudy(value.study);
     if(value.episodes?.length)out.episodes=value.episodes.map(row=>({season:row.season,number:row.number,title:row.title.trim(),url:episodeUrl(row.url),
-      ...(own(row,'durationMinutes')?{durationMinutes:row.durationMinutes}:{}),...(row.description?.trim()?{description:row.description.trim()}:{})})).sort((a,b)=>a.season-b.season||a.number-b.number);
+      ...(own(row,'durationMinutes')?{durationMinutes:row.durationMinutes}:{}),...(row.description?.trim()?{description:row.description.trim()}:{}),...(row.study?{study:normalizedStudy(row.study)}:{})})).sort((a,b)=>a.season-b.season||a.number-b.number);
     return out;
   }
 

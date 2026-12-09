@@ -73,3 +73,30 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: npm run qa:studio:browser
       - run: npm run qa:ssr:browser
+  media-database:
+    if: github.ref == 'refs/heads/Developer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: lex-media-fixture-0123456789abcdef0123456789abcdef
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/lex-pg" --no-save --ignore-scripts pg@8.16.3
+      - name: Test full migration chain through v38 and v42
+        env:
+          LEXIPFAD_QA_PG_PASSWORD: lex-media-fixture-0123456789abcdef0123456789abcdef
+          LEXIPFAD_QA_PG_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: PG_MODULE="$RUNNER_TEMP/lex-pg/node_modules/pg" node tools/typed-media-details-pg-qa.cjs

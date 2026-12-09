@@ -43,6 +43,15 @@ GL.boot(async()=>{
   return url.username||url.password?'':url.href;
  };
  const bounded=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
+ const safeStudy=value=>{
+  if(!isPublic||staffPreview||!value||typeof value.text!=='string'||value.text.length>12000||!value.text.trim()||!['owned','licensed','public-domain'].includes(value.rights)||typeof value.source!=='string'||!value.source.trim()||value.source.length>500)return null;
+  return value;
+ };
+ const studyHtml=(value)=>{const study=safeStudy(value);if(!study)return '';
+  const rights={owned:T('اثر خودمان','Eigener Text'),licensed:T('دارای مجوز','Mit Lizenz'),'public-domain':T('مالکیت عمومی','Gemeinfrei')};
+  const text=study.text.split(/\r?\n/).filter(line=>line.trim()).slice(0,12000).map(line=>'<p lang="de" dir="ltr" data-lex-word-prose>'+GL.esc(line)+'</p>').join('');
+  return '<details class="resource-study"><summary>'+T('متن آموزشی','Text zum Lernen')+'</summary><div class="resource-study-text" lang="de" dir="ltr" data-lex-word-surface>'+text+'</div><p class="resource-study-source" dir="auto">'+GL.esc(rights[study.rights])+' · '+GL.esc(study.source)+'</p></details>';
+ };
  const seasons=new Map(),seen=new Set();
  if(isPublic&&(series||podcast)&&Array.isArray(metadata.episodes)){
   for(const entry of metadata.episodes.slice(0,80)){
@@ -51,7 +60,7 @@ GL.boot(async()=>{
    const title=bounded(entry.title,160),url=safeEpisodeUrl(entry.url),key=entry.season+':'+entry.number;
    if(!title||!url||seen.has(key))continue;
    seen.add(key);
-   const item={number:entry.number,title,url,description:bounded(entry.description,500),durationMinutes:Number.isFinite(entry.durationMinutes)&&entry.durationMinutes>0&&entry.durationMinutes<=1440?entry.durationMinutes:null};
+   const item={number:entry.number,title,url,description:bounded(entry.description,500),study:safeStudy(entry.study),durationMinutes:Number.isFinite(entry.durationMinutes)&&entry.durationMinutes>0&&entry.durationMinutes<=1440?entry.durationMinutes:null};
    if(!seasons.has(entry.season))seasons.set(entry.season,[]);
    seasons.get(entry.season).push(item);
   }
@@ -61,7 +70,7 @@ GL.boot(async()=>{
  const renderEpisodes=entries=>`<ol class="resource-episode-list" role="list">${entries.sort((a,b)=>a.number-b.number).map(entry=>`
   <li class="resource-episode">
     <div><p class="resource-episode-kicker">${T('قسمت','Folge')} ${count(entry.number)}${entry.durationMinutes?' · '+count(entry.durationMinutes)+T(' دقیقه',' Min.'):''}</p>
-    <h3 dir="auto">${GL.esc(entry.title)}</h3>${entry.description?`<p class="resource-episode-description"${prose(entry.description,isPublic&&!staffPreview)}>${GL.esc(entry.description)}</p>`:''}</div>
+    <h3 dir="auto">${GL.esc(entry.title)}</h3>${entry.description?`<p class="resource-episode-description"${prose(entry.description,isPublic&&!staffPreview)}>${GL.esc(entry.description)}</p>`:''}${studyHtml(entry.study)}</div>
     <a class="soft-btn" href="${GL.esc(entry.url)}" target="_blank" rel="noopener noreferrer" aria-label="${GL.esc(action+': '+entry.title+' ('+T('زبانهٔ جدید','neuer Tab')+')')}">${action}<span aria-hidden="true">↗</span></a>
   </li>`).join('')}</ol>`;
  const episodesTitle=series?T('فصل‌ها و قسمت‌ها','Staffeln und Folgen'):T('قسمت‌های پادکست','Podcast-Folgen');
@@ -83,7 +92,7 @@ GL.boot(async()=>{
  slot.innerHTML=`<section class="detail-grid resource-detail-grid" data-resource-kind="${theme}"><article class="neo-card detail-main resource-detail-main">
   <div class="resource-detail-tag"><span class="resource-detail-icon" aria-hidden="true">${GL.typeIcon(r.type)}</span><span>${intro} · ${GL.esc(labelType)}</span></div>
   ${staffPreview?`<p class="eyebrow">${T('پیش‌نمایش مدیریت','Verwaltungsvorschau')} · ${safeStatus}</p>`:''}
-  <h1 dir="auto">${GL.esc(r.title)}</h1>${r.description?`<p class="hero-desc"${prose(r.description,isPublic&&!staffPreview)}>${GL.esc(r.description)}</p>`:''}
+  <h1 dir="auto">${GL.esc(r.title)}</h1>${r.description?`<p class="hero-desc"${prose(r.description,isPublic&&!staffPreview)}>${GL.esc(r.description)}</p>`:''}${studyHtml(metadata.study)}
   <div class="hero-actions"><a id="openResourceLink" class="primary-btn" target="_blank" rel="noopener noreferrer" hidden>${sourceAccess}</a><button type="button" class="primary-btn" id="retryResource" hidden>${T("تلاش دوباره","Erneut versuchen")}</button>${seen.size?`<a class="soft-btn" id="jumpToEpisodes" href="#episodesTitle">${episodesTitle}</a>`:''}<a class="soft-btn" href="${GL.esc(context.href)}">${T("بازگشت به ","Zurück: ")}${GL.esc(context.label)}</a></div>
   ${sourceNote?`<p class="resource-source-note" id="resourceSourceNote" hidden>${sourceNote}</p>`:''}
   <p id="resourceLinkStatus" role="status"></p></article>

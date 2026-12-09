@@ -28,3 +28,10 @@ const card=GL.resourceCard(c.resources[0],{content:c});
 assert.match(card,/href="resource\.html\?id=fixture-show"/);
 assert.doesNotMatch(card,/href="https:\/\/videos/);
 console.log('Typed media QA: year/album/episode rules, unique ordering, safe HTTPS, public parent gate, and detail routes passed.');
+
+const study={text:'Ich lese ein Buch.\nIch lerne Deutsch.',rights:'owned',source:'Eigener Lerntext / QA'};
+assert.equal(GL.mediaDetailsError('Film',{study}),'');
+assert.deepEqual(json(GL.normalizeMediaDetails('Film',{study})).study,study);
+assert.deepEqual(json(GL.normalizeMediaDetails('Series',{episodes:[{...ep,study}]})).episodes[0].study,study);
+for(const bad of [{...study,rights:'unknown'},{...study,source:''},{...study,text:'x'.repeat(12001)},{text:study.text},{...study,hidden:true}]){assert.notEqual(GL.mediaDetailsError('Film',{study:bad}),'');assert.notEqual(GL.mediaDetailsError('Series',{episodes:[{...ep,study:bad}]}),'');}
+console.log('Media study text validation, rights and preservation PASS');

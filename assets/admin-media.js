@@ -35,17 +35,35 @@
     };
     const number=(node)=>node?.value===''||!node?undefined:Number(node.value);
     const string=node=>node?.value.trim()||undefined;
+    function studyValues(model){
+      const text=string(model.studyText),rights=string(model.studyRights),source=string(model.studySource);
+      return text||rights||source?{text:text||'',rights:rights||'',source:source||''}:undefined;
+    }
+    function studyFields(where,model,initial={}){
+      const panel=make('details',undefined,'media-study-editor');
+      panel.append(make('summary','متن آموزشی و حقوق نشر (اختیاری)'));
+      panel.append(make('p','فقط متن آلمانی متعلق به خودتان، دارای مجوز انتشار عمومی یا مالکیت عمومی را درج کنید. اعلام مجوز جایگزین بررسی حقوق نشر نیست.'));
+      model.studyText=field(panel,'متن آلمانی، زیرنویس متنی یا گفت‌وگو','studyText',{multiline:true,maxlength:12000,dir:'ltr',lang:'de',rows:5},initial.text);
+      const label=make('label','نوع حق انتشار عمومی'),select=make('select',undefined,'select');
+      select.id='media-meta-'+(++seq);label.htmlFor=select.id;
+      for(const [value,title] of [['','انتخاب نشده'],['owned','اثر متعلق به ما'],['licensed','دارای مجوز انتشار'],['public-domain','مالکیت عمومی']]){const option=make('option',title);option.value=value;select.append(option);}
+      select.value=initial.rights||'';panel.append(label,select);model.studyRights=select;
+      model.studySource=field(panel,'منبع و مدرک حقوق نشر','studySource',{type:'text',maxlength:500,dir:'auto'},initial.source);
+      if(initial.text)panel.open=true;where.append(panel);
+    }
     function values(){
       const spec=byType[kind];
       if(!spec)return {};
       const details={};
       const meta={year:number(fields.year),creator:string(fields.creator),album:string(fields.album)};
       for(const [key,value] of Object.entries(meta))if(value!==undefined)details[key]=value;
+      const study=studyValues(fields);if(study)details.study=study;
       if(spec.episode&&items.length)details.episodes=items.map(({values:e})=>{
         const row={season:spec.season?number(e.season):1,number:number(e.number),title:string(e.title)||'',url:string(e.url)||''};
         const durationMinutes=number(e.durationMinutes),description=string(e.description);
         if(durationMinutes!==undefined)row.durationMinutes=durationMinutes;
         if(description!==undefined)row.description=description;
+        const study=studyValues(e);if(study)row.study=study;
         return row;
       });
       return details;
@@ -71,6 +89,7 @@
       model.url=field(slot,'پیوند امن قسمت','url',{type:'url',maxlength:2048,dir:'ltr',placeholder:'https://…',required:''},initial.url);
       model.durationMinutes=field(slot,'مدت قسمت (دقیقه، اختیاری)','duration',{type:'number',min:0,max:1440,step:'any'},initial.durationMinutes);
       model.description=field(slot,'توضیح قسمت (اختیاری)','description',{multiline:true,maxlength:500,dir:'auto',rows:2},initial.description);
+      studyFields(assembly,model,initial.study||{});
       const remove=make('button','حذف این قسمت','small-btn danger');
       remove.type='button';
       remove.addEventListener('click',()=>{
@@ -105,6 +124,7 @@
       fields.year=field(info,'سال انتشار (اختیاری)','year',{type:'number',min:1888,max:2100,step:1},saved.year);
       fields.creator=field(info,spec.creator+' (اختیاری)','creator',{type:'text',maxlength:120,dir:'auto'},saved.creator);
       if(spec.album)fields.album=field(info,'آلبوم (اختیاری)','album',{type:'text',maxlength:120,dir:'auto'},saved.album);
+      studyFields(info,fields,saved.study||{});
       if(spec.episode)for(const item of Array.isArray(saved.episodes)?saved.episodes:[])appendEpisode(item);
       updateSummary();
       note.textContent=hasOriginal&&originalType!==kind?'ذخیره با نوع جدید، جزئیات نوع قبلی را جایگزین می‌کند.':'';
