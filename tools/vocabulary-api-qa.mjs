@@ -10,6 +10,8 @@ const save={action:'save',word:'  die   Bibliothek ',meaning:'کتابخانه',
 assert.equal(normalizeVocabularyInput(save).word,'die Bibliothek');
 for(const invalid of [{...save,user_id:user},{...save,word:'<script>'},{...save,meaning:''},{...save,level:'C3'},{...save,article:'ein'},{...save,meaning:'x'.repeat(501)},{action:'review',cardId,requestId,version:0,rating:3,due:'2029-01-01'},{action:'list',offset:-1},{action:'goal',goal:200},{action:'progress',xp:1000}])assert.equal(normalizeVocabularyInput(invalid),null);
 const review={action:'review',cardId,requestId,version:0,rating:3};
+const article={action:'article-save',articleId:cardId,version:'2026-12-09T01:00:00Z',position:42,completed:false};
+for(const invalid of [{...article,position:-1},{...article,position:101},{...article,completed:'yes'},{...article,user_id:user},{...article,version:'invalid'}])assert.equal(normalizeVocabularyInput(invalid),null);
 let calls=[],anonymous=false,prior=null,version=0,applied=0;
 try{
  for(const key of Object.keys(env))delete process.env[key];
@@ -31,6 +33,8 @@ try{
   if(path.endsWith('/lex_vocab_save')){assert.equal(args.p_word,'die Bibliothek');result={created:true,id:cardId};}
   else if(path.endsWith('/lex_vocab_snapshot')){assert.equal(args.p_offset,40);result={entries:[],total:0,due:0,new:0,reviewedToday:0};}
   else if(path.endsWith('/lex_learning_progress'))result={xp:0,goal:5,today:0};
+  else if(path.endsWith('/lex_article_read_save')){assert.equal(args.p_article,cardId);assert.equal(args.p_version,article.version);assert.equal(args.p_position,42);assert.equal(args.p_completed,false);result={saved:true,position:42,completed:false};}
+  else if(path.endsWith('/lex_article_read_recent'))result=[];
   else if(path.endsWith('/lex_learning_goal')){assert.equal(args.p_goal,10);result={goal:10};}
   else if(path.endsWith('/lex_vocab_review_context'))result=prior||{version,state:null,due:'2026-01-01T00:00:00Z'};
   else if(path.endsWith('/lex_vocab_apply_review')){
@@ -49,6 +53,8 @@ try{
  assert.equal((await send('POST',{action:'list',offset:40})).statusCode,200);
  assert.equal((await send('POST',{action:'progress'})).value.data.xp,0);
  assert.equal((await send('POST',{action:'goal',goal:10})).value.data.goal,10);
+ assert.equal((await send('POST',article)).value.data.position,42);
+ assert.deepEqual((await send('POST',{action:'article-recent'})).value.data,[]);
  version=1;assert.equal((await send('POST',review)).statusCode,409);assert.equal(applied,0);
  version=0;assert.equal((await send('POST',review)).statusCode,200);assert.equal(applied,1);
  assert.equal((await send('POST',review)).value.data.replayed,true);assert.equal(applied,1);

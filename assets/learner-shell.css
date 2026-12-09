@@ -55,3 +55,10 @@ html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
 .article-content details{border:1px solid var(--line);border-radius:.85rem;padding:.8rem;margin-block:1rem}
 .article-content details summary{cursor:pointer;font-weight:650;min-block-size:44px;align-content:center;overflow-wrap:anywhere}
 .article-content details summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+.lex-reading-checkpoint{position:sticky;inset-block-start:72px;z-index:5;padding:.55rem .65rem;background:var(--surface);border:1px solid var(--line);border-radius:.85rem;margin-block:1rem}
+.lex-reading-actions{display:flex;flex-wrap:wrap;gap:.3rem}
+.lex-reading-actions button{min-block-size:44px;font-size:.8rem;padding-inline:.55rem}
+.lex-reading-actions button[hidden]{display:none}
+.lex-reading-checkpoint p{margin-block:.25rem 0;font-size:.8rem;overflow-wrap:anywhere}
+@media(max-height:500px){.lex-reading-checkpoint{position:static}}

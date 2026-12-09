@@ -45,6 +45,7 @@ const card={...entry,id:'44444444-4444-4444-8444-444444444444',direction:'de-fa'
    else if(body.action==='review'){assert.equal(body.rating,3);assert.equal(body.version,0);assert.match(body.requestId,/^[a-f0-9-]{36}$/);reviewed++;result={version:1,due:'2026-12-10T00:00:00Z'};}
    else if(body.action==='progress')result={goal,today:owner===userA?reviewed:0,xp:owner===userA?reviewed*5:0,level:1,streak:owner===userA?reviewed:0,weekDays:owner===userA?reviewed:0,calendar:[{day:'2026-12-09',words:owner===userA?reviewed:0}],achievements:owner===userA&&reviewed?['first-review']:[]};
    else if(body.action==='goal'){goal=body.goal;result={goal};}
+   else if(body.action==='article-recent')result=owner===userA?[{slug:'fixture-reading',title:'Fixture reading',position:42,completed:false}]:[];
    else if(body.action==='history')result=[{word:entry.word,rating:3,reviewed_at:'2026-12-09T00:00:00Z'}];
    else if(body.action==='delete'){items.splice(0);result={deleted:true};}
    else throw Error('Unexpected request '+JSON.stringify(body));

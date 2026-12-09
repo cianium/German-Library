@@ -28,7 +28,7 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
    await run(`
      create role anon;
      create role authenticated;
-     create role service_role;
+     create role service_role bypassrls;
      create schema auth;
      create table auth.users(id uuid primary key,email text);
      create function auth.uid() returns uuid language sql stable as $$
@@ -104,6 +104,33 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
     await assert.rejects(as('editor',()=>insert('bad-episode-study','Series',{episodes:[{...ep,study:bad}]})),{code:'23514'});
    }
    console.log('Media rights and study text PostgreSQL QA PASS');
+   const readingMigration=await read('backend/migrations/20261209_v43_article_reading_progress.sql');await run(readingMigration);await run(readingMigration);
+   const aid='88888888-8888-4888-8888-888888888888';
+   await as('editor',()=>run("insert into public.articles(id,slug,title,author_id,author_name,status,body_html) values($1,'qa-reading','QA reading article',$2,'QA Editor','published','<p>Ich lese.</p>')",[aid,ids.editor]));
+   const ver=await scalar("select snapshot->>'updated_at' from public.article_publications where article_id=$1",[aid]);assert.ok(ver);
+   const sql=async(q,args)=>{await run('set role service_role');try{return await scalar(q,args);}finally{await run('reset role');}};
+   assert.equal(await scalar("select has_table_privilege('authenticated','public.lex_article_reading','select')"),false);
+   assert.equal(await scalar("select has_function_privilege('anon','public.lex_article_read_get(uuid,uuid,text)','execute')"),false);
+   const put=(u,v,n=42,done=false)=>sql('select public.lex_article_read_save($1,$2,$3,$4,$5)',[u,aid,v,n,done]);
+   const get=(u,v)=>sql('select public.lex_article_read_get($1,$2,$3)',[u,aid,v]);
+   const recent=u=>sql('select public.lex_article_read_recent($1)',[u]);
+   assert.equal((await put(ids.learner,ver)).position,42);
+   assert.equal((await get(ids.learner2,ver)).saved,false);
+   assert.equal((await recent(ids.learner)).length,1);assert.deepEqual(await recent(ids.learner2),[]);
+   assert.equal((await put(ids.learner,ver,101)).error,'invalid');
+   assert.equal((await put(ids.learner,ver,0,true)).position,100);
+   assert.equal((await get(ids.learner,ver)).completed,true);
+   await run("update public.article_publications set snapshot=jsonb_set(snapshot,'{updated_at}',to_jsonb('2027-01-01T00:00:00Z'::text)) where article_id=$1",[aid]);
+   assert.equal((await get(ids.learner,ver)).error,'conflict');
+   assert.equal((await get(ids.learner,'2027-01-01T00:00:00Z')).stale,true);
+   assert.equal((await recent(ids.learner))[0].position,0);
+   assert.equal((await put(ids.learner,ver)).error,'conflict');
+   assert.equal((await put(ids.learner,'2027-01-01T00:00:00Z')).completed,false);
+   assert.equal((await sql('select public.lex_article_read_clear($1,$2)',[ids.learner2,aid])).deleted,false);
+   assert.equal((await sql('select public.lex_article_read_clear($1,$2)',[ids.learner,aid])).deleted,true);
+   await as('editor',()=>run("update public.articles set status='archived' where id=$1",[aid]));
+   assert.equal((await get(ids.learner,ver)).error,'not-found');
+   console.log('Article reading PostgreSQL QA PASS: scoped private bookmarks, version change, clear and archive');
    console.log('Typed media PostgreSQL QA PASS: full chain/reapply, legacy defaults, parent publish gates, scoped draft visibility, typed fields and valid episodic access');
  }finally{await db.end();}
 })().catch(err=>{console.error(err);process.exit(1);});

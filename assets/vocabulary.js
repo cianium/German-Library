@@ -11,7 +11,7 @@ const err=(code)=>Object.assign(new Error('Vocabulary request failed'),{code});
 const session=async()=>{const result=await win.GLBackend?.getClient?.()?.auth?.getSession?.();return result?.data?.session||null;};
 const formData=form=>Object.fromEntries(new FormData(form));
 function lock(value){busy=value;for(const control of root.querySelectorAll('button,input,select'))control.disabled=value; if(!value){prev.disabled=offset===0;next.disabled=entryCount<40;}}
-function clear(){epoch++;controller?.abort();controller=null;busy=false;sessionUser=null;offset=0;entryCount=0;filters={search:'',level:'',category:''};queue=[];active=null;attempt=null;root.hidden=true;login.hidden=true;list.replaceChildren();$('lexVocabStats').replaceChildren();$('lexVocabHistoryList').replaceChildren();$('lexLearningSummary').textContent='';$('lexWeeklyChallenge').textContent='';$('lexActivityCalendar').replaceChildren();$('lexLearningAchievements').replaceChildren();$('lexDailyProgress').value=0;$('lexLearningGoal').reset();card.hidden=true;answer.hidden=true;reveal.hidden=false;for(const id of ['lexVocabQuestion','lexVocabBack','lexVocabExample'])$(id).textContent='';add.reset();search.reset();lock(false);}
+function clear(){epoch++;controller?.abort();controller=null;busy=false;sessionUser=null;offset=0;entryCount=0;filters={search:'',level:'',category:''};queue=[];active=null;attempt=null;root.hidden=true;login.hidden=true;list.replaceChildren();$('lexVocabStats').replaceChildren();$('lexVocabHistoryList').replaceChildren();$('lexArticleRecentList').replaceChildren();$('lexLearningSummary').textContent='';$('lexWeeklyChallenge').textContent='';$('lexActivityCalendar').replaceChildren();$('lexLearningAchievements').replaceChildren();$('lexDailyProgress').value=0;$('lexLearningGoal').reset();card.hidden=true;answer.hidden=true;reveal.hidden=false;for(const id of ['lexVocabQuestion','lexVocabBack','lexVocabExample'])$(id).textContent='';add.reset();search.reset();lock(false);}
 async function call(body,expected=epoch){
  const s=await session();if(expected!==epoch)throw err('stale');
  if(!s?.access_token||s.user?.id!==sessionUser)throw err('sign-in-required');
@@ -100,6 +100,19 @@ $('lexVocabRatings').addEventListener('click',e=>{const button=e.target.closest(
  if(attempt.rating!==rating){message('برای تلاش مجدد همان گزینه قبلی را بزن.','Wähle für den neuen Versuch dieselbe Antwort.');return;}
  void work(async epoch=>{await call(attempt,epoch);showCard();await load(epoch);});
 });
+async function articleRecent(e){
+ const items=await call({action:'article-recent'},e);if(e!==epoch)return;
+ const recent=$('lexArticleRecentList');recent.replaceChildren();
+ for(const item of Array.isArray(items)?items:[]){
+  if(typeof item.slug!=='string'||!(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).test(item.slug)||typeof item.title!=='string')continue;
+  const li=el('li'),link=el('a',item.title);link.href='/articles/'+encodeURIComponent(item.slug);link.dir='auto';
+  const state=item.stale?tr('نسخه تازه','Neue Version'):item.completed?tr('خوانده‌شده','Gelesen'):String(Math.max(0,Math.min(100,Number(item.position)||0)))+'%';li.append(link,el('p',state));
+  recent.append(li);
+ }
+ if(!recent.children.length)recent.append(el('li',tr('هنوز مقاله‌ای ذخیره نشده است.','Noch keine Lesestelle gespeichert.')));
+}
+$('lexArticleRecent').addEventListener('toggle',()=>{if($('lexArticleRecent').open)void work(articleRecent);});
+$('lexArticleRecentRefresh').addEventListener('click',()=>void work(articleRecent));
 $('lexVocabHistory').addEventListener('toggle',()=>{if(!$('lexVocabHistory').open)return;void work(async e=>{const items=await call({action:'history'},e),history=$('lexVocabHistoryList');history.replaceChildren();for(const item of items){const li=el('li',item.word+' · '+new Date(item.reviewed_at).toLocaleString(tr('fa-IR','de-DE'))+' · '+item.rating+'/4');li.dir='auto';history.append(li);}if(!items.length)history.append(el('li',tr('هنوز مروری ثبت نشده است.','Noch keine Wiederholungen.')));});});
 $('lexLearningGoal').addEventListener('submit',e=>{e.preventDefault();const goal=Number(e.currentTarget.elements.goal.value);void work(async epoch=>{await call({action:'goal',goal},epoch);await loadProgress(epoch);});});
 $('lexVocabRefresh').addEventListener('click',()=>void initialize());
