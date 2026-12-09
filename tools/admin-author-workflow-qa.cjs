@@ -55,7 +55,7 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMo
     return r.continue();
    });
    await p.goto(origin+'/admin.html');
-   if(['guest','learner'].includes(role))await p.locator('#accessSlot h3').waitFor();
+   if(['guest','learner','author'].includes(role))await p.locator('#accessSlot h3').waitFor();
    else await p.locator('#adminApp').waitFor();
    const quick=p.locator('[data-quick=authors]');
    assert.equal(await quick.isVisible(),role==='admin');

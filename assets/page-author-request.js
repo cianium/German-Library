@@ -41,6 +41,7 @@ GL.boot(async()=>{
       client.from('author_requests').select('status,created_at,review_note').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1),
       client.from('author_invitations').select('id,status,expires_at').eq('user_id',user.id).eq('status','pending').order('created_at',{ascending:false}).limit(10)
     ]);
+    if(typeof GLBackend.currentUser==='function'&&GLBackend.currentUser()?.id!==user.id)return;
     const activeInvites=(invites.data||[]).filter(row=>row.status==='pending'&&Date.parse(row.expires_at)>Date.now());
     if(activeInvites.length){
       invitePanel.hidden=false;

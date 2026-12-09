@@ -25,12 +25,12 @@
  root.dataset.lexLocale=lang;
  const attributes=['title','aria-label','placeholder','alt','content','aria-description','label','value'];
  function translate(scope=document){
-   if(!isGerman)return;
-   scope.querySelectorAll('[data-de]').forEach(node=>{
+   const key='data-'+lang;
+   scope.querySelectorAll('['+key+']').forEach(node=>{
      // Translatable text is a leaf label; do not erase nested live controls.
-     if(!node.children.length)node.textContent=node.getAttribute('data-de');
+     if(!node.children.length)node.textContent=node.getAttribute(key);
    });
-   for(const name of attributes)scope.querySelectorAll('[data-de-'+name+']').forEach(node=>node.setAttribute(name,node.getAttribute('data-de-'+name)));
+   for(const name of attributes)scope.querySelectorAll('['+key+'-'+name+']').forEach(node=>node.setAttribute(name,node.getAttribute(key+'-'+name)));
  }
  function bind(button){
    if(staff||button.dataset.lexBound)return;
@@ -40,7 +40,7 @@
    label.lang=t('de','fa');label.dir=t('ltr','rtl');label.textContent=t('Deutsch','پارسی');
    button.setAttribute('aria-label',t('تغییر زبان به آلمانی','Sprache: Persisch'));
    button.addEventListener('click',()=>{
-     const sensitive=['login.html','signup.html','reset-password.html'].includes(path)&&[...document.querySelectorAll('form input:not([type=hidden])')].some(input=>input.value);
+     const sensitive=['login.html','signup.html','reset-password.html','author-request.html'].includes(path)&&[...document.querySelectorAll('form input:not([type=hidden]),form textarea')].some(input=>input.value);
      const bookOpen=path==='reader.html'&&document.body.dataset.readerLoaded==='true';
      if((sensitive||bookOpen)&&!window.confirm(t('با تغییر زبان، این صفحه دوباره باز می‌شود. ادامه می‌دهی؟','Die Seite lädt neu. Möchtest du wechseln?')))return;
      setLanguage(t('de','fa'));

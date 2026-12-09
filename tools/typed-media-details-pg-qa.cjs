@@ -149,7 +149,7 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
    await assert.rejects(as('learner',()=>run("insert into storage.objects(id,bucket_id,name) values($1,'resource-files',$2)",[file,'authors/'+ids.learner+'/test.pdf'])),{code:'42501'});
    await as('editor',()=>run("insert into storage.objects(id,bucket_id,name) values($1,'resource-files',$2)",[file,'authors/'+ids.learner+'/test.pdf']));
    assert.equal(await as('learner',()=>scalar("select count(*)::int from storage.objects where id=$1",[file])),0);
-   await as('learner',()=>run("insert into storage.objects(id,bucket_id,name) values($1,'article-drafts',$2)",[draftFile,ids.learner+'/cover.png']));
+   await as('learner',()=>run("insert into storage.objects(id,bucket_id,name) values($1,'article-drafts',$2)",[draftFile,ids.learner+'/'+writerArticle+'/cover.png']));
    assert.equal(await as('learner',()=>scalar("select count(*)::int from storage.objects where id=$1",[draftFile])),1);
    console.log('Writer isolation PostgreSQL QA PASS: legacy drafts preserved, published read, editor write, author article and file ownership');
    console.log('Typed media PostgreSQL QA PASS: full chain/reapply, legacy defaults, parent publish gates, scoped draft visibility, typed fields and valid episodic access');

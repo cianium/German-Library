@@ -6,7 +6,7 @@ GL.boot(async()=>{
  const reviewer=['admin','editor'].includes(role);
  const studioNav=$('studioMobileNav');$('studioAdminLink').hidden=!reviewer;$('newArticle').disabled=false;listPanel.hidden=false;
  let view='dashboard';
- function studioView(next){view=next;for(const b of document.querySelectorAll('[data-studio-view]'))b.setAttribute('aria-pressed',String(b.dataset.studioView===view));$('studioPerformance').hidden=view!=='performance';$('studioWorkSummary').hidden=view==='articles'||!articlesLoaded;}
+ function studioView(next){view=next;for(const b of document.querySelectorAll('[data-studio-view]'))b.setAttribute('aria-pressed',String(b.dataset.studioView===view));$('studioPerformance').hidden=view!=='performance';$('studioWorkSummary').hidden=view!=='dashboard'||!articlesLoaded;list.hidden=view==='performance';document.querySelector('.studio-filters').hidden=view==='performance';}
  document.querySelectorAll('[data-studio-view]').forEach(b=>b.addEventListener('click',()=>studioView(b.dataset.studioView)));
  studioView(view);
  function setEditorMode(open){document.body.classList.toggle('studio-editor-open',open);studioNav.hidden=open}
@@ -200,7 +200,7 @@ GL.boot(async()=>{
  function statusFa(s){return({draft:'پیش‌نویس',needs_changes:'نیازمند اصلاح',in_review:'در حال بررسی',published:'منتشرشده',archived:'بایگانی'})[s]||s}
  async function loadList(){const {data,error}=await client.from('articles').select('id,slug,title,excerpt,author_id,author_name,status,revision,updated_at,published_at,reviewer_feedback,featured,levels,skills,locale,category,tags,related_resource_ids,body_html,seo_title,focus_query,meta_description,canonical_url,og_image_url,cover_url,mobile_cover_url,cover_alt').order('updated_at',{ascending:false}).limit(100);if(error)throw error;rows=data||[];articlesLoaded=true;renderList()}
  function renderSummary(){
-  const target=$('studioWorkSummary');target.replaceChildren();target.hidden=!articlesLoaded||view==='articles';
+  const target=$('studioWorkSummary');target.replaceChildren();target.hidden=!articlesLoaded||view!=='dashboard';
   if(!articlesLoaded)return;
   const counts=[['','همه'],['draft','پیش‌نویس'],['in_review','در انتظار بررسی'],['needs_changes','نیازمند اصلاح'],['published','منتشرشده'],['archived','بایگانی']];
   const heading=document.createElement('p');heading.className='muted';heading.textContent='خلاصه '+(reviewer?'مقالات قابل مدیریت':'مقالات من')+' · '+rows.length+' مورد بارگیری‌شده (حداکثر ۱۰۰)';target.append(heading);
