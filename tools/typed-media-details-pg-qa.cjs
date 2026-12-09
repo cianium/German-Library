@@ -106,7 +106,8 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
    console.log('Media rights and study text PostgreSQL QA PASS');
    const readingMigration=await read('backend/migrations/20261209_v43_article_reading_progress.sql');await run(readingMigration);await run(readingMigration);
    const aid='88888888-8888-4888-8888-888888888888';
-   await as('editor',()=>run("insert into public.articles(id,slug,title,author_id,author_name,status,body_html) values($1,'qa-reading','QA reading article',$2,'QA Editor','published','<p>Ich lese.</p>')",[aid,ids.editor]));
+   await as('editor',()=>run("insert into public.articles(id,slug,title,author_id,author_name,status,body_html) values($1,'qa-reading','QA reading article',$2,'QA Editor','draft','<p>Ich lese.</p>')",[aid,ids.editor]));
+   await as('editor',()=>run("update public.articles set status='published' where id=$1",[aid]));
    const ver=await scalar("select snapshot->>'updated_at' from public.article_publications where article_id=$1",[aid]);assert.ok(ver);
    const sql=async(q,args)=>{await run('set role service_role');try{return await scalar(q,args);}finally{await run('reset role');}};
    assert.equal(await scalar("select has_table_privilege('authenticated','public.lex_article_reading','select')"),false);
