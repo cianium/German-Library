@@ -15,7 +15,7 @@ const rows=[
  ]}},
  {id:'qa-podcast',type:'Podcast',title:'QA podcast',url:'',mediaDetails:{episodes:[episode(1,1,'Audio episode')]}},
  {id:'qa-music',type:'Music',title:'QA music',mediaDetails:{year:2021,creator:'QA Artist',album:'QA Album'}},
- {id:'qa-film',type:'Film',title:'QA film',mediaDetails:{year:2020,creator:'Film Author'}},
+ {id:'qa-film',type:'Film',title:'QA film',url:'https://media.example.invalid/film.mp4',mediaDetails:{year:2020,creator:'Film Author',study:{text:'Ich lese.',rights:'owned',source:'QA',cues:[{start:0,end:2,text:'Ich lese.'},{start:2,end:4,text:'Guten Morgen.'}]}}},
  {id:'qa-paper',type:'PDF',title:'QA handout',collection:'level',storagePath:'qa/handout.pdf',url:''},
  {id:'qa-draft',type:'Cartoon',title:'QA draft',status:'draft',mediaDetails:{episodes:[episode(1,1,'Do not expose draft link','https://media.example.invalid/private-draft')]}},
  {id:'qa-course-paper',type:'PDF',title:'QA private course resource',courseId:'qa-draft-course',collection:'library'}
@@ -102,6 +102,15 @@ const rows=[
   assert.equal(await p.locator('[data-resource-kind="listen"]').count(),1);
   await open('qa-film');
   await p.getByText('Film Author',{exact:true}).waitFor();
+   assert.equal(await p.locator('video').count(),0);
+   await p.locator('#mainPlayerArea [data-player-open]').click();
+   assert.equal(await p.locator('video').count(),1);
+   assert.equal(await p.locator('video').getAttribute('preload'),'none');
+   assert.equal(await p.locator('video').evaluate(v=>v.autoplay),false);
+   await p.locator('.resource-study summary').click();
+   assert.equal(await p.locator('.resource-cues li').count(),2);
+   await p.locator('#mainPlayerArea [data-player-host] button').click();
+   assert.equal(await p.locator('video').count(),0);
   assert.equal(await p.getByText('Wrong Album',{exact:true}).count(),0);
   await p.context().addCookies([{name:'lexipfad_language',value:'fa',url:base}]);
   await p.setViewportSize({width:320,height:820});
