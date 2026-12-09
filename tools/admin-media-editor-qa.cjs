@@ -69,7 +69,7 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMo
    await pick('Podcast');await title.fill('پادکست آزمایشی');await p.locator('#addMediaEpisode').click();
    assert.equal(await field(0,'شمارهٔ فصل').count(),0);
    await field(0,'پیوند امن قسمت').fill('https://example.test/audio.mp3');await field(0,'عنوان قسمت').fill('صوت نخست');
-   await save.click();await form.waitFor({state:'hidden'});
+   await save.click();try{await form.waitFor({state:'hidden',timeout:6000});}catch(e){throw Error('Podcast save: '+await p.evaluate(()=>JSON.stringify({invalid:[...document.querySelectorAll('#resourceForm :invalid')].map(n=>({name:n.name,id:n.id,message:n.validationMessage})),notice:document.querySelector('#mediaDetailsError')?.textContent,toasts:[...document.querySelectorAll('[role=status],.toast')].map(n=>n.textContent).filter(Boolean).slice(-8)})));}
    assert.equal(await p.evaluate(()=>GL.getContent().resources.find(r=>r.title==='پادکست آزمایشی')?.mediaDetails.episodes[0].season),1);
    await pick('Film');await title.fill('فیلم آزمایشی');
    assert.equal(await p.locator('#mediaEpisodeEditor').isVisible(),false);

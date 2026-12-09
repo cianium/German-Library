@@ -99,7 +99,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/lex-pg" --no-save --ignore-scripts pg@8.16.3
-      - name: Test full migration chain through v38 and v42
+      - name: Test media, reading and writer isolation migrations
         env:
           LEXIPFAD_QA_PG_PASSWORD: lex-media-fixture-0123456789abcdef0123456789abcdef
           LEXIPFAD_QA_PG_PORT: ${{ job.services.postgres.ports[5432] }}

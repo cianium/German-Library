@@ -29,6 +29,9 @@ window.GL={boot:fn=>Promise.resolve().then(fn)};
 window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.example',user_metadata:{full_name:'آزمایشگر'}},role:'author'}),requireStaff:async()=>({allowed:true}),getClient:()=>({from:(table)=>({insert(){return this},single(){return Promise.resolve({error:{message:"Fixture save disabled"}})},select(){return this},eq(){return this},order(){return this},limit(){return this},then(resolve){let data=table==='courses'?[{id:'b1-demo',title:'Netzwerk B1',level_code:'B1',status:'published'}]:table==='resources'?[{id:'grammar-demo',title:'Grammatik B1',level_code:'B1',status:'published'}]:table==='published_articles'?[{slug:'b1-guide',title:'Wortstellung B1'}]:[];return Promise.resolve({data,error:null}).then(resolve)}})})};
 ''')
     page.add_script_tag(content=(ROOT/'assets/article-studio.js').read_text())
+    page.locator('#newArticle').wait_for()
+    assert page.locator('#studioAdminLink').is_hidden()
+    assert page.locator('#studioMobileNav > *').count()==5
     page.locator('#newArticle').click()
     assert page.locator('body').evaluate("el=>el.classList.contains('studio-editor-open')")
     assert page.locator('#studioMobileNav').is_hidden()

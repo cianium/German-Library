@@ -132,6 +132,26 @@ const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].
    await as('editor',()=>run("update public.articles set status='archived' where id=$1",[aid]));
    assert.equal((await get(ids.learner,ver)).error,'not-found');
    console.log('Article reading PostgreSQL QA PASS: scoped private bookmarks, version change, clear and archive');
+   await as('learner',()=>insert('old-author-draft','Film',{}));
+   const isolation=await read('backend/migrations/20261209_v44_writer_role_isolation.sql');await run(isolation);await run(isolation);
+   assert.equal(await as('learner',()=>scalar("select count(*)::int from public.resources where id='old-author-draft'")),0);
+   assert.equal(await as('editor',()=>scalar("select count(*)::int from public.resources where id='old-author-draft'")),1);
+   assert.equal(await as('learner',()=>scalar("select count(*)::int from public.resources where id='study-film'")),1);
+   await assert.rejects(as('learner',()=>insert('forbidden-author-media','Film',{})),{code:'42501'});
+   assert.equal((await as('learner',()=>run("update public.resources set title='blocked' where id='old-author-draft'"))).rowCount,0);
+   assert.equal((await as('editor',()=>run("update public.resources set title='editor reviewed' where id='old-author-draft'"))).rowCount,1);
+   const writerArticle='77777777-7777-4777-8777-777777777777';
+   await as('learner',()=>run("insert into public.articles(id,slug,title,author_id,author_name,status,body_html) values($1,'qa-writer','QA writer article',$2,'QA Writer','draft','<p>Ich schreibe.</p>')",[writerArticle,ids.learner]));
+   assert.equal(await as('learner',()=>scalar('select count(*)::int from public.articles where id=$1',[writerArticle])),1);
+   assert.equal(await as('learner2',()=>scalar('select count(*)::int from public.articles where id=$1',[writerArticle])),0);
+   await run('grant usage on schema storage to authenticated; grant select,insert,update,delete on storage.objects to authenticated');
+   const file='99999999-9999-4999-8999-999999999999',draftFile='99999999-9999-4999-8999-999999999998';
+   await assert.rejects(as('learner',()=>run("insert into storage.objects(id,bucket_id,name) values($1,'resource-files',$2)",[file,'authors/'+ids.learner+'/test.pdf'])),{code:'42501'});
+   await as('editor',()=>run("insert into storage.objects(id,bucket_id,name) values($1,'resource-files',$2)",[file,'authors/'+ids.learner+'/test.pdf']));
+   assert.equal(await as('learner',()=>scalar("select count(*)::int from storage.objects where id=$1",[file])),0);
+   await as('learner',()=>run("insert into storage.objects(id,bucket_id,name) values($1,'article-drafts',$2)",[draftFile,ids.learner+'/cover.png']));
+   assert.equal(await as('learner',()=>scalar("select count(*)::int from storage.objects where id=$1",[draftFile])),1);
+   console.log('Writer isolation PostgreSQL QA PASS: legacy drafts preserved, published read, editor write, author article and file ownership');
    console.log('Typed media PostgreSQL QA PASS: full chain/reapply, legacy defaults, parent publish gates, scoped draft visibility, typed fields and valid episodic access');
  }finally{await db.end();}
 })().catch(err=>{console.error(err);process.exit(1);});
