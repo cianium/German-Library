@@ -71,3 +71,5 @@ html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
 
 .lex-engagement{margin-block:1rem}
 .lex-engagement button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-strong)}
+
+.lex-article-quiz{margin-block:1rem}.lex-quiz-question{min-width:0;border:1px solid var(--line);border-radius:.8rem;margin-block:.65rem;padding:.75rem}.lex-quiz-question legend{font-weight:600;overflow-wrap:anywhere;max-width:100%}.lex-quiz-question label{display:flex;align-items:center;gap:.6rem;min-height:44px;overflow-wrap:anywhere}.lex-article-quiz form[hidden]{display:none!important}
