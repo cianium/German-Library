@@ -97,3 +97,6 @@ body.reader-page { padding-block-end: 0; }
   .reader-topbar-inner .language-toggle[data-lex-toggle] { font-size: .78rem; min-inline-size: 44px; }
   .reader-topbar-inner .soft-btn { padding-inline: 5px; }
 }
+
+.reader-cloud-note{display:block;width:100%;margin-block:.45rem;resize:vertical;min-height:6rem;}
+#readerCloudStatus:empty{display:none}

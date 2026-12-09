@@ -10,6 +10,8 @@ insert into auth.users values ('11111111-1111-4111-8111-111111111111'),('2222222
 \ir ../backend/migrations/20261209_v40_private_vocabulary.sql
 \ir ../backend/migrations/20261209_v41_learning_progress.sql
 \ir ../backend/migrations/20261209_v41_learning_progress.sql
+\ir ../backend/migrations/20261209_v47_epub_private_notes.sql
+\ir ../backend/migrations/20261209_v47_epub_private_notes.sql
 do $$
 begin
  if has_table_privilege('authenticated','public.lex_vocab_entries','select')
@@ -62,9 +64,26 @@ begin
  if public.lex_vocab_delete(a,entry)->>'deleted'<>'true' then raise exception 'Own delete'; end if;
  if exists(select from public.lex_vocab_cards where entry_id=entry) then raise exception 'Cascade'; end if;
 end $$;
+do $$
+declare a constant uuid:='11111111-1111-4111-8111-111111111111'; b constant uuid:='22222222-2222-4222-8222-222222222222'; k text:=repeat('a',64); v jsonb;
+begin
+ if has_table_privilege('authenticated','public.lex_epub_checkpoints','select') or has_function_privilege('authenticated','public.lex_epub_get(uuid,text)','execute') then raise exception 'EPUB permission leak'; end if;
+ v:=public.lex_epub_write(a,k,'position',4,8,null);
+ if v->>'chapter'<>'4' or v->>'paragraph'<>'8' then raise exception 'EPUB position %',v; end if;
+ v:=public.lex_epub_write(a,k,'note',null,null,'private note');
+ if v->>'note'<>'private note' or v->>'chapter'<>'4' then raise exception 'EPUB note preservation'; end if;
+ v:=public.lex_epub_write(a,k,'position',5,9,null);
+ if v->>'note'<>'private note' then raise exception 'EPUB checkpoint overwrote note'; end if;
+ if public.lex_epub_get(b,k)->>'saved'<>'false' or public.lex_epub_write(b,k,'clear')->>'deleted'<>'false' then raise exception 'EPUB owner isolation'; end if;
+ if public.lex_epub_write(a,k,'position',280,0,null)->>'error'<>'invalid' or public.lex_epub_write(a,k,'note',null,null,repeat('x',1501))->>'error'<>'invalid' then raise exception 'EPUB bounds'; end if;
+ perform public.lex_epub_write(b,k,'note',null,null,'second user');
+ if public.lex_epub_write(a,k,'clear')->>'deleted'<>'true' then raise exception 'EPUB clear'; end if;
+end $$;
 reset role;
 delete from auth.users where id='22222222-2222-4222-8222-222222222222';
 do $$begin
- if exists(select from public.lex_vocab_entries where user_id='22222222-2222-4222-8222-222222222222') or exists(select from public.lex_vocab_cards where user_id='22222222-2222-4222-8222-222222222222') then raise exception 'Account deletion cascade'; end if;
+ if exists(select from public.lex_epub_checkpoints where user_id='22222222-2222-4222-8222-222222222222') or exists(select from public.lex_vocab_entries where user_id='22222222-2222-4222-8222-222222222222') or exists(select from public.lex_vocab_cards where user_id='22222222-2222-4222-8222-222222222222') then raise exception 'Account deletion cascade'; end if;
 end $$;
 \echo 'Vocabulary PostgreSQL QA PASS: migration reapply, grants/RLS, isolation, duplicate senses, two directions, replay, stale version, due and deletion.'
+
+\echo 'EPUB private checkpoint/note QA PASS: grants, account isolation, independent updates, bounds, delete and cascade.'

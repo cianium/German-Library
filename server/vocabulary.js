@@ -36,6 +36,19 @@ export function normalizeVocabularyInput(body){
   return {action,search,level,category,offset};
  }
  if(['due','history','progress'].includes(action))return only(body,['action'])?{action}:null;
+ if(['epub-get','epub-position','epub-note','epub-clear'].includes(action)){
+  const fields=['action','bookKey',...(action==='epub-position'?['chapter','paragraph']:action==='epub-note'?['note']:[])];
+  if(!only(body,fields)||typeof body.bookKey!=='string'||!/^(sample-v1|[a-f0-9]{64})$/.test(body.bookKey))return null;
+  if(action==='epub-position'){
+   if(!Number.isInteger(body.chapter)||body.chapter<0||body.chapter>279||!Number.isInteger(body.paragraph)||body.paragraph<0||body.paragraph>44999)return null;
+   return {action,bookKey:body.bookKey,chapter:body.chapter,paragraph:body.paragraph};
+  }
+  if(action==='epub-note'){
+   if(typeof body.note!=='string'||body.note.length>1500||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(body.note))return null;
+   return {action,bookKey:body.bookKey,note:body.note.replace(/\r\n?/g,'\n').normalize('NFC').trim()};
+  }
+  return {action,bookKey:body.bookKey};
+ }
  if(action==='writer-stats')return only(body,['action'])?{action}:null;
  if(action==='article-signal-get'||action==='article-signal-set'){
   const fields=['action','articleId',...(action==='article-signal-set'?['kind','value']:[])];
@@ -79,6 +92,8 @@ export async function vocabularyOperation(request,c,user,input,signal,now=()=>ne
  if(input.action==='due')return call('lex_vocab_due');
  if(input.action==='history')return call('lex_vocab_history');
  if(input.action==='progress')return call('lex_learning_progress');
+ if(input.action==='epub-get')return call('lex_epub_get',{p_book:input.bookKey});
+ if(['epub-position','epub-note','epub-clear'].includes(input.action))return call('lex_epub_write',{p_book:input.bookKey,p_action:input.action.slice(5),...(input.action==='epub-position'?{p_chapter:input.chapter,p_paragraph:input.paragraph}:input.action==='epub-note'?{p_note:input.note}:{})});
  if(input.action==='writer-stats')return call('lex_writer_article_stats');
  if(input.action==='article-signal-get')return call('lex_article_signal_get',{p_article:input.articleId});
  if(input.action==='article-signal-set')return call('lex_article_signal_set',{p_article:input.articleId,p_kind:input.kind,p_value:input.value});

@@ -211,6 +211,7 @@ async function chapter(position,paragraph=0,{restore=false,announce=false}={}){
 }
 $('readerFile').onchange=async e=>{
  const input=e.target,file=input.files?.[0];if(!file)return;input.value='';
+ resetCloud();
  const rev=++version;document.body.dataset.readerLoaded='true';notice.textContent=tr('در حال باز کردن فایل…',"Datei wird geöffnet …");
  stopAudio();audioStatus.textContent='';output.setAttribute('aria-busy','true');
  $('readerPrev').disabled=true;$('readerNext').disabled=true;$('readerSpeak').disabled=true;$('readerMark').disabled=true;
@@ -238,6 +239,62 @@ $('readerMark').onclick=()=>{
   const saved=setPoint(nearest?Number(nearest.dataset.readerRow):partIndex);
   notice.textContent=saved?tr('جای خواندن ذخیره شد: بند ',"Leseposition gespeichert: Absatz ")+new Intl.NumberFormat(tr('fa','de')).format(partIndex+1)+'.':tr('مرورگر اجازهٔ ذخیرهٔ جای خواندن را نداد.',"Die Leseposition konnte in diesem Browser nicht gespeichert werden.");
 };
+// Account storage is deliberately separate from the existing local reader.
+const cloudButtons=['readerCloudLoad','readerCloudPosition','readerCloudResume','readerCloudSaveNote','readerCloudClear'].map($);
+let cloudEpoch=0,cloudJob=null,cloudPoint=null,cloudToken='';
+const cloudStatus=$('readerCloudStatus'),cloudNote=$('readerCloudNote');
+function resetCloud(){
+ cloudEpoch++;cloudJob?.abort();cloudJob=null;cloudPoint=null;cloudToken='';cloudNote.value='';cloudNote.disabled=false;cloudStatus.textContent='';$('readerCloudResume').hidden=true;cloudButtons.forEach(b=>b.disabled=false);
+}
+const cloudMessage=(fa,de)=>{cloudStatus.textContent=tr(fa,de);};
+async function cloudAction(action){
+ if(cloudJob||output.getAttribute('aria-busy')==='true')return;
+ if(action==='position'&&!currentText.length)return;
+ if(action==='clear'&&!confirm(tr('یادداشت و جای مطالعه این کتاب از حساب حذف شود؟','Notiz und Lesestelle dieses Buches aus dem Konto löschen?')))return;
+ const e=cloudEpoch,bookKey=book.id,controller=new AbortController();cloudJob=controller;
+ cloudButtons.forEach(b=>b.disabled=true);cloudNote.disabled=true;
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ try{
+  const token=await window.LexWordAuth?.getAccessToken?.();
+  if(e!==cloudEpoch||book.id!==bookKey||controller.signal.aborted)return;
+  if(!token){resetCloud();cloudMessage('برای این قابلیت وارد حساب شو.','Bitte melde dich an.');return;}
+  if(cloudToken&&token!==cloudToken){resetCloud();cloudMessage('نشست حساب تغییر کرده؛ دوباره داده‌های حساب را بازیابی کن.','Deine Sitzung hat sich geändert. Lade die Daten erneut.');return;}
+  cloudToken=token;
+  if(action==='resume'){
+   const point=cloudPoint;
+   if(point&&Number.isInteger(point.chapter)&&point.chapter>=0&&point.chapter<book.count)await chapter(point.chapter,point.paragraph,{restore:true,announce:true});
+   return;
+  }
+  const body={action:'epub-'+action,bookKey};
+  if(action==='position'){body.chapter=pos;body.paragraph=partIndex;}
+  if(action==='note')body.note=cloudNote.value;
+  const response=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:controller.signal});
+  const result=await response.json();
+  if(e!==cloudEpoch||book.id!==bookKey||controller.signal.aborted)return;
+  if(await window.LexWordAuth?.getAccessToken?.()!==token){resetCloud();return;}
+  if(e!==cloudEpoch||book.id!==bookKey)return;
+  if(response.status===401){resetCloud();cloudMessage('دوباره وارد حساب شو.','Bitte melde dich erneut an.');return;}
+  if(response.status===409){cloudMessage('ظرفیت ذخیره حساب پر است.','Dein Speicher ist voll.');return;}
+  if(!response.ok||!result.data)throw Error('reader account');
+  const data=result.data;
+  if(action==='clear'){resetCloud();cloudMessage('داده‌های حساب این کتاب حذف شد؛ داده محلی دست‌نخورده است.','Kontodaten zu diesem Buch gelöscht. Lokale Daten bleiben erhalten.');return;}
+  cloudPoint=Number.isInteger(data.chapter)&&Number.isInteger(data.paragraph)&&data.chapter>=0&&data.chapter<book.count&&data.paragraph>=0?{chapter:data.chapter,paragraph:data.paragraph}:null;
+  $('readerCloudResume').hidden=!cloudPoint;
+  // Saving only the checkpoint must not replace an unsaved personal note.
+  if(action==='get'||action==='note')cloudNote.value=typeof data.note==='string'?data.note.slice(0,1500):'';
+  if(action==='get')cloudMessage(data.saved?'اطلاعات حساب بازیابی شد.':'برای این کتاب هنوز داده‌ای در حساب نیست.',data.saved?'Kontodaten geladen.':'Noch keine Kontodaten zu diesem Buch.');
+  else cloudMessage('در حساب ذخیره شد.','Im Konto gespeichert.');
+ }catch{if(e===cloudEpoch)cloudMessage('عملیات انجام نشد. سرویس یا اتصال را بررسی کن.','Das hat nicht geklappt. Prüfe deine Verbindung.');}
+ finally{clearTimeout(timeout);if(e===cloudEpoch&&cloudJob===controller){cloudJob=null;cloudButtons.forEach(b=>b.disabled=false);cloudNote.disabled=false;}}
+}
+$('readerCloudLoad').onclick=()=>void cloudAction('get');
+$('readerCloudPosition').onclick=()=>void cloudAction('position');
+$('readerCloudResume').onclick=()=>void cloudAction('resume');
+$('readerCloudSaveNote').onclick=()=>void cloudAction('note');
+$('readerCloudClear').onclick=()=>void cloudAction('clear');
+document.addEventListener('gl:auth-changed',resetCloud);
+window.addEventListener('storage',e=>{if(typeof e.key==='string'&&/^sb-.+-auth-token$/.test(e.key))resetCloud();});
+window.addEventListener('pagehide',resetCloud);
 function readPrefs(){
   try{
     const prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}');

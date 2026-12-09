@@ -37,6 +37,7 @@ try{
   else if(path.endsWith('/lex_article_read_recent'))result=[];
   else if(path.endsWith('/lex_article_signal_set')){assert.equal(args.p_article,cardId);assert.equal(args.p_kind,'helpful');assert.equal(args.p_value,true);result={helpful:true,helpfulCount:1};}
   else if(path.endsWith('/lex_writer_article_stats'))result={error:'forbidden'};
+  else if(path.endsWith('/lex_epub_write')){assert.equal(args.p_book,'sample-v1');assert.equal(args.p_action,'note');assert.equal(args.p_note,'My note\nMeine Notiz');result={saved:true,note:args.p_note};}
   else if(path.endsWith('/lex_learning_goal')){assert.equal(args.p_goal,10);result={goal:10};}
   else if(path.endsWith('/lex_vocab_review_context'))result=prior||{version,state:null,due:'2026-01-01T00:00:00Z'};
   else if(path.endsWith('/lex_vocab_apply_review')){
@@ -58,6 +59,9 @@ try{
  assert.equal((await send('POST',article)).value.data.position,42);
  assert.equal((await send('POST',{action:'article-signal-set',articleId:cardId,kind:'helpful',value:true})).value.data.helpfulCount,1);
  assert.equal((await send('POST',{action:'writer-stats'})).statusCode,403);
+ assert.equal((await send('POST',{action:'epub-note',bookKey:'sample-v1',note:'My note\r\nMeine Notiz'})).value.data.note,'My note\nMeine Notiz');
+ assert.equal(normalizeVocabularyInput({action:'epub-position',bookKey:'sample-v1',chapter:280,paragraph:0}),null);
+ assert.equal(normalizeVocabularyInput({action:'epub-note',bookKey:'sample-v1',note:'x',filename:'book.epub'}),null);
  assert.equal(normalizeVocabularyInput({action:'article-signal-set',articleId:cardId,kind:'helpful',value:true,user_id:user}),null);
  assert.deepEqual((await send('POST',{action:'article-recent'})).value.data,[]);
  version=1;assert.equal((await send('POST',review)).statusCode,409);assert.equal(applied,0);
