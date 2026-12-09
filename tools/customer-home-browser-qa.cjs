@@ -70,6 +70,7 @@ const root=path.resolve(__dirname,'../dist');
    if(w<768){
     const summary=p.locator('details.mobile-menu summary');
     await summary.click();
+    await p.waitForFunction(()=>document.querySelector('details.mobile-menu summary')?.getAttribute('aria-label')==='بستن منو');
     assert.equal(await summary.getAttribute('aria-label'),'بستن منو');
     const theme=p.locator('.mobile-menu-panel [data-theme-toggle]');
     await theme.click();assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
