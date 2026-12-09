@@ -15,3 +15,10 @@
 .article-studio .seo-snippet > small { display: block; text-align: start; }
 .article-studio .seo-check .sr-only { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .article-studio #articleBody :is(h2,h3,h4) { scroll-margin-block: 10rem; }
+
+.studio-work-summary{margin-block:0 1rem;padding:1rem;border:1px solid var(--line);border-radius:1rem;background:var(--surface)}
+.studio-work-summary[hidden]{display:none}
+.studio-summary-items{display:flex;flex-wrap:wrap;gap:.45rem}
+.studio-summary-items button[aria-pressed=true]{border-color:var(--accent-strong);font-weight:700}
+.article-body-editor details{border:1px solid var(--line);border-radius:.7rem;padding:.7rem;margin-block:.6rem}
+.article-body-editor details summary{font-weight:700;cursor:pointer}
