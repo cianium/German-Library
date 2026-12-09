@@ -6,7 +6,7 @@
  const status=$('placementStatus'),start=$('placementStart'),form=$('placementAttempt'),result=$('placementResult'),level=$('placementLevel'),questionList=$('placementQuestions');
  const startButton=start.querySelector('button'),scoreButton=form.querySelector('button'),cancel=$('placementCancel'),retry=$('placementRetry'),answerStatus=$('placementAnswered');
  let active=null,busy=false;
- const levels=['A1','A2','B1','B1+','B2','C1'];
+ const levels=['A1','A2','B1','B1+','B2','C1','C2'];
  const labels={reading:tr('خواندن',"Lesen"),listening:tr('شنیدن',"Hören")};
  const element=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
  const call=async(body)=>{

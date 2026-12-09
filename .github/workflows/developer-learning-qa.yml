@@ -73,6 +73,7 @@ jobs:
           node tools/epub-account-browser-qa.cjs
           node tools/customer-home-browser-qa.cjs
           node tools/reader-context-qa.cjs
+          node tools/v35-learning-browser-qa.cjs
   editorial:
     if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest

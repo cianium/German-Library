@@ -82,10 +82,14 @@ sys.stdout.buffer.write(f.getvalue())
   await p.setViewportSize({width:390,height:844});
   await p.goto(origin+'/levels.html');
   await p.locator('#levelsPageGrid a').first().waitFor();
-  assert.equal(await p.locator('#levelsPageGrid a[href*=C2]').count(),0);
+  assert.equal(await p.locator('#levelsPageGrid a[href*=C2]').count(),1);
+  await p.goto(origin+'/level.html?level=C2');
+  await p.locator('#levelEmpty').waitFor();
+  assert.equal(await p.locator('#levelArticleLink').getAttribute('href'),'articles?level=C2');
   await p.goto(origin+'/roadmap.html?level=C2');
-  await p.waitForFunction(()=>document.querySelector('#pathLevel').textContent==='C1');
-  assert.equal(await p.locator('#levelSwitcher a[href*=C2]').count(),0);
+  await p.waitForFunction(()=>document.querySelector('#pathLevel').textContent==='C2');
+  assert.equal(await p.locator('#levelSwitcher a[href*=C2]').count(),1);
+  assert.equal(await p.locator('#rmEmpty').isVisible(),true);
   await p.locator('#levelSwitcher a[data-level=A1]').click();
   const firstStep=p.locator('#rmPath input[type=checkbox]').first();
   await firstStep.check();

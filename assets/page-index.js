@@ -3,9 +3,9 @@ const T=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
 GL.boot(()=>{
  const format=new Intl.NumberFormat(T('fa-IR','de-DE'),{useGrouping:false}).format;
  const catalog=GL.getContent(),slot=document.getElementById('levelGrid');
- slot.innerHTML=GL.LEVELS.filter(code=>code!=='C2').map(code=>{
-  const courses=GL.getLevelCourses(catalog,code).length,skills=GL.activeSkills(catalog,code).length;
-  return `<a class="level-card" href="level.html?level=${code}" aria-label="${T("دیدن کتاب‌ها و مسیر سطح ","Bücher und Lernweg für ")}${code}"><span class="level-code">${code}</span><span class="level-card-copy"><strong>${GL.esc(GL.levelLabel(code,catalog.levels[code].titleFa))}</strong><small>${courses?format(courses)+(courses===1?T(" کتاب"," Buch"):T(" کتاب"," Bücher")):T("مسیر و منابع","Lernweg und Material")}${skills?" · "+format(skills)+(skills===1?T(" مهارت"," Fertigkeit"):T(" مهارت"," Fertigkeiten")):''}</small></span><span class="level-card-arrow" aria-hidden="true">↗</span></a>`;
+ slot.innerHTML=GL.LEVELS.map(code=>{
+  const courses=GL.getLevelCourses(catalog,code).length,skills=GL.activeSkills(catalog,code).length,hasMedia=GL.getMedia(catalog).some(row=>row.level===code);
+  return `<a class="level-card" href="level.html?level=${code}" aria-label="${T("دیدن کتاب‌ها و مسیر سطح ","Bücher und Lernweg für ")}${code}"><span class="level-code">${code}</span><span class="level-card-copy"><strong>${GL.esc(GL.levelLabel(code,catalog.levels[code].titleFa))}</strong><small>${courses||skills||hasMedia?(courses?format(courses)+(courses===1?T(" کتاب"," Buch"):T(" کتاب"," Bücher")):T("مسیر و منابع","Lernweg und Material"))+(skills?" · "+format(skills)+(skills===1?T(" مهارت"," Fertigkeit"):T(" مهارت"," Fertigkeiten")):''):T("هنوز منابع کتابخانه ثبت نشده","Noch kein Material")}</small></span><span class="level-card-arrow" aria-hidden="true">↗</span></a>`;
  }).join('');
  const landing=document.getElementById('publicLanding'),home=document.getElementById('learnerHome');
  const status=document.getElementById('learnerHomeStatus'),initial=T('از کتابخانه شروع کن یا واژه‌هایی را که روی همین دستگاه ذخیره کرده‌ای مرور کن.','Öffne die Bibliothek oder wiederhole deine Wörter auf diesem Gerät.');

@@ -18,7 +18,9 @@ const advancedConfig=getPlacementConfig({...env,LEXIPFAD_PLACEMENT_BANK:JSON.str
 assert.deepEqual(advancedConfig?.levels,['B1+','B2','C1']);
 assert.equal(startPlacement(advancedConfig,'C1').questions.length,6);
 assert.equal(startPlacement(advancedConfig,'C2'),null);
-assert.equal(getPlacementConfig({...env,LEXIPFAD_PLACEMENT_BANK:JSON.stringify({items:advanced.filter(i=>i.level==='C2')})}),null);
+const c2=getPlacementConfig({...env,LEXIPFAD_PLACEMENT_BANK:JSON.stringify({items:advanced.filter(i=>i.level==='C2')})});
+assert.deepEqual(c2?.levels,['C2']);assert.equal(startPlacement(c2,'C2').questions.length,6);
+assert.equal(getPlacementConfig({...env,LEXIPFAD_PLACEMENT_BANK:JSON.stringify({items:advanced.filter(i=>i.level==='C2'&&i.skill==='reading')})}),null);
 
 const now=1700000000000;
 const run=startPlacement(c,'B1+',now);

@@ -3,7 +3,7 @@ const T=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
 GL.boot(()=>{
   const KEY='gl_roadmap_v1',c=GL.getContent(),$=id=>document.getElementById(id);
   const LABELS={'Kursbuch':['کتاب درسی','Kursbuch'],'Audio / Video':['صوت و ویدیوی کتاب','Audio / Video'],'Arbeitsbuch':['کتاب کار','Arbeitsbuch'],'Wortschatz / Grammatik':['واژگان و دستور','Wortschatz / Grammatik'],'تمرین مهارت':['تمرین مهارت‌ها','Weitere Übungen'],'Prüfung':['آمادگی آزمون','Prüfung']};
-  const visibleLevels=GL.LEVELS.filter(code=>code!=='C2');
+  const visibleLevels=GL.LEVELS.slice();
   const scope=()=>{
     if(!window.GLBackend?.currentUser?.())return KEY+':guest';
     const id=window.GLBackend.currentUser().id;
@@ -20,7 +20,7 @@ GL.boot(()=>{
     localStorage.setItem(key,JSON.stringify(v));return true;
   }catch{GL.toast(T("ذخیرهٔ پیشرفت در این مرورگر ممکن نیست.","Der Fortschritt kann in diesem Browser nicht gespeichert werden."));return false;}};
   let level=GL.safeLevel(GL.qs('level')||'A1'),activeScope=scope();
-  if(!visibleLevels.includes(level))level='C1';
+
   function render(){
     document.title=T(`مسیر ${level} · Lexipfad`,`Lernweg ${level} · Lexipfad`);
     $('levelSwitcher').innerHTML=visibleLevels.map(code=>`<a class="level-chip ${code===level?'active':''}" href="roadmap.html?level=${code}" data-level="${code}" ${code===level?'aria-current="page"':''}>${code}</a>`).join('');

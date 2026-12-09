@@ -27,6 +27,8 @@ GL.boot(()=>{
   document.getElementById('optional').hidden=!optional.length;
   document.getElementById('optionalSlot').innerHTML=optional.map(r=>GL.resourceCard(r,{content:c})).join('');
 
+  document.getElementById('levelEmpty').hidden=Boolean(core||others.length||steps.length||active.length||media.length||supplementary.length);
+  document.getElementById('levelArticleLink').href='articles?level='+encodeURIComponent(level);
   GL.hydrateCovers();
 });
 })();
