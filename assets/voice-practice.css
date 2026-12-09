@@ -1,0 +1,12 @@
+.voice-practice{scroll-margin-block-start:90px}
+.voice-practice .voice-stage{display:grid;gap:8px;min-width:0;margin-block:14px;padding-block-start:14px;border-block-start:1px solid var(--line)}
+.voice-practice .voice-stage h3{margin:0}
+.voice-practice .voice-stage p{margin:0}
+.voice-practice .voice-stage small{color:var(--text-soft)}
+.voice-practice :is(textarea,audio){max-inline-size:100%;inline-size:100%}
+.voice-practice textarea{resize:vertical}
+.voice-practice .voice-rate,.voice-practice .voice-clock{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.voice-practice .voice-rate select{inline-size:auto;min-block-size:44px}
+.voice-practice .voice-clock progress{accent-color:var(--accent-strong);max-inline-size:100%}
+.voice-practice :is(#voiceSourceLink,#voiceCompareTitle){scroll-margin-block-start:100px}
+.voice-practice #practiceVoiceStatus:empty{display:none}

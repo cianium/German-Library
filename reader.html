@@ -1,23 +1,36 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f8f5ee"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex,nofollow"><title>ریدر · Lexipfad</title><link rel="icon" href="assets/brand/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><script src="assets/theme-init.js"></script><link rel="stylesheet" href="assets/styles.css"><link rel="stylesheet" href="assets/reader.css"></head>
-<body><a class="skip-link" href="#main">رفتن به محتوا</a><header class="topbar"><div class="shell topbar-inner"><a class="brand" href="index.html"><span class="brand-mark"><img src="assets/brand/lexipfad-icon.png" alt="" width="29" height="26" decoding="async"></span><span class="brand-copy"><span class="brand-title"><img class="brand-word brand-word-light" src="assets/brand/lexipfad-wordmark-light.png" alt="Lexipfad" width="85" height="24" decoding="async"><img class="brand-word brand-word-dark" src="assets/brand/lexipfad-wordmark-dark.png" alt="" width="85" height="24" decoding="async"></span><span class="brand-subtitle">کتابخانه کتاب‌ها</span></span></a><nav class="desktop-nav" aria-label="ناوبری اصلی"><a href="index.html">خانه</a><a href="index.html#levels">سطوح</a><a href="books.html">کتابخانه</a><a href="media.html">رسانه و مطالعه</a><a href="special.html">ویژه</a></nav><div class="header-actions"><details class="mobile-menu"><summary class="menu-btn" aria-label="باز کردن منو"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></summary><nav class="mobile-menu-panel" aria-label="منوی موبایل"><a href="index.html">خانه</a><a href="index.html#levels">سطوح</a><a href="books.html">کتابخانه کتاب‌ها</a><a href="resources.html">تمرین مهارت‌ها</a><a href="media.html">رسانه و مطالعه</a><a href="special.html">ویژه</a></nav></details></div></div></header>
+<body class="reader-page">
+<a class="skip-link" href="#main">رفتن به متن</a>
+<header class="topbar reader-topbar"><div class="shell reader-topbar-inner">
+  <a class="soft-btn" href="books.html">بازگشت به کتابخانه</a>
+  <a class="reader-wordmark" href="index.html" dir="ltr">Lexipfad</a>
+  <a class="reader-review-link" href="#review-title">مرور واژه‌ها</a>
+</div></header>
 <main class="shell" id="main">
-<section class="neo-card page-card" aria-labelledby="reader-title">
-<p class="eyebrow">LEXIPFAD LESEN</p><h1 id="reader-title">ریدر آلمانی</h1>
-<p>EPUB متنی و بدون قفل، حداکثر ۱۶ مگابایت. فایل فقط در همین مرورگر خوانده می‌شود و بارگذاری نمی‌شود. جای خواندن و مرور فقط در همین مرورگر می‌ماند.</p>
-<p>روی واژه بزن یا نگه دار. با صفحه‌کلید از کلیدهای جهت و سپس Enter استفاده کن؛ می‌توانی واژه را هم در فرم بنویسی. واژه‌نامهٔ نمونه آفلاین است. برای جست‌وجوی آنلاین فقط همان واژه را با انتخاب خودت می‌فرستی. خواندن صوتی به صدای آلمانی روی دستگاه نیاز دارد.</p>
-<div class="field"><label for="readerFile">باز کردن EPUB دانلودشده</label><input id="readerFile" class="input" type="file" accept=".epub,application/epub+zip"></div>
-<p id="readerStatus" role="status"></p></section>
-<section class="neo-card page-card" aria-labelledby="readerBook">
-<h2 id="readerBook"></h2>
-<p id="readerChapter" role="status" tabindex="-1"></p>
-<div class="reader-tools"><button id="readerPrev" class="soft-btn" type="button">فصل قبل</button> <button id="readerNext" class="soft-btn" type="button">فصل بعد</button> <button id="readerSpeak" class="soft-btn" type="button">خواندن صوتی از اینجا</button> <button id="readerStop" class="soft-btn" type="button" disabled>توقف صدا</button></div>
-<div class="reader-tools reader-controls">
-<label for="readerSize">اندازهٔ متن</label><select id="readerSize" class="input"><option value="small">کوچک</option><option value="normal" selected>معمولی</option><option value="large">بزرگ</option></select>
-<label for="readerRate">سرعت صدا</label><select id="readerRate" class="input"><option value="0.75">آهسته</option><option value="1" selected>معمولی</option><option value="1.25">تند</option></select>
-<button id="readerPause" class="soft-btn" type="button" disabled>مکث</button>
-<button id="readerMark" class="soft-btn" type="button" disabled>ذخیرهٔ جای خواندن</button>
-</div><p id="readerAudioStatus" role="status"></p>
-<div id="readerText" class="reader-text ltr" aria-label="متن کتاب" aria-busy="false" data-size="normal" dir="ltr" lang="de"></div>
+<section class="neo-card reader-stage" aria-labelledby="readerBook">
+  <div class="reader-book-heading">
+    <div><p class="eyebrow" id="reader-title">کتاب‌خوان آلمانی</p><h1 id="readerBook" dir="auto">کتاب‌خوان</h1><p id="readerChapter" role="status" tabindex="-1"></p></div>
+    <div class="reader-file-cta primary-btn"><label for="readerFile">باز کردن EPUB</label><input id="readerFile" type="file" accept=".epub,application/epub+zip" aria-describedby="readerFileHint"></div>
+  </div>
+  <span id="readerFileHint" hidden>EPUB متنی و بدون قفل، حداکثر ۱۶ مگابایت. فایل فقط در همین مرورگر خوانده می‌شود و بارگذاری نمی‌شود.</span>
+  <div class="reader-tools reader-chapter-tools" role="group" aria-label="فصل‌ها و جای خواندن">
+    <button id="readerPrev" class="soft-btn" type="button">فصل قبل</button>
+    <button id="readerNext" class="soft-btn" type="button">فصل بعد</button>
+    <button id="readerMark" class="soft-btn" type="button" disabled>ذخیرهٔ جای خواندن</button>
+  </div>
+  <p id="readerStatus" role="status"></p>
+  <div id="readerText" class="reader-text ltr" aria-label="متن کتاب" aria-busy="false" data-size="normal" dir="ltr" lang="de"></div>
+  <details class="reader-settings" id="readerSettings">
+    <summary>تنظیم متن و خواندن صوتی</summary>
+    <div class="reader-controls">
+      <label for="readerSize">اندازهٔ متن</label><select id="readerSize" class="input"><option value="small">کوچک</option><option value="normal" selected>معمولی</option><option value="large">بزرگ</option></select>
+      <label for="readerRate">سرعت صدا</label><select id="readerRate" class="input"><option value="0.75">آهسته</option><option value="1" selected>معمولی</option><option value="1.25">تند</option></select>
+    </div>
+    <p class="muted">خواندن ماشینی با صدای آلمانیِ دستگاه؛ نه نسخهٔ صوتی کتاب.</p>
+    <div class="reader-tools"><button id="readerSpeak" class="soft-btn" type="button">خواندن صوتی از اینجا</button><button id="readerPause" class="soft-btn" type="button" disabled>مکث</button><button id="readerStop" class="soft-btn" type="button" disabled>توقف صدا</button></div>
+    <p id="readerAudioStatus" role="status"></p>
+  </details>
+  <details class="reader-help"><summary>راهنمای لمس واژه و فایل</summary><p>روی واژه بزن یا نگه دار. با صفحه‌کلید از کلیدهای جهت و سپس Enter استفاده کن. فایل و جای خواندن فقط در همین مرورگر می‌مانند؛ فایل EPUB متنی بدون قفل حداکثر ۱۶ مگابایت باشد.</p></details>
 </section>
 <section class="neo-card page-card" aria-labelledby="word-title"><h2 id="word-title">واژه در جمله</h2>
 <form id="wordSearch" class="auth-form"><div class="field"><label for="readerWord">واژهٔ آلمانی</label><input id="readerWord" class="input ltr" lang="de" maxlength="60" required></div><button class="soft-btn" type="submit">نمایش کارت واژه</button></form>
@@ -25,21 +38,31 @@
 <button id="wordSay" class="soft-btn" type="button" disabled>تلفظ واژه</button> <button id="wordSave" class="primary-btn" type="button" disabled>ذخیره برای مرور</button>
 </section>
 <dialog id="wordDialog" class="neo-card reader-word-dialog" aria-labelledby="dialogWord">
-<form method="dialog"><button class="soft-btn" type="submit" autofocus>بستن</button></form>
-<h2 id="dialogWord" lang="de" dir="ltr"></h2>
-<p id="dialogDefinition"></p>
-<p id="dialogContextLabel">جملهٔ کتاب:</p>
-<blockquote id="dialogContext" lang="de" dir="ltr" aria-labelledby="dialogContextLabel"></blockquote>
-<div class="reader-tools"><button id="dialogSay" class="soft-btn" type="button">تلفظ واژه</button>
-<button id="dialogListen" class="soft-btn" type="button">شنیدن جمله</button> <button id="dialogStop" class="soft-btn" type="button" disabled>توقف صدا</button>
-<button id="dialogSave" class="primary-btn" type="button">ذخیره برای مرور</button></div>
-<p id="dialogAudioStatus" role="status"></p>
-<p>در صورت انتخاب لینک زیر، فقط واژهٔ انتخابی به واژه‌نامهٔ خارجی فرستاده می‌شود.</p>
-<a id="dialogLookup" class="soft-btn" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">جست‌وجوی این واژه در DWDS (زبانهٔ جدید)</a>
+  <header class="reader-word-header">
+    <div><p class="eyebrow">واژه در متن</p><h2 id="dialogWord" lang="de" dir="ltr"></h2></div>
+    <form method="dialog"><button class="soft-btn" type="submit" autofocus>بستن</button></form>
+  </header>
+  <div class="reader-word-definition">
+    <p id="dialogDefinition"></p>
+    <button id="dialogSay" class="soft-btn" type="button">تلفظ واژه</button>
+  </div>
+  <div class="reader-word-context" id="dialogContextGroup">
+    <p id="dialogContextLabel">جملهٔ کتاب:</p>
+    <blockquote id="dialogContext" lang="de" dir="ltr" aria-labelledby="dialogContextLabel"></blockquote>
+    <button id="dialogListen" class="soft-btn" type="button">شنیدن جمله</button>
+  </div>
+  <div class="reader-tools reader-word-actions">
+    <button id="dialogSave" class="primary-btn" type="button">ذخیره برای مرور</button>
+    <button id="dialogStop" class="soft-btn" type="button" disabled>توقف صدا</button>
+  </div>
+  <p id="dialogAudioStatus" role="status"></p>
+  <div class="reader-word-lookup">
+    <a id="dialogLookup" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">جست‌وجوی این واژه در DWDS (زبانهٔ جدید)</a>
+    <small>فقط با انتخاب این لینک، واژه (نه جمله) به فرهنگ بیرونی ارسال می‌شود.</small>
+  </div>
 </dialog><section class="neo-card page-card" aria-labelledby="review-title"><h2 id="review-title">واژه‌های ذخیره‌شده</h2><p>این فهرست فقط در این مرورگر ذخیره می‌شود.</p><div class="reader-tools"><button id="reviewStart" class="soft-btn" type="button">مرور واژه‌های موعددار</button></div><p id="reviewDue" role="status"></p>
 <div id="reviewCard" hidden><p><strong id="reviewWord" lang="de" dir="ltr"></strong></p><p id="reviewAnswer" role="status"></p>
 <div class="reader-tools"><button id="reviewReveal" class="soft-btn" type="button">نمایش جواب</button><button id="reviewAgain" class="soft-btn" type="button" disabled>دوباره تمرین می‌خواهم</button><button id="reviewGot" class="primary-btn" type="button" disabled>یادم بود</button></div></div>
 <ul id="wordList"></ul><button id="wordClear" class="soft-btn" type="button" hidden>پاک کردن فهرست این مرورگر</button></section>
-<footer class="footer">Lexipfad</footer>
-</main><nav class="mobile-bottom-nav" aria-label="ناوبری موبایل"></nav>
+</main>
 <script src="assets/runtime-config.js"></script><script src="assets/vendor/supabase-js-2.117.2.js"></script><script src="data/content.js"></script><script src="assets/app.js"></script><script src="assets/backend.js"></script><script src="assets/site-ui.js"></script><script type="module" src="assets/page-reader.js"></script></body></html>

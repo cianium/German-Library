@@ -70,8 +70,22 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   const reader=base+'/reader.html';
   await page.goto(reader);
   await page.locator('#readerText p').first().waitFor();
+  for(const width of [320,390,1440]){
+    await page.setViewportSize({width,height:844});
+    const firstLine=await page.locator('#readerText p').first().boundingBox();
+    assert.ok(firstLine.y < 430,'Reader line visible near the top at '+width+'px');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.locator('[data-word=Bibliothek]').first().tap();
   assert.match(await page.locator('#dialogDefinition').textContent(),/کتابخانه/);
+  const studyDialog=page.getByRole('dialog',{name:'Bibliothek'});
+  const mobileDialog=await studyDialog.boundingBox();
+  assert.ok(Math.abs(mobileDialog.y+mobileDialog.height-844)<2,'Mobile dialog is anchored to bottom');
+  assert.equal(await studyDialog.getByRole('button',{name:'بستن'}).evaluate(node=>node===document.activeElement),true);
+  await studyDialog.getByRole('button',{name:'بستن'}).click();
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.word),'Bibliothek');
+  await page.locator('[data-word=Bibliothek]').first().tap();
   assert.equal(await page.locator('#dialogContext').textContent(),'Am Samstag besuche ich die Bibliothek.');
   await page.locator('#dialogListen').click();
   assert.equal(await page.locator('#dialogStop').isEnabled(),true);
@@ -88,6 +102,7 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   await page.locator('[data-word=ruhig]').dispatchEvent('pointerdown',{button:0,isPrimary:true,pointerType:'touch'});
   await page.waitForFunction(()=>document.querySelector('#dialogWord').textContent==='ruhig'&&document.querySelector('#wordDialog').open);
   await page.keyboard.press('Escape');
+  await page.locator('#readerSettings summary').click();
   await page.locator('#readerSize').selectOption('large');
   await page.locator('#readerFile').setInputFiles(fixture);
   await page.waitForFunction(()=>document.querySelector('#readerBook').textContent==='Reader Fixture');
@@ -120,6 +135,8 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   await page.locator('#wordList [lang=de]').first().click();
   assert.equal(await page.locator('#dialogWord').textContent(),'Bibliothek');
   await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#dialogContextGroup').isVisible(),false);
+  await page.locator('#readerSettings summary').click();
   await page.evaluate(()=>{speechSynthesis.getVoices=()=>[{lang:'de-DE',localService:false}];});
   await page.locator('#readerSpeak').click();
   assert.match(await page.locator('#readerAudioStatus').textContent(),/آفلاین آلمانی پیدا نشد/);
@@ -127,6 +144,6 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(outgoing,[]);
   assert.deepEqual(pageErrors,[]);
-  console.log('Customer catalog and reader browser QA passed: mobile, keyboard, context, private lookup, compressed two-chapter EPUB, vocabulary, local speech controls (mock), and reopen persistence.');
+  console.log('Customer catalog and reader browser QA passed: mobile reading-first, bottom sheet, keyboard, context, private lookup, compressed two-chapter EPUB, vocabulary, local speech controls (mock), and reopen persistence.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));await fs.rm(temp,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1;});

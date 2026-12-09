@@ -36,9 +36,13 @@ function updateWord(v){
   $('readerWord').value=selected;const entry=glossary.get(selected.toLocaleLowerCase('de'));
   const result=$('wordResult');result.replaceChildren();
   if(entry){
-    const strong=document.createElement('bdi');strong.lang='de';strong.dir='ltr';strong.textContent=entry[0];
-    const example=document.createElement('bdi');example.lang='de';example.dir='ltr';example.textContent=entry[2];
-    result.append(strong,document.createTextNode(' | '+entry[1]+' | '),example);
+    const [head, grammar]=entry[0].split(' · ', 2);
+    const definition=document.createElement('strong');definition.className='reader-definition-meaning';definition.textContent=entry[1];
+    const headword=document.createElement('bdi');headword.className='reader-definition-head';headword.lang='de';headword.dir='ltr';headword.textContent=head;
+    const example=document.createElement('bdi');example.className='reader-definition-example';example.lang='de';example.dir='ltr';example.textContent=entry[2];
+    result.append(definition,headword);
+    if(grammar){const note=document.createElement('span');note.className='reader-definition-grammar';note.dir='auto';note.textContent=grammar;result.append(note);}
+    result.append(example);
   }else result.textContent='برای این واژه هنوز مدخل آفلاین نداریم. می‌توانی آن را برای مرور ذخیره کنی.';
   $('wordSay').disabled=false;$('wordSave').disabled=words.includes(selected)||words.length>=250;
 }
@@ -65,8 +69,7 @@ function revealWord(word,origin=null){
   $('dialogWord').textContent=selected;
   $('dialogDefinition').replaceChildren(...Array.from($('wordResult').childNodes,node=>node.cloneNode(true)));
   $('dialogContext').textContent=context;
-  $('dialogContext').hidden=!context;
-  $('dialogContextLabel').hidden=!context;
+  $('dialogContextGroup').hidden=!context;
   $('dialogListen').disabled=!context;
   $('dialogAudioStatus').textContent='';
   $('dialogLookup').href='https://www.dwds.de/wb/'+encodeURIComponent(selected);

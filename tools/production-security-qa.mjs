@@ -109,6 +109,23 @@ try{
  }
  assert.equal(urls.length,5,'four public routes (and normal article redirect lookup) use the transport');
  assert(urls.every(u=>u.origin==='https://fixture.supabase.co'));
+ const {default:health}=await import('../api/health.js');
+ let calls=0;
+ globalThis.fetch=async()=>{calls++;return {ok:false,status:503};};
+ const oldLog=console.error;const lines=[];console.error=v=>lines.push(v);
+ try{
+  for(const [url,method,code] of [['/health','GET',503],['/health?probe=live','GET',200],['/api/health?probe=live','HEAD',200],['/health?probe=live&probe=live','GET',503]]){
+    const res=makeResponse();
+    await health({method,url,headers:{}},res);
+    assert.equal(res.statusCode,code);
+    assert.equal(res.headers['Cache-Control'],'no-store');
+    assert.equal(res.body,method==='HEAD'?'':JSON.stringify({ok:code===200}));
+  }
+ }finally{console.error=oldLog;}
+ assert.equal(calls,2,'liveness never contacts the database');
+ assert.equal(lines.length,2);
+ for(const line of lines){assert.equal(JSON.parse(line).upstreamStatus,503);assert.ok(!line.includes(fixtureEnv.SUPABASE_PUBLISHABLE_KEY));}
+
 }finally{
  for(const [name,value] of Object.entries(previousEnv)){
    if(value===undefined)delete process.env[name];

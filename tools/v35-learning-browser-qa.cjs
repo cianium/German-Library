@@ -11,7 +11,7 @@ const mock=`
 (()=>{
  const u={id:'fixture-learner',email:'qa@example.test',user_metadata:{full_name:'نام اولیه'}};
  const nameKey='qa-name',loginKey='qa-auth';
- const current=()=>sessionStorage.getItem(loginKey)?u:null;
+ const current=()=>window.roadmapTestUser|| (sessionStorage.getItem(loginKey)?u:null);
  const role=()=>sessionStorage.getItem(loginKey)||'guest';
  const changed=()=>document.dispatchEvent(new CustomEvent('gl:auth-changed'));
  const profile={
@@ -80,6 +80,21 @@ sys.stdout.buffer.write(f.getvalue())
    }
   }
   await p.setViewportSize({width:390,height:844});
+  await p.goto(origin+'/levels.html');
+  await p.locator('#levelsPageGrid a').first().waitFor();
+  assert.equal(await p.locator('#levelsPageGrid a[href*=C2]').count(),0);
+  await p.goto(origin+'/roadmap.html?level=C2');
+  await p.waitForFunction(()=>document.querySelector('#pathLevel').textContent==='C1');
+  assert.equal(await p.locator('#levelSwitcher a[href*=C2]').count(),0);
+  await p.locator('#levelSwitcher a[data-level=A1]').click();
+  const firstStep=p.locator('#rmPath input[type=checkbox]').first();
+  await firstStep.check();
+  const swapTo=async(id)=>p.evaluate(id=>{window.roadmapTestUser=id?{id}:null;document.dispatchEvent(new CustomEvent('gl:auth-changed'));},id);
+  await swapTo('11111111-1111-4111-8111-111111111111');assert.equal(await firstStep.isChecked(),false);
+  await firstStep.check();
+  await swapTo('22222222-2222-4222-8222-222222222222');assert.equal(await firstStep.isChecked(),false);
+  await swapTo('11111111-1111-4111-8111-111111111111');assert.equal(await firstStep.isChecked(),true);
+  await swapTo(null);assert.equal(await firstStep.isChecked(),true);
   await p.goto(origin+'/');
   const nav=p.locator('.mobile-bottom-nav');
   assert.deepEqual(await nav.locator('a').allTextContents(),['خانه','تماشا','کتابخانه','شنیدن','پروفایل']);
