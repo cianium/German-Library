@@ -8,6 +8,8 @@ create table auth.users(id uuid primary key);
 insert into auth.users values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
 \ir ../backend/migrations/20261209_v40_private_vocabulary.sql
 \ir ../backend/migrations/20261209_v40_private_vocabulary.sql
+\ir ../backend/migrations/20261209_v41_learning_progress.sql
+\ir ../backend/migrations/20261209_v41_learning_progress.sql
 do $$
 begin
  if has_table_privilege('authenticated','public.lex_vocab_entries','select')
@@ -15,6 +17,8 @@ begin
  or has_table_privilege('authenticated','public.lex_vocab_cards','update')
  or has_function_privilege('authenticated','public.lex_vocab_save(uuid,text,text,text,text,text,text,text,text)','execute')
  or has_function_privilege('anon','public.lex_vocab_due(uuid)','execute')
+ or has_function_privilege('authenticated','public.lex_learning_goal(uuid,integer)','execute')
+ or has_table_privilege('authenticated','public.lex_learning_preferences','update')
  then raise exception 'Browser privilege leak'; end if;
  if exists(select from pg_class where relname in ('lex_vocab_entries','lex_vocab_cards','lex_vocab_reviews') and not relrowsecurity) then raise exception 'RLS missing'; end if;
 end $$;
@@ -49,6 +53,11 @@ begin
  if public.lex_vocab_apply_review(a,card,gen_random_uuid(),3,0,state,due,'{"rating":3}'::jsonb,'ts-fsrs@5.4.2/FSRS-6')->>'error'<>'conflict' then raise exception 'Stale version'; end if;
  if public.lex_vocab_apply_review(a,card,gen_random_uuid(),3,1,state,due,'{"rating":3}'::jsonb,'ts-fsrs@5.4.2/FSRS-6')->>'error'<>'conflict' then raise exception 'Not due'; end if;
  if jsonb_array_length(public.lex_vocab_history(a))<>1 or jsonb_array_length(public.lex_vocab_history(b))<>0 then raise exception 'History ownership/replay'; end if;
+ if (public.lex_learning_progress(a)->>'xp')::int<>5 or (public.lex_learning_progress(b)->>'xp')::int<>0 then raise exception 'XP ownership/replay'; end if;
+ if (public.lex_learning_progress(a)->>'today')::int<>1 or (public.lex_learning_progress(a)->>'streak')::int<>1 then raise exception 'Progress day'; end if;
+ if public.lex_learning_goal(a,10)->>'goal'<>'10' or public.lex_learning_goal(b,100)->>'error'<>'invalid' then raise exception 'Goal validation'; end if;
+ if (public.lex_learning_progress(a)->>'goal')::int<>10 or (public.lex_learning_progress(b)->>'goal')::int<>5 then raise exception 'Private goal'; end if;
+ if jsonb_array_length(public.lex_learning_progress(a)->'calendar')<>28 then raise exception 'Calendar'; end if;
  if public.lex_vocab_delete(b,entry)->>'deleted'<>'false' then raise exception 'Cross-account delete'; end if;
  if public.lex_vocab_delete(a,entry)->>'deleted'<>'true' then raise exception 'Own delete'; end if;
  if exists(select from public.lex_vocab_cards where entry_id=entry) then raise exception 'Cascade'; end if;

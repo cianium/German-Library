@@ -35,7 +35,8 @@ export function normalizeVocabularyInput(body){
   if(search===null||category===null||!levels.includes(level)||!Number.isInteger(offset)||offset<0||offset>2000)return null;
   return {action,search,level,category,offset};
  }
- if(action==='due'||action==='history')return only(body,['action'])?{action}:null;
+ if(['due','history','progress'].includes(action))return only(body,['action'])?{action}:null;
+ if(action==='goal')return only(body,['action','goal'])&&[3,5,10,20].includes(body.goal)?{action,goal:body.goal}:null;
  if(action==='delete')return only(body,['action','entryId'])&&typeof body.entryId==='string'&&uuid.test(body.entryId)?{action,entryId:body.entryId}:null;
  if(action==='review'){
   if(!only(body,['action','cardId','requestId','rating','version'])||typeof body.cardId!=='string'||!uuid.test(body.cardId)||typeof body.requestId!=='string'||!uuid.test(body.requestId)||!validRating(body.rating)||!Number.isInteger(body.version)||body.version<0||body.version>2147483646)return null;
@@ -60,6 +61,8 @@ export async function vocabularyOperation(request,c,user,input,signal,now=()=>ne
  if(input.action==='list')return call('lex_vocab_snapshot',{p_search:input.search,p_level:input.level,p_category:input.category,p_offset:input.offset});
  if(input.action==='due')return call('lex_vocab_due');
  if(input.action==='history')return call('lex_vocab_history');
+ if(input.action==='progress')return call('lex_learning_progress');
+ if(input.action==='goal')return call('lex_learning_goal',{p_goal:input.goal});
  if(input.action==='delete')return call('lex_vocab_delete',{p_entry:input.entryId});
  if(input.action==='review'){
   const args={p_card:input.cardId,p_request:input.requestId,p_rating:input.rating};

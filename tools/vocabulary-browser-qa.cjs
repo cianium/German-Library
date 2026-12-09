@@ -26,7 +26,7 @@ const card={...entry,id:'44444444-4444-4444-8444-444444444444',direction:'de-fa'
   browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
   const base='http://127.0.0.1:'+server.address().port,context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
   const calls=[],errors=[],external=[],saved=new Map([[userA,[]],[userB,[]]]);
-  let available=true,reviewed=0;
+  let available=true,reviewed=0,goal=5;
   await context.addInitScript(({userA})=>{
    window.fixtureUser=userA;
    window.GLBackend={getClient:()=>({auth:{getSession:async()=>({data:{session:window.fixtureUser?{user:{id:window.fixtureUser},access_token:'fixture-'+window.fixtureUser}:null}})}})};
@@ -43,6 +43,8 @@ const card={...entry,id:'44444444-4444-4444-8444-444444444444',direction:'de-fa'
    else if(body.action==='save'){assert.equal(body.word,entry.word);assert.equal(body.meaning,entry.meaning);assert.equal(body.level,'A1');items.push(entry);result={created:true,id:entry.id};}
    else if(body.action==='due')result=items.length&&!reviewed?[card]:[];
    else if(body.action==='review'){assert.equal(body.rating,3);assert.equal(body.version,0);assert.match(body.requestId,/^[a-f0-9-]{36}$/);reviewed++;result={version:1,due:'2026-12-10T00:00:00Z'};}
+   else if(body.action==='progress')result={goal,today:owner===userA?reviewed:0,xp:owner===userA?reviewed*5:0,level:1,streak:owner===userA?reviewed:0,weekDays:owner===userA?reviewed:0,calendar:[{day:'2026-12-09',words:owner===userA?reviewed:0}],achievements:owner===userA&&reviewed?['first-review']:[]};
+   else if(body.action==='goal'){goal=body.goal;result={goal};}
    else if(body.action==='history')result=[{word:entry.word,rating:3,reviewed_at:'2026-12-09T00:00:00Z'}];
    else if(body.action==='delete'){items.splice(0);result={deleted:true};}
    else throw Error('Unexpected request '+JSON.stringify(body));
@@ -67,6 +69,9 @@ const card={...entry,id:'44444444-4444-4444-8444-444444444444',direction:'de-fa'
   assert.equal(await page.locator('#lexVocabBack').textContent(),entry.meaning);
   await page.locator('[data-rating="3"]').click();await page.waitForFunction(()=>document.querySelector('#lexVocabCard').hidden);
   assert.equal(reviewed,1);
+  await page.waitForFunction(()=>document.querySelector('#lexLearningSummary').textContent.includes('XP 5'));
+  await page.locator('#lexLearningGoal select').selectOption('10');await page.locator('#lexLearningGoal button').click();
+  await page.waitForFunction(()=>document.querySelector('#lexDailyProgress').max===10);
   await page.locator('#lexVocabHistory summary').click();await page.locator('#lexVocabHistoryList li').waitFor();assert.match(await page.locator('#lexVocabHistoryList').textContent(),/Bibliothek/);
   await page.evaluate(user=>{window.fixtureUser=user;document.dispatchEvent(new CustomEvent('gl:auth-changed'));},userB);
   await page.waitForFunction(()=>document.querySelector('#lexVocabStatus').textContent.includes('bereit'));

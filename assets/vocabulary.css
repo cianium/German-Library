@@ -6,3 +6,9 @@
 #lexVocabStats span{padding:.35rem .7rem;border-radius:.7rem;border:1px solid color-mix(in srgb,currentColor 16%,transparent)}
 #lexVocabBody [hidden]{display:none!important}
 #lexVocabBody .practice-actions{flex-wrap:wrap}
+
+.lex-learning-progress{margin-block:1rem;padding-block:1rem;border-block-end:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.lex-learning-progress progress{width:100%;margin-block:.5rem}
+.lex-learning-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;list-style:none;padding:0}
+.lex-learning-calendar li{text-align:center;border-radius:.5rem;padding:.35rem .1rem;border:1px solid color-mix(in srgb,currentColor 15%,transparent)}
+.lex-learning-calendar .lex-learning-active{background:color-mix(in srgb,var(--accent-strong,currentColor) 18%,transparent);font-weight:700}

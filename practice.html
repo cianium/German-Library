@@ -29,6 +29,15 @@
  <a href="login.html?next=practice.html" id="lexVocabLogin" hidden class="soft-btn" data-de="Anmelden">ورود</a>
  <div id="lexVocabBody" hidden>
   <div id="lexVocabStats" class="practice-actions" aria-live="polite"></div>
+  <section id="lexLearningProgress" class="lex-learning-progress" aria-labelledby="lexLearningProgressTitle">
+   <h3 id="lexLearningProgressTitle" data-de="Mein Lernweg">مسیر یادگیری من</h3>
+   <p data-de="Ein Schritt zählt. Du musst nicht jeden Tag lernen.">هر قدم مهم است؛ لازم نیست هر روز درس بخوانی.</p>
+   <p id="lexLearningSummary" role="status"></p>
+   <label for="lexDailyProgress" id="lexDailyLabel" data-de="Tagesziel">هدف روزانه</label><progress id="lexDailyProgress" value="0" max="5"></progress>
+   <form id="lexLearningGoal" method="post" class="practice-actions"><label><span data-de="Wörter pro Tag">تعداد واژه در روز</span><select name="goal" class="input"><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label><button type="submit" class="soft-btn" data-de="Ziel speichern">ذخیره هدف</button></form>
+   <p id="lexWeeklyChallenge"></p><h4 data-de="Letzte 28 Tage (UTC)">۲۸ روز اخیر (UTC)</h4><ol id="lexActivityCalendar" class="lex-learning-calendar"></ol>
+   <h4 data-de="Meine Erfolge">دستاوردهای من</h4><ul id="lexLearningAchievements" class="lex-vocab-list"></ul>
+  </section>
   <form id="lexVocabAdd" method="post" class="auth-form">
    <fieldset class="customer-panel-fieldset">
     <legend data-de="Wort hinzufügen">افزودن واژه یا عبارت</legend>

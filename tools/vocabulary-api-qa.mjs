@@ -8,7 +8,7 @@ const response=()=>({headers:{},setHeader(k,v){this.headers[k]=v},end(raw){this.
 const send=async(method,body,headers={})=>{const res=response();await handler({method,headers:{'content-type':'application/json',authorization:'Bearer fixture.token.signature',...headers},body},res);return res;};
 const save={action:'save',word:'  die   Bibliothek ',meaning:'کتابخانه',level:'A1',article:'die'};
 assert.equal(normalizeVocabularyInput(save).word,'die Bibliothek');
-for(const invalid of [{...save,user_id:user},{...save,word:'<script>'},{...save,meaning:''},{...save,level:'C3'},{...save,article:'ein'},{...save,meaning:'x'.repeat(501)},{action:'review',cardId,requestId,version:0,rating:3,due:'2029-01-01'},{action:'list',offset:-1}])assert.equal(normalizeVocabularyInput(invalid),null);
+for(const invalid of [{...save,user_id:user},{...save,word:'<script>'},{...save,meaning:''},{...save,level:'C3'},{...save,article:'ein'},{...save,meaning:'x'.repeat(501)},{action:'review',cardId,requestId,version:0,rating:3,due:'2029-01-01'},{action:'list',offset:-1},{action:'goal',goal:200},{action:'progress',xp:1000}])assert.equal(normalizeVocabularyInput(invalid),null);
 const review={action:'review',cardId,requestId,version:0,rating:3};
 let calls=[],anonymous=false,prior=null,version=0,applied=0;
 try{
@@ -30,6 +30,8 @@ try{
   let result;
   if(path.endsWith('/lex_vocab_save')){assert.equal(args.p_word,'die Bibliothek');result={created:true,id:cardId};}
   else if(path.endsWith('/lex_vocab_snapshot')){assert.equal(args.p_offset,40);result={entries:[],total:0,due:0,new:0,reviewedToday:0};}
+  else if(path.endsWith('/lex_learning_progress'))result={xp:0,goal:5,today:0};
+  else if(path.endsWith('/lex_learning_goal')){assert.equal(args.p_goal,10);result={goal:10};}
   else if(path.endsWith('/lex_vocab_review_context'))result=prior||{version,state:null,due:'2026-01-01T00:00:00Z'};
   else if(path.endsWith('/lex_vocab_apply_review')){
    assert.equal(args.p_version,0);assert.equal(args.p_rating,3);assert.equal(args.p_algorithm,'ts-fsrs@5.4.2/FSRS-6');
@@ -45,6 +47,8 @@ try{
  anonymous=true;assert.equal((await send('POST',save)).statusCode,401);assert.equal(calls.length,1);anonymous=false;
  const saved=await send('POST',save);assert.equal(saved.statusCode,200);assert.equal(saved.value.data.created,true);assert.match(saved.headers['Cache-Control'],/no-store/);
  assert.equal((await send('POST',{action:'list',offset:40})).statusCode,200);
+ assert.equal((await send('POST',{action:'progress'})).value.data.xp,0);
+ assert.equal((await send('POST',{action:'goal',goal:10})).value.data.goal,10);
  version=1;assert.equal((await send('POST',review)).statusCode,409);assert.equal(applied,0);
  version=0;assert.equal((await send('POST',review)).statusCode,200);assert.equal(applied,1);
  assert.equal((await send('POST',review)).value.data.replayed,true);assert.equal(applied,1);

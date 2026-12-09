@@ -11,7 +11,7 @@ const err=(code)=>Object.assign(new Error('Vocabulary request failed'),{code});
 const session=async()=>{const result=await win.GLBackend?.getClient?.()?.auth?.getSession?.();return result?.data?.session||null;};
 const formData=form=>Object.fromEntries(new FormData(form));
 function lock(value){busy=value;for(const control of root.querySelectorAll('button,input,select'))control.disabled=value; if(!value){prev.disabled=offset===0;next.disabled=entryCount<40;}}
-function clear(){epoch++;controller?.abort();controller=null;busy=false;sessionUser=null;offset=0;entryCount=0;filters={search:'',level:'',category:''};queue=[];active=null;attempt=null;root.hidden=true;login.hidden=true;list.replaceChildren();$('lexVocabStats').replaceChildren();$('lexVocabHistoryList').replaceChildren();card.hidden=true;answer.hidden=true;reveal.hidden=false;for(const id of ['lexVocabQuestion','lexVocabBack','lexVocabExample'])$(id).textContent='';add.reset();search.reset();lock(false);}
+function clear(){epoch++;controller?.abort();controller=null;busy=false;sessionUser=null;offset=0;entryCount=0;filters={search:'',level:'',category:''};queue=[];active=null;attempt=null;root.hidden=true;login.hidden=true;list.replaceChildren();$('lexVocabStats').replaceChildren();$('lexVocabHistoryList').replaceChildren();$('lexLearningSummary').textContent='';$('lexWeeklyChallenge').textContent='';$('lexActivityCalendar').replaceChildren();$('lexLearningAchievements').replaceChildren();$('lexDailyProgress').value=0;$('lexLearningGoal').reset();card.hidden=true;answer.hidden=true;reveal.hidden=false;for(const id of ['lexVocabQuestion','lexVocabBack','lexVocabExample'])$(id).textContent='';add.reset();search.reset();lock(false);}
 async function call(body,expected=epoch){
  const s=await session();if(expected!==epoch)throw err('stale');
  if(!s?.access_token||s.user?.id!==sessionUser)throw err('sign-in-required');
@@ -48,7 +48,27 @@ function render(data){
  if(!list.children.length)list.append(el('li',tr('واژه‌ای پیدا نشد.','Keine Wörter gefunden.')));
  next.disabled=(data.entries||[]).length<40;prev.disabled=offset===0;
 }
-async function load(e){let data=await call({action:'list',...filters,offset},e);if(e!==epoch)return;if(offset>0&&!data.entries?.length){offset=Math.max(0,offset-40);data=await call({action:'list',...filters,offset},e);}if(e===epoch)render(data);}
+async function loadProgress(e){
+ try{
+  const data=await call({action:'progress'},e);if(e!==epoch)return;
+  $('lexLearningSummary').textContent=tr('سطح ','Level ')+data.level+' · XP '+data.xp+' · '+tr('روزهای پیوسته: ','Tage in Folge: ')+data.streak;
+  const goal=Number(data.goal)||5,done=Number(data.today)||0;
+  $('lexDailyProgress').max=goal;$('lexDailyProgress').value=Math.min(goal,done);
+  $('lexDailyLabel').textContent=tr('هدف روزانه: ','Tagesziel: ')+done+' / '+goal;
+  $('lexLearningGoal').elements.goal.value=String(goal);
+  $('lexWeeklyChallenge').textContent=tr('چالش اختیاری هفته: ۳ روز مرور در ۷ روز اخیر — ','Wochenziel: 3 Lerntage in 7 Tagen — ')+data.weekDays+'/3';
+  const calendar=$('lexActivityCalendar');calendar.replaceChildren();
+  for(const item of data.calendar||[]){
+   const cell=el('li',String(item.words));cell.className=item.words?'lex-learning-active':'';
+   const date=new Date(item.day+'T00:00:00Z').toLocaleDateString(tr('fa-IR','de-DE'),{timeZone:'UTC',month:'short',day:'numeric'});
+   cell.setAttribute('aria-label',date+': '+item.words+' '+tr('واژه','Wörter'));cell.title=date;calendar.append(cell);
+  }
+  const achievements=$('lexLearningAchievements'),labels={'first-review':tr('اولین مرور','Erste Wiederholung'),'seven-days':tr('هفت روز یادگیری','Sieben Lerntage'),'hundred-xp':tr('صد امتیاز','100 XP')};
+  achievements.replaceChildren();for(const id of data.achievements||[])if(labels[id])achievements.append(el('li',labels[id]));
+  if(!achievements.children.length)achievements.append(el('li',tr('با اولین مرور، اولین دستاوردت ثبت می‌شود.','Dein erster Erfolg kommt mit der ersten Wiederholung.')));
+ }catch(error){if(e===epoch&&error.code!=='stale'&&error.name!=='AbortError')$('lexLearningSummary').textContent=tr('گزارش پیشرفت در دسترس نیست.','Lernfortschritt ist nicht verfügbar.');}
+}
+async function load(e){let data=await call({action:'list',...filters,offset},e);if(e!==epoch)return;if(offset>0&&!data.entries?.length){offset=Math.max(0,offset-40);data=await call({action:'list',...filters,offset},e);}if(e===epoch){render(data);await loadProgress(e);}}
 async function initialize(){
  clear();const e=epoch;controller=new AbortController();
  try{
@@ -81,6 +101,7 @@ $('lexVocabRatings').addEventListener('click',e=>{const button=e.target.closest(
  void work(async epoch=>{await call(attempt,epoch);showCard();await load(epoch);});
 });
 $('lexVocabHistory').addEventListener('toggle',()=>{if(!$('lexVocabHistory').open)return;void work(async e=>{const items=await call({action:'history'},e),history=$('lexVocabHistoryList');history.replaceChildren();for(const item of items){const li=el('li',item.word+' · '+new Date(item.reviewed_at).toLocaleString(tr('fa-IR','de-DE'))+' · '+item.rating+'/4');li.dir='auto';history.append(li);}if(!items.length)history.append(el('li',tr('هنوز مروری ثبت نشده است.','Noch keine Wiederholungen.')));});});
+$('lexLearningGoal').addEventListener('submit',e=>{e.preventDefault();const goal=Number(e.currentTarget.elements.goal.value);void work(async epoch=>{await call({action:'goal',goal},epoch);await loadProgress(epoch);});});
 $('lexVocabRefresh').addEventListener('click',()=>void initialize());
 doc.addEventListener('gl:auth-changed',()=>void initialize());
 win.addEventListener('storage',e=>{if(typeof e.key==='string'&&/^sb-.+-auth-token$/.test(e.key))void initialize();});
