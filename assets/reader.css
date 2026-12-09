@@ -90,3 +90,10 @@ body.reader-page { padding-block-end: 0; }
 .reader-page .reader-definition-example { display: block; }
 .reader-page .reader-definition-grammar { display: inline-block; margin-inline-start: .45em; color: var(--text-soft); }
 .reader-page .reader-definition-example { color: var(--text-soft); font-size: .92em; }
+.reader-topbar-inner .language-toggle[data-lex-toggle] { order: 4; }
+@media (max-width: 420px) {
+  .reader-topbar-inner { font-size: .79rem; column-gap: 4px; }
+  .reader-topbar-inner .reader-wordmark { font-size: .8rem; }
+  .reader-topbar-inner .language-toggle[data-lex-toggle] { font-size: .78rem; min-inline-size: 44px; }
+  .reader-topbar-inner .soft-btn { padding-inline: 5px; }
+}

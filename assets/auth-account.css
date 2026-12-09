@@ -1,0 +1,15 @@
+.auth-card .auth-password-row{display:flex;align-items:stretch;gap:8px;min-width:0}
+.auth-card .auth-password-row .input{flex:1;min-width:0}
+.auth-card .auth-password-switch{flex:none;padding-inline:.65rem;min-height:44px}
+.auth-card .auth-help-group{border-block-start:1px solid var(--line);margin-block-start:18px;padding-block-start:10px}
+.auth-card .auth-help-group .field-help{margin-block:0 .55rem}
+.auth-card #resendSignup{margin-block-start:.8rem}
+.auth-account-page .header-actions{min-width:0}
+.auth-account-page .header-actions .soft-btn{white-space:nowrap;min-height:44px}
+@media(max-width:370px){.auth-account-page .auth-card{padding:16px}.auth-account-page .brand-subtitle{display:none}}
+@media(max-width:370px){
+ .auth-account-page .topbar-inner{gap:4px}
+ .auth-account-page .header-actions{gap:4px}
+ .auth-account-page .header-actions>.soft-btn{padding-inline:.4rem}
+ .auth-account-page .header-actions>.language-toggle{min-width:44px}
+}

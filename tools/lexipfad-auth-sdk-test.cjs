@@ -27,7 +27,7 @@ function domSignup(){
  const GLBackend={configured:()=>true,signUp:async (...args)=>{sent.push(['signup',...args]);return {session:null}},resendSignup:async (...args)=>{sent.push(['resend',...args]);}};
  const timers=[];
  const location={href:'https://library.invalid/app/signup.html?next=author-request.html',replace(){}};
- const c={GL:{boot:f=>f(),qs:()=> 'author-request.html'},GLBackend,URL,location,document:{getElementById:k=>selectors[k],querySelector:()=>login},setTimeout:f=>{timers.push(f);return timers.length;},clearTimeout(){}};
+ const c={GL:{boot:f=>f(),qs:()=> 'author-request.html'},GLBackend,URL,location,document:{getElementById:k=>selectors[k],querySelectorAll:()=>[login]},setTimeout:f=>{timers.push(f);return timers.length;},clearTimeout(){}};
  vm.runInNewContext(s['assets/page-signup.js'],c);
  return {form,notice,resend,login,sent,timers};
 }

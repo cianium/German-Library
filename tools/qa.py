@@ -25,7 +25,16 @@ for f in sorted(ROOT.glob('*.html')):
     text=f.read_text(encoding='utf-8')
     p=Parser(); p.feed(text)
     if not p.has_viewport: errors.append(f'{f.name}: missing viewport meta')
-    if p.lang!='fa' or p.dir!='rtl': errors.append(f'{f.name}: expected html lang=fa dir=rtl')
+    staff=f.name in {'admin.html','article-studio.html','article-preview.html'}
+    locale='assets/learner-i18n.js' in text
+    if staff and (p.lang!='fa' or p.dir!='rtl' or locale):
+        errors.append(f'{f.name}: staff UI must stay Persian RTL')
+    elif not staff:
+        if not locale: errors.append(f'{f.name}: missing early learner locale')
+        if (p.lang,p.dir) not in {('fa','rtl'),('de','ltr')}:
+            errors.append(f'{f.name}: invalid HTML fallback locale')
+        if locale and text.index('assets/learner-i18n.js')>text.index('assets/styles.css'):
+            errors.append(f'{f.name}: locale must set direction before styles')
     if not p.manifest: errors.append(f'{f.name}: missing web manifest')
     dup={x for x in p.ids if p.ids.count(x)>1}
     if dup: errors.append(f'{f.name}: duplicate IDs: {sorted(dup)}')

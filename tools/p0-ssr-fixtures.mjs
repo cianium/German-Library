@@ -10,4 +10,5 @@ const res=()=>({statusCode:0,headers:{},body:'',setHeader(k,v){this.headers[k]=v
 const index=res();await articlesHandler({url:'/api/articles'},index);
 const article=res();await articleHandler({url:'/api/article?slug=grammatik-a1'},article);
 if(index.statusCode!==200||article.statusCode!==200)throw Error('Fixture renderer failed');
-console.log(JSON.stringify({index:index.body,article:article.body}));
+const fa={cookie:'lexipfad_language=fa'},indexFa=res(),articleFa=res();await articlesHandler({url:'/api/articles',headers:fa},indexFa);await articleHandler({url:'/api/article?slug=grammatik-a1',headers:fa},articleFa);
+console.log(JSON.stringify({index:index.body,article:article.body,indexFa:indexFa.body,articleFa:articleFa.body}));

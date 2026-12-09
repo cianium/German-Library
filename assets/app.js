@@ -9,6 +9,23 @@
   const BOOK_CATEGORIES=['Lehrwerk','Arbeitsbuch','Grammatik','Wortschatz','Sprechen','Hören','Lesen','Schreiben','Aussprache','Prüfung','Sonstige'];
   const BOOK_CATEGORY_LABELS={Lehrwerk:'کتاب درسی',Arbeitsbuch:'کتاب کار',Grammatik:'دستور زبان',Wortschatz:'واژگان',Sprechen:'مکالمه',Hören:'شنیداری',Lesen:'خواندن',Schreiben:'نوشتن',Aussprache:'تلفظ',Prüfung:'آمادگی آزمون',Sonstige:'سایر کتاب‌ها'};
 
+  const T=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
+  const bookCategoryLabel=c=>T(BOOK_CATEGORY_LABELS[c]||'سایر',({Lehrwerk:'Kursbuch',Prüfung:'Prüfungsvorbereitung',Sonstige:'Andere Bücher'})[c]||(BOOK_CATEGORIES.includes(c)?c:'Andere'));
+  const levelTitles={A1:'Anfänger',A2:'Grundlagen',B1:'Mittelstufe',B2:'Obere Mittelstufe',C1:'Fortgeschritten',C2:'Sehr fortgeschritten'};
+  const levelLabel=(code,fa)=>T(fa,levelTitles[code]||code);
+  const shippedLevelCopy={
+    A1:['برای شروع: یک کتاب اصلی، شنیدنِ قابل‌فهم و تمرین‌های پایه. اول مسیر اصلی را دنبال کن و بعد فقط برای مهارتی که نیاز داری منبع تکمیلی باز کن.','Hier fängst du an: mit einem Kursbuch, einfachen Hörtexten und Übungen.'],
+    A2:['برای تثبیت پایه‌ها و افزایش دامنه‌ی واژگان و مکالمه. کتاب اصلی را محور نگه دار و تمرین شنیداری و آزمون را به آن اضافه کن.','Wiederhole die Grundlagen. Lerne neue Wörter und übe Hören und Sprechen.'],
+    B1:['برای رسیدن به استقلال زبانی: متن و خبر ساده‌تر، شنیدار واقعی‌تر و تمرین منظم چهار مهارت.','Lies einfache Texte und Nachrichten. Übe Lesen, Hören, Schreiben und Sprechen.'],
+    B2:['برای درک زبان طبیعی‌تر، موضوعات پیچیده‌تر و آمادگی آزمون. منابع کمتر اما عمیق‌تر انتخاب شده‌اند.','Verstehe mehr Alltagssprache und schwierigere Themen. Bereite dich auf Prüfungen vor.'],
+    C1:['برای دقت، دامنه‌ی زبانی و درک محتوای اصیل. تمرکز روی زبان واقعی، واژگان پیشرفته و تولید دقیق‌تر زبان است.','Arbeite mit deutschen Originaltexten. Erweitere deinen Wortschatz und drücke dich genauer aus.'],
+    C2:['برای پالایش زبان و تسلط بر ظرافت‌ها. در این سطح کیفیت و عمق منبع از تعداد منابع مهم‌تر است.','Übe sprachliche Feinheiten mit anspruchsvollen Materialien.'],
+  };
+  const levelDescription=(code,fa)=>shippedLevelCopy[code]?.[0]===fa?T(fa,shippedLevelCopy[code][1]):fa;
+  const resourceTypeLabel=type=>T(type,({Series:'Serie',Cartoon:'Zeichentrick',Music:'Musik',Article:'Artikel',Book:'Buch',Website:'Webseite',Transcript:'Transkript','Audio Transcript':'Audio-Transkript','Podcast Transcript':'Podcast-Transkript','Video Transcript':'Video-Transkript'})[type]||type);
+  const skillLabel=skill=>T(skill,({'Extra Practice':'Weitere Übungen',Course:'Material zum Buch'})[skill]||skill);
+  const roadmapStepLabel=label=>label==='تمرین مهارت'?T(label,'Weitere Übungen'):label;
+
   const clone=o=>JSON.parse(JSON.stringify(o));
   const esc=(v='')=>String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
   const num=(v,f=0)=>{const n=Number(v);return Number.isFinite(n)?n:f};
@@ -103,9 +120,9 @@
   }
   const resourceHref=r=>`resource.html?id=${encodeURIComponent(r?.id||'')}`;
   const courseHref=c=>`course.html?id=${encodeURIComponent(c?.id||'')}`;
-  const priorityLabel=p=>({essential:'ضروری',recommended:'پیشنهادی',extra:'اختیاری'})[p]||'منبع';
-  const pricingLabel=p=>({free:'رایگان',paid:'پولی',unknown:'نامشخص'})[p]||'نامشخص';
-  const collectionLabel=c=>({special:'کتاب چندسطحی',library:'کتابخانه',media:'رسانه',level:'سطح CEFR'})[c]||c;
+  const priorityLabel=p=>({essential:T('ضروری','Wichtig'),recommended:T('پیشنهادی','Empfohlen'),extra:T('اختیاری','Optional')})[p]||T('منبع','Material');
+  const pricingLabel=p=>({free:T('رایگان','Kostenlos'),paid:T('پولی','Kostenpflichtig')})[p]||T('نامشخص','Nicht angegeben');
+  const collectionLabel=c=>({special:T('کتاب چندسطحی','Für mehrere Niveaus'),library:T('کتابخانه','Bibliothek'),media:T('رسانه','Medien'),level:T('سطح CEFR','GER-Niveau')})[c]||c;
   const typeIcon=type=>{
     const map={
       Kursbuch:'<svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path></svg>',
@@ -130,18 +147,18 @@
     const detailHref=resourceHref(r)+(preview?'&preview=1':''),external=!r.storagePath?safeExternalUrl(r.url):'',available=Boolean(r.storagePath||external);
     const course=content&&r.courseId?getCourse(content,r.courseId):null;
     const context=r.level?`<span class="meta-pill">${esc(r.level)}</span>`:'';
-    const packageContext=course?`<span class="meta-pill">بسته: ${esc(course.title)}</span>`:'';
-    const skillLabel=r.skill==='Course'?'منابع کتاب':esc(r.skill);
-    let actions=`<a class="soft-btn" href="${detailHref}">جزئیات</a>`;
-    if(external)actions+=`<a class="primary-btn" href="${esc(external)}" target="_blank" rel="noopener noreferrer">باز کردن منبع</a>`;
-    else if(r.storagePath)actions=`<a class="primary-btn" href="${detailHref}">دسترسی به فایل</a>`;
-    else actions+=`<span class="soft-btn btn-disabled" aria-disabled="true">دسترسی ثبت نشده</span>`;
-    return `<article class="neo-card resource-card priority-${esc(r.priority)}${compact?' compact':''}"><span class="resource-icon">${typeIcon(r.type)}</span><div class="resource-main"><h3 class="ltr">${esc(r.title)}</h3><p>${esc(r.description||'')}</p><div class="resource-tags"><span class="meta-pill">${skillLabel}</span><span class="meta-pill">${esc(r.type)}</span><span class="priority-badge">${priorityLabel(r.priority)}</span>${context}${preview&&r.status!=='published'?`<span class="status-badge">${esc(r.status)}</span>`:''}</div><div class="resource-provider">${esc(r.provider)} · ${pricingLabel(r.pricing)}${course?` · <a href="${courseHref(course)}">${esc(course.title)}</a>`:''}</div></div><div class="resource-actions">${actions}</div></article>`;
+    const packageContext=course?`<span class="meta-pill">${T('بسته','Buchpaket')}: ${esc(course.title)}</span>`:'';
+    const cardSkill=r.skill==='Course'?T('منابع کتاب','Material zum Buch'):esc(skillLabel(r.skill));
+    let actions=`<a class="soft-btn" href="${detailHref}">${T('جزئیات','Details')}</a>`;
+    if(external)actions+=`<a class="primary-btn" href="${esc(external)}" target="_blank" rel="noopener noreferrer">${T('باز کردن منبع','Material öffnen')}</a>`;
+    else if(r.storagePath)actions=`<a class="primary-btn" href="${detailHref}">${T('دسترسی به فایل','Datei öffnen')}</a>`;
+    else actions+=`<span class="soft-btn btn-disabled" aria-disabled="true">${T('دسترسی ثبت نشده','Kein Zugang')}</span>`;
+    return `<article class="neo-card resource-card priority-${esc(r.priority)}${compact?' compact':''}"><span class="resource-icon">${typeIcon(r.type)}</span><div class="resource-main"><h3 dir="auto">${esc(r.title)}</h3><p dir="auto">${esc(r.description||'')}</p><div class="resource-tags"><span class="meta-pill">${cardSkill}</span><span class="meta-pill">${esc(resourceTypeLabel(r.type))}</span><span class="priority-badge">${priorityLabel(r.priority)}</span>${context}${preview&&r.status!=='published'?`<span class="status-badge">${esc(r.status)}</span>`:''}</div><div class="resource-provider">${esc(r.provider)} · ${pricingLabel(r.pricing)}${course?` · <a href="${courseHref(course)}">${esc(course.title)}</a>`:''}</div></div><div class="resource-actions">${actions}</div></article>`;
   }
   function coverMarkup(course){
     const external=safeExternalUrl(course.coverUrl);
     const src=external||'';
-    return `<span class="gl-book-cover">${src?`<img loading="lazy" alt="جلد ${esc(course.title)}" src="${esc(src)}">`:course.coverStoragePath?`<img loading="lazy" alt="جلد ${esc(course.title)}" data-gl-cover="${esc(course.coverStoragePath)}">`:`<span aria-hidden="true">${typeIcon('Book')}</span>`}</span>`;
+    return `<span class="gl-book-cover">${src?`<img loading="lazy" alt="${T('جلد','Cover')} ${esc(course.title)}" src="${esc(src)}">`:course.coverStoragePath?`<img loading="lazy" alt="${T('جلد','Cover')} ${esc(course.title)}" data-gl-cover="${esc(course.coverStoragePath)}">`:`<span aria-hidden="true">${typeIcon('Book')}</span>`}</span>`;
   }
   async function hydrateCovers(root=document){
     const nodes=[...root.querySelectorAll('img[data-gl-cover]')];
@@ -149,9 +166,9 @@
   }
   function courseCard(course,content,{core=false}={}){
     const count=getCourseResources(content,course.id).length;
-    const eyebrow=core?'کتاب اصلی':course.featured?'انتخاب ویژه':(BOOK_CATEGORY_LABELS[course.bookType]||'کتاب');
-    const meta=course.level||'بدون سطح';
-    return `<article class="neo-card mini-course-card gl-book-card">${coverMarkup(course)}<div class="mini-course-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> ${eyebrow}</div><h3 dir="auto">${esc(course.title)}</h3><p>${esc(course.description||'')}</p><div class="meta-row"><span class="meta-pill">${meta}</span><span class="meta-pill">${esc(BOOK_CATEGORY_LABELS[course.bookType]||'سایر')}</span>${count?`<span class="meta-pill">${count} فایل مرتبط</span>`:''}</div></div><a class="primary-btn" href="${courseHref(course)}">مشاهده کتاب</a></article>`;
+    const eyebrow=core?T('کتاب اصلی','Hauptbuch'):course.featured?T('انتخاب ویژه','Ausgewählt'):(BOOK_CATEGORIES.includes(course.bookType)?bookCategoryLabel(course.bookType):T('کتاب','Buch'));
+    const meta=course.level||T('بدون سطح','Ohne Niveau');
+    return `<article class="neo-card mini-course-card gl-book-card">${coverMarkup(course)}<div class="mini-course-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> ${eyebrow}</div><h3 dir="auto">${esc(course.title)}</h3><p dir="auto">${esc(course.description||'')}</p><div class="meta-row"><span class="meta-pill">${meta}</span><span class="meta-pill">${esc(bookCategoryLabel(course.bookType))}</span>${count?`<span class="meta-pill">${count} ${count===1?T('فایل مرتبط','Datei'):T('فایل مرتبط','Dateien')}</span>`:''}</div></div><a class="primary-btn" href="${courseHref(course)}">${T('مشاهده کتاب','Buch ansehen')}</a></article>`;
   }
 
   function getRoadmap(c,level){
@@ -208,11 +225,11 @@
     return {errors,warnings,ok:errors.length===0};
   }
 
-  async function boot(cb){try{if(window.GLBackend?.hydrate)await window.GLBackend.hydrate()}catch(e){console.warn('Backend fallback:',e)}if(window.GLBackend?.getStatus().status==='error'){const main=document.querySelector('main');if(main){const notice=document.createElement('div');notice.className='backend-notice';notice.setAttribute('role','status');notice.textContent='اتصال به کتابخانه برقرار نشد؛ فهرست پایه نمایش داده می‌شود و ممکن است به‌روز نباشد. برای تلاش دوباره صفحه را تازه کن.';main.prepend(notice)}}if(typeof cb==='function')return cb()}
+  async function boot(cb){try{if(window.GLBackend?.hydrate)await window.GLBackend.hydrate()}catch(e){console.warn('Backend fallback:',e)}if(window.GLBackend?.getStatus().status==='error'){const main=document.querySelector('main');if(main){const notice=document.createElement('div');notice.className='backend-notice';notice.setAttribute('role','status');notice.textContent=T('اتصال به کتابخانه برقرار نشد؛ فهرست پایه نمایش داده می‌شود و ممکن است به‌روز نباشد. برای تلاش دوباره صفحه را تازه کن.','Die Bibliothek ist gerade nicht erreichbar. Du siehst eine gespeicherte Liste, die älter sein kann. Lade die Seite neu, um es noch einmal zu versuchen.');main.prepend(notice)}}if(typeof cb==='function')return cb()}
   function closeMobileMenus(){document.querySelectorAll('.mobile-menu[open]').forEach(x=>x.removeAttribute('open'))}
   document.addEventListener('click',e=>{if(e.target.closest('.mobile-menu-panel a'))closeMobileMenus()});
 
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const menu=document.querySelector('.mobile-menu[open]');if(menu){closeMobileMenus();menu.querySelector('summary')?.focus()}}});
   document.addEventListener('click',e=>{if(!e.target.closest('.mobile-menu'))closeMobileMenus()});
-  window.GL={BOOK_CATEGORIES,BOOK_CATEGORY_LABELS,coverMarkup,hydrateCovers,clearCloudContent,isPublicResource,getRoadmap,CONTENT_KEY,LEVELS,SKILLS,COLLECTIONS,MEDIA_TYPES,BOOK_TYPES,getBooks,getMedia,getFeatured,clone,esc,num,byOrder,slug,qs,safeLevel,normalizeContent,getContent,saveContent,resetContent,getCourse,getResource,getCoreCourse,getLevelCourses,getSpecialCourses,getPublishedResources,getLevelResources,getLibraryResources,getCourseResources,getSupplementary,skillCount,activeSkills,safeExternalUrl,resourceHref,courseHref,priorityLabel,pricingLabel,collectionLabel,typeIcon,toast,resourceCard,courseCard,validateContent,boot};
+  window.GL={BOOK_CATEGORIES,BOOK_CATEGORY_LABELS,bookCategoryLabel,levelLabel,levelDescription,resourceTypeLabel,skillLabel,roadmapStepLabel,coverMarkup,hydrateCovers,clearCloudContent,isPublicResource,getRoadmap,CONTENT_KEY,LEVELS,SKILLS,COLLECTIONS,MEDIA_TYPES,BOOK_TYPES,getBooks,getMedia,getFeatured,clone,esc,num,byOrder,slug,qs,safeLevel,normalizeContent,getContent,saveContent,resetContent,getCourse,getResource,getCoreCourse,getLevelCourses,getSpecialCourses,getPublishedResources,getLevelResources,getLibraryResources,getCourseResources,getSupplementary,skillCount,activeSkills,safeExternalUrl,resourceHref,courseHref,priorityLabel,pricingLabel,collectionLabel,typeIcon,toast,resourceCard,courseCard,validateContent,boot};
 })();

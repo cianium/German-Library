@@ -1,0 +1,12 @@
+.language-toggle{min-width:44px;min-height:44px;padding-inline:.55rem;white-space:nowrap;font-weight:750}
+.language-toggle span{unicode-bidi:isolate}
+html[data-lex-locale=de] .public-page .desktop-nav,html[data-lex-locale=de] .public-page .desktop-nav>a,html[data-lex-locale=de] .public-page .mobile-bottom-nav:not(.admin-mobile-nav),html[data-lex-locale=de] .public-page .mobile-bottom-nav:not(.admin-mobile-nav)>a{direction:ltr}
+html[data-lex-locale=de] .public-page .mobile-bottom-nav:not(.admin-mobile-nav)>a{padding-inline:1px}
+html[data-lex-locale=de] .public-page .mobile-bottom-nav a span{line-height:1.2;font-size:clamp(.615rem,2.4vw,.77rem)}
+@media(max-width:365px){.header-actions .language-toggle{min-width:36px;font-size:.74rem;padding-inline:.35rem}}
+@media(max-width:899px){.public-page .header-actions button.language-toggle{display:inline-flex}}
+html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
+@media(max-width:899px){
+ html[data-lex-locale=de] .public-page .topbar-inner>.header-actions{margin-inline-start:auto;margin-inline-end:0}
+ html[data-lex-locale=de] .public-page .mobile-menu-panel{position:fixed;left:auto;right:12px;top:66px}
+}

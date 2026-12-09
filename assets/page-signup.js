@@ -1,11 +1,12 @@
 GL.boot(()=>{
+ const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
  const form=document.getElementById('signupForm'),notice=document.getElementById('signupNotice'),resend=document.getElementById('resendSignup');
  const next=GL.qs('next')==='author-request.html'?'author-request.html':'profile.html';
- const login=document.querySelector('[data-signup-login]');
+ const loginLinks=document.querySelectorAll('[data-signup-login]');
  const loginPath='login.html?next='+encodeURIComponent(next);
  const redirect=new URL(loginPath,location.href);redirect.searchParams.set('confirmation','1');
- if(login)login.href=loginPath;
- const generic='اگر این ایمیل برای ثبت‌نام قابل استفاده است، لینک تأیید را در ایمیل بررسی کن و بعد وارد شو.';
+ loginLinks.forEach(link=>{link.href=loginPath;});
+ const generic=t('اگر این ایمیل برای ثبت‌نام قابل استفاده است، لینک تأیید را در ایمیل بررسی کن و بعد وارد شو.',"Wenn du diese E-Mail nutzen kannst, bekommst du einen Link. Öffne den Link. Melde dich dann an.");
  const show=text=>{notice.classList.remove('hidden');notice.textContent=text;};
  let pendingEmail='',resendTimer=0,resendBusy=false;
  const cooldown=()=>{
@@ -13,7 +14,7 @@ GL.boot(()=>{
    resendTimer=setTimeout(()=>{resend.disabled=false;},30000);
  };
  if(!GLBackend.configured()){
-   show('سرویس ثبت‌نام هنوز پیکربندی نشده است.');
+   show(t('سرویس ثبت‌نام هنوز پیکربندی نشده است.',"Du kannst hier noch kein Konto erstellen."));
    form.querySelectorAll('input,button').forEach(el=>{el.disabled=true;});
  }
  form.addEventListener('submit',async e=>{
@@ -22,8 +23,8 @@ GL.boot(()=>{
    if(button.disabled||resendBusy||!GLBackend.configured())return;
    const name=form.elements.displayName.value.trim();
    const email=form.elements.email.value.trim();
-   if(!name){show('نام نمایشی را وارد کن.');form.elements.displayName.focus();return;}
-   button.disabled=true;resend.disabled=true;show('در حال ساخت حساب…');
+   if(!name){show(t('نام نمایشی را وارد کن.',"Gib bitte deinen Namen ein."));form.elements.displayName.focus();return;}
+   button.disabled=true;resend.disabled=true;show(t('در حال ساخت حساب…',"Dein Konto wird erstellt …"));
    let navigating=false;
    try{
      const data=await GLBackend.signUp(email,form.elements.password.value,name,redirect.href);
@@ -33,14 +34,14 @@ GL.boot(()=>{
      }
      pendingEmail=email;show(generic);form.elements.password.value='';
      resend.classList.remove('hidden');cooldown();
-   }catch{pendingEmail='';resend.classList.add('hidden');show('ثبت‌نام انجام نشد. اطلاعات و اتصال را بررسی کن و دوباره تلاش کن.');}
+   }catch{pendingEmail='';resend.classList.add('hidden');show(t('ثبت‌نام انجام نشد. اطلاعات و اتصال را بررسی کن و دوباره تلاش کن.',"Wir konnten kein Konto erstellen. Prüfe deine Daten und versuche es noch einmal."));}
    finally{if(!navigating)button.disabled=false;}
  });
  resend.addEventListener('click',async ()=>{
    if(resend.disabled||resendBusy||!pendingEmail||!GLBackend.configured())return;
-   resendBusy=true;resend.disabled=true;show('در حال درخواست دوبارهٔ لینک…');
+   resendBusy=true;resend.disabled=true;show(t('در حال درخواست دوبارهٔ لینک…',"Wir senden den Link noch einmal …"));
    try{await GLBackend.resendSignup(pendingEmail,redirect.href);show(generic);}
-   catch{show('ارسال دوباره اکنون ممکن نیست. کمی بعد دوباره تلاش کن یا پوشهٔ هرزنامه را بررسی کن.');}
+   catch{show(t('ارسال دوباره اکنون ممکن نیست. کمی بعد دوباره تلاش کن یا پوشهٔ هرزنامه را بررسی کن.',"Wir können den Link jetzt nicht senden. Warte kurz oder schau in den Spam-Ordner."));}
    finally{resendBusy=false;cooldown();}
  });
 });

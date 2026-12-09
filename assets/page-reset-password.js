@@ -1,48 +1,49 @@
 GL.boot(async ()=>{
+ const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
   const requestForm=document.getElementById('resetRequestForm'),passwordForm=document.getElementById('newPasswordForm'),message=document.getElementById('resetMessage');
   const requestButton=requestForm.querySelector('button'),passwordButton=passwordForm.querySelector('button');
   const callback=GLBackend.hadRecoveryCallback?.()===true;
-  const unavailable='بازیابی آنلاین هنوز پیکربندی نشده است.';
+  const unavailable=t('بازیابی آنلاین هنوز پیکربندی نشده است.',"Du kannst hier noch kein neues Passwort wählen.");
   if(!GLBackend.configured()){
     requestForm.querySelectorAll('input,button').forEach(el=>{el.disabled=true;});
     message.textContent=unavailable;return;
   }
   let canReset=false;
   if(callback){
-    requestButton.disabled=true;message.textContent='در حال بررسی لینک بازیابی…';
+    requestButton.disabled=true;message.textContent=t('در حال بررسی لینک بازیابی…',"Wir prüfen den Link …");
     try{canReset=await GLBackend.hasRecoverySession({wait:true});}catch{/* expired or invalid link */}
     finally{requestButton.disabled=false;history.replaceState(null,'',location.pathname);}
     if(canReset){
       requestForm.classList.add('hidden');passwordForm.classList.remove('hidden');
       message.textContent='';passwordForm.elements.password.focus();
     }else{
-      message.textContent='این لینک بازیابی معتبر نیست یا منقضی شده. لینک تازه درخواست کن.';
+      message.textContent=t('این لینک بازیابی معتبر نیست یا منقضی شده. لینک تازه درخواست کن.',"Der Link geht nicht mehr. Bitte hole einen neuen Link.");
     }
   }
   requestForm.onsubmit=async event=>{
     event.preventDefault();if(requestButton.disabled||canReset)return;
-    requestButton.disabled=true;message.textContent='در حال ارسال…';
+    requestButton.disabled=true;message.textContent=t('در حال ارسال…',"Wir senden den Link …");
     try{
       const redirectTo=new URL('reset-password.html',location.href).href;
       await GLBackend.requestPasswordReset(requestForm.elements.email.value.trim(),redirectTo);
-      message.textContent='اگر این حساب وجود داشته باشد، ایمیل بازیابی ارسال شد.';requestForm.reset();
-    }catch{message.textContent='ارسال لینک اکنون ممکن نیست. کمی بعد دوباره تلاش کن.';}
+      message.textContent=t('اگر این حساب وجود داشته باشد، ایمیل بازیابی ارسال شد.',"Wenn du ein Konto hast, ist jetzt eine E-Mail mit dem Link unterwegs.");requestForm.reset();
+    }catch{message.textContent=t('ارسال لینک اکنون ممکن نیست. کمی بعد دوباره تلاش کن.',"Wir können den Link jetzt nicht senden. Versuche es später noch einmal.");}
     finally{requestButton.disabled=false;}
   };
   passwordForm.onsubmit=async event=>{
     event.preventDefault();if(!canReset||passwordButton.disabled)return;
     const password=passwordForm.elements.password.value;
     if(password.length<8||password!==passwordForm.elements.confirmPassword.value){
-      message.textContent='رمز جدید باید دست‌کم ۸ نویسه باشد و با تکرار آن یکسان باشد.';
+      message.textContent=t('رمز جدید باید دست‌کم ۸ نویسه باشد و با تکرار آن یکسان باشد.',"Das Passwort braucht mindestens 8 Zeichen. Gib es zweimal gleich ein.");
       passwordForm.elements.confirmPassword.focus();return;
     }
-    passwordButton.disabled=true;message.textContent='در حال ذخیره…';
+    passwordButton.disabled=true;message.textContent=t('در حال ذخیره…',"Wir speichern das Passwort …");
     try{
       await GLBackend.updatePassword(password);canReset=false;
       passwordForm.reset();passwordForm.classList.add('hidden');
-      const login=document.createElement('a');login.href='login.html';login.textContent='بازگشت به صفحهٔ ورود';
-      message.replaceChildren('رمز عبور تغییر کرد. ',login);
-    }catch{message.textContent='تغییر رمز انجام نشد. اگر لینک منقضی شده، لینک تازه بگیر.';}
+      const login=document.createElement('a');login.href='login.html';login.textContent=t('بازگشت به صفحهٔ ورود',"Zur Anmeldung");
+      message.replaceChildren(t('رمز عبور تغییر کرد. ',"Dein Passwort ist jetzt neu. "),login);
+    }catch{message.textContent=t('تغییر رمز انجام نشد. اگر لینک منقضی شده، لینک تازه بگیر.',"Wir konnten das Passwort nicht ändern. Hole bei Bedarf einen neuen Link.");}
     finally{passwordButton.disabled=false;}
   };
 });

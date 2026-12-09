@@ -1,5 +1,7 @@
+(()=>{
+const T=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
 GL.boot(()=>{
- const displayCount=new Intl.NumberFormat('fa-IR',{useGrouping:false}).format;
+ const displayCount=new Intl.NumberFormat(T('fa-IR','de-DE'),{useGrouping:false}).format;
  const c=GL.getContent(),handle=id=>document.getElementById(id);
  const q=handle('q'),level=handle('level'),skill=handle('skill'),priority=handle('priority');
  const chips=handle('librarySkills'),advanced=handle('advancedResourceFilters'),grid=handle('resultGrid'),summary=handle('summary'),clear=handle('clearFilters');
@@ -19,17 +21,17 @@ GL.boot(()=>{
  }
  const available=GL.SKILLS.filter(sk=>rows.some(r=>r.skill===sk));
  const labels={'Hören':'شنیدن','Lesen':'خواندن','Grammatik':'دستور زبان','Wortschatz':'واژگان','Sprechen':'گفتار','Schreiben':'نوشتن','Aussprache':'تلفظ','Prüfung':'آزمون','Extra Practice':'تمرین بیشتر'};
- chips.innerHTML='<button type="button" class="skill-filter-chip" data-skill="">همهٔ مهارت‌ها</button>'+available.map(sk=>`<button type="button" class="skill-filter-chip" data-skill="${GL.esc(sk)}">${GL.esc(labels[sk]??sk)}</button>`).join('');
+ chips.innerHTML=T("<button type=\"button\" class=\"skill-filter-chip\" data-skill=\"\">همهٔ مهارت‌ها</button>","<button type=\"button\" class=\"skill-filter-chip\" data-skill=\"\">Alle Fertigkeiten</button>")+available.map(sk=>`<button type="button" class="skill-filter-chip" data-skill="${GL.esc(sk)}">${GL.esc(T(labels[sk]??sk,GL.skillLabel(sk)))}</button>`).join('');
  function render({sync=true}={}){
   const advancedCount=[level.value,skill.value,priority.value].filter(Boolean).length;
-  handle('resourceFilterCount').textContent=advancedCount?displayCount(advancedCount)+' فعال':'';
+  handle('resourceFilterCount').textContent=advancedCount?displayCount(advancedCount)+T(" فعال"," aktiv"):'';
   chips.querySelectorAll('[data-skill]').forEach(b=>{const on=b.dataset.skill===skill.value;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
   if(sync)write();
   const term=cleanText(q.value).split(' ').filter(Boolean);
   clear.disabled=advancedCount===0&&term.length===0;
   const found=rows.filter(r=>(!level.value||r.level===level.value)&&(!skill.value||r.skill===skill.value)&&(!priority.value||r.priority===priority.value)&&term.every(word=>index.get(r.id)?.includes(word)));
-  summary.textContent=found.length?`${displayCount(found.length)} منبع`:'بدون نتیجه';
-  const empty=rows.length?'<h3>نتیجه‌ای با این فیلترها پیدا نشد</h3><p>عبارت کوتاه‌تری بنویس یا فیلترها را بردار.</p>':'<h3>هنوز منبع تمرین منتشر نشده</h3><p>می‌توانی کتابخانه یا رسانه‌ها را بررسی کنی.</p><a class="soft-btn" href="books.html">دیدن کتابخانه</a>';
+  summary.textContent=found.length?T(`${displayCount(found.length)} منبع`,`${displayCount(found.length)} Einträge`):T("بدون نتیجه","Keine Treffer");
+  const empty=rows.length?T("<h3>نتیجه‌ای با این فیلترها پیدا نشد</h3><p>عبارت کوتاه‌تری بنویس یا فیلترها را بردار.</p>","<h3>Keine Treffer mit diesen Filtern</h3><p>Versuche einen kürzeren Suchbegriff oder setze die Filter zurück.</p>"):T("<h3>هنوز منبع تمرین منتشر نشده</h3><p>می‌توانی کتابخانه یا رسانه‌ها را بررسی کنی.</p><a class=\"soft-btn\" href=\"books.html\">دیدن کتابخانه</a>","<h3>Noch keine Übungen verfügbar</h3><p>Sieh dich in der Bibliothek oder bei den Medien um.</p><a class=\"soft-btn\" href=\"books.html\">Bibliothek öffnen</a>");
   grid.innerHTML=found.length?found.map(r=>GL.resourceCard(r,{content:c})).join(''):`<div class="neo-card empty-state full-width">${empty}</div>`;
  }
  chips.addEventListener('click',e=>{const b=e.target.closest('[data-skill]');if(!b)return;skill.value=b.dataset.skill;render();});
@@ -43,3 +45,4 @@ GL.boot(()=>{
  if(matchMedia('(max-width:680px)').matches)advanced.open=Boolean(level.value||skill.value||priority.value);
  render();
 });
+})();

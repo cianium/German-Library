@@ -1,6 +1,7 @@
 import {openEpub} from './epub-text.js';
+const tr=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
 const $=id=>document.getElementById(id);
-const sample={id:'sample-v1',title:'Ein kurzer Besuch · نمونهٔ A1',count:1,chapter:async()=>[
+const sample={id:'sample-v1',title:tr('Ein kurzer Besuch · نمونهٔ A1',"Ein kurzer Besuch · Beispiel A1"),count:1,chapter:async()=>[
   'Am Samstag besuche ich die Bibliothek. Dort ist es ruhig.',
   'Ich lese ein Buch und schreibe ein neues Wort auf.',
   'Die Bibliothek hat heute bis sechs Uhr geöffnet.'
@@ -34,17 +35,20 @@ const output=$('readerText'),notice=$('readerStatus');
 function updateWord(v){
   selected=term(v);if(!selected)return;
   $('readerWord').value=selected;const entry=glossary.get(selected.toLocaleLowerCase('de'));
-  const result=$('wordResult');result.replaceChildren();
+  paintDefinition($('wordResult'),entry);
+  $('wordSay').disabled=false;$('wordSave').disabled=words.includes(selected)||words.length>=250;
+}
+function paintDefinition(result,entry){
+  result.replaceChildren();
   if(entry){
     const [head, grammar]=entry[0].split(' · ', 2);
-    const definition=document.createElement('strong');definition.className='reader-definition-meaning';definition.textContent=entry[1];
+    const definition=document.createElement('strong');definition.className='reader-definition-meaning';definition.textContent=entry[1];definition.lang='fa';definition.dir='rtl';
     const headword=document.createElement('bdi');headword.className='reader-definition-head';headword.lang='de';headword.dir='ltr';headword.textContent=head;
     const example=document.createElement('bdi');example.className='reader-definition-example';example.lang='de';example.dir='ltr';example.textContent=entry[2];
     result.append(definition,headword);
-    if(grammar){const note=document.createElement('span');note.className='reader-definition-grammar';note.dir='auto';note.textContent=grammar;result.append(note);}
+    if(grammar){const note=document.createElement('span');note.className='reader-definition-grammar';note.dir=tr('auto','ltr');note.textContent=tr(grammar,grammar.replace(/^جمع(?: در این معنی)?:\s*/, 'Plural: '));note.lang=tr('fa','de');result.append(note);}
     result.append(example);
-  }else result.textContent='برای این واژه هنوز مدخل آفلاین نداریم. می‌توانی آن را برای مرور ذخیره کنی.';
-  $('wordSay').disabled=false;$('wordSave').disabled=words.includes(selected)||words.length>=250;
+  }else result.textContent=tr('برای این واژه هنوز مدخل آفلاین نداریم. می‌توانی آن را برای مرور ذخیره کنی.',"Dieses Wort ist nicht im Offline-Wörterbuch. Du kannst es trotzdem zum Wiederholen merken.");
 }
 function contextFor(origin){
   const row=origin?.closest('[data-reader-row]');
@@ -98,14 +102,14 @@ function setPoint(index){
 }
 function putWords(next){
   try{localStorage.setItem(storeKey,JSON.stringify(next));words=next;renderWords();}
-  catch{notice.textContent='این مرورگر اجازهٔ ذخیرهٔ فهرست را نداد.';}
+  catch{notice.textContent=tr('این مرورگر اجازهٔ ذخیرهٔ فهرست را نداد.',"Die Liste konnte in diesem Browser nicht gespeichert werden.");}
 }
 const intervals=[1,3,7,14,30];
 const dueWords=()=>words.filter(w=>(reviews.get(w)?.due||0)<=Date.now());
 const resetReview=()=>{reviewing=null;$('reviewCard').hidden=true;$('reviewAnswer').textContent='';};
 function renderDue(){
   const n=dueWords().length;
-  $('reviewDue').textContent=n?new Intl.NumberFormat('fa').format(n)+' واژه برای مرور آماده است.':'الان واژه‌ای برای مرور موعددار نیست.';
+  $('reviewDue').textContent=n?new Intl.NumberFormat(tr('fa','de')).format(n)+tr(' واژه برای مرور آماده است.'," Wörter sind bereit."):tr('الان واژه‌ای برای مرور موعددار نیست.',"Gerade sind keine Wörter fällig.");
   $('reviewStart').disabled=n===0;
 }
 function startReview(){
@@ -122,7 +126,7 @@ function score(remembered){
   const next=new Map(reviews), stage=remembered?Math.min(4,(next.get(reviewing)?.stage??-1)+1):-1;
   next.set(reviewing,{stage,due:Date.now()+(remembered?intervals[stage]*86400000:600000)});
   try{localStorage.setItem(reviewKey,JSON.stringify([...next].filter(([w])=>words.includes(w))));reviews=next;resetReview();renderDue();}
-  catch{notice.textContent='زمان مرور ذخیره نشد.';}
+  catch{notice.textContent=tr('زمان مرور ذخیره نشد.',"Der nächste Termin konnte nicht gespeichert werden.");}
 }
 function renderWords(){
   const rows=words.map(word=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='soft-btn';b.lang='de';b.textContent=word;b.onclick=()=>revealWord(word,b);li.append(b);return li;});
@@ -133,14 +137,14 @@ function stopAudio(){
   window.speechSynthesis?.cancel();
   utterance=null;audioInDialog=false;
   $('readerStop').disabled=true;$('dialogStop').disabled=true;
-  $('readerPause').disabled=true;$('readerPause').textContent='مکث';
+  $('readerPause').disabled=true;$('readerPause').textContent=tr('مکث',"Pause");
 }
 function speak(items,{continueBook=false,dialogMode=false}={}){
   const status=dialogMode?$('dialogAudioStatus'):audioStatus;
   const engine=window.speechSynthesis;
   const voice=engine?.getVoices().find(v=>v.localService&&/^de(?:$|[-_])/i.test(v.lang));
   if(!voice||typeof SpeechSynthesisUtterance!=='function'){
-    status.textContent='صدای آفلاین آلمانی پیدا نشد. در تنظیمات دستگاه صدای آلمانی نصب کن.';
+    status.textContent=tr('صدای آفلاین آلمانی پیدا نشد. در تنظیمات دستگاه صدای آلمانی نصب کن.',"Keine deutsche Offline-Stimme gefunden. Installiere eine deutsche Stimme in den Geräteeinstellungen.");
     return;
   }
   stopAudio();
@@ -151,17 +155,17 @@ function speak(items,{continueBook=false,dialogMode=false}={}){
     const source=items[row];
     if(!source){
       stopAudio();
-      status.textContent=continueBook?'پایان خواندن این بخش.':'پخش پایان یافت.';return;
+      status.textContent=continueBook?tr('پایان خواندن این بخش.',"Dieser Abschnitt ist zu Ende."):tr('پخش پایان یافت.',"Die Wiedergabe ist zu Ende.");return;
     }
     const remaining=source.slice(offset);
     const next=remaining.length>800?remaining.lastIndexOf(' ',800):-1;
     const size=next>0?next:Math.min(800,remaining.length);
     if(continueBook&&!offset)setPoint(first+row);
-    status.textContent=continueBook?'در حال خواندن بند '+new Intl.NumberFormat('fa').format(first+row+1):'در حال پخش تلفظ…';
+    status.textContent=continueBook?tr('در حال خواندن بند ',"Absatz wird gelesen: ")+new Intl.NumberFormat(tr('fa','de')).format(first+row+1):tr('در حال پخش تلفظ…',"Die Aussprache wird abgespielt …");
     utterance=new SpeechSynthesisUtterance(remaining.slice(0,size));
     utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=rate;
     utterance.onend=()=>offset+size<source.length?play(row,offset+size):play(row+1);
-    utterance.onerror=()=>{if(version!==audioToken)return;stopAudio();status.textContent='پخش صدا انجام نشد.';};
+    utterance.onerror=()=>{if(version!==audioToken)return;stopAudio();status.textContent=tr('پخش صدا انجام نشد.',"Der Ton konnte nicht abgespielt werden.");};
     $('readerStop').disabled=dialogMode;
     $('dialogStop').disabled=!dialogMode;
     $('readerPause').disabled=dialogMode;
@@ -175,7 +179,7 @@ async function chapter(position,paragraph=0,{restore=false,announce=false}={}){
   $('readerMark').disabled=true;
   $('readerNext').disabled=true;$('readerPrev').disabled=true;$('readerSpeak').disabled=true;
   output.setAttribute('aria-busy','true');
-  notice.textContent='در حال خواندن بخش…';
+  notice.textContent=tr('در حال خواندن بخش…',"Der Abschnitt wird geladen …");
   try{
     const rows=await book.chapter(position);
     if(v!==version)return;
@@ -190,8 +194,8 @@ async function chapter(position,paragraph=0,{restore=false,announce=false}={}){
       frag.append(p);
     }
     output.replaceChildren(frag);currentText=rows;pos=position;$('readerBook').textContent=book.title;
-    $('readerChapter').textContent=`بخش ${position+1} از ${book.count}`;
-    notice.textContent=rows.length?'':'متن قابل خواندن در این بخش پیدا نشد.';
+    $('readerChapter').textContent=tr(`بخش ${position+1} از ${book.count}`,`Teil ${position+1} von ${book.count}`);
+    notice.textContent=rows.length?'':tr('متن قابل خواندن در این بخش پیدا نشد.',"Kein Text in diesem Abschnitt gefunden.");
     if(announce)$('readerChapter').focus();
     if(rows.length){
       const index=Math.max(0,Math.min(rows.length-1,paragraph));
@@ -202,25 +206,25 @@ async function chapter(position,paragraph=0,{restore=false,announce=false}={}){
       progress.delete(book.id);progress.set(book.id,position);
       try{localStorage.setItem(progressKey,JSON.stringify([...progress].slice(-30)));}catch{}
     }
-  }catch{if(v===version){output.replaceChildren();currentText=[];notice.textContent='این بخش از EPUB قابل خواندن نیست.';}}
+  }catch{if(v===version){output.replaceChildren();currentText=[];notice.textContent=tr('این بخش از EPUB قابل خواندن نیست.',"Dieser EPUB-Abschnitt kann nicht geöffnet werden.");}}
   finally{if(v===version){output.setAttribute('aria-busy','false');$('readerPrev').disabled=position===0;$('readerNext').disabled=position+1>=book.count;$('readerSpeak').disabled=!currentText.length;pos=position;}}
 }
 $('readerFile').onchange=async e=>{
  const input=e.target,file=input.files?.[0];if(!file)return;input.value='';
- const rev=++version;notice.textContent='در حال باز کردن فایل…';
+ const rev=++version;document.body.dataset.readerLoaded='true';notice.textContent=tr('در حال باز کردن فایل…',"Datei wird geöffnet …");
  stopAudio();audioStatus.textContent='';output.setAttribute('aria-busy','true');
  $('readerPrev').disabled=true;$('readerNext').disabled=true;$('readerSpeak').disabled=true;$('readerMark').disabled=true;
  try{const parsed=await openEpub(file);if(rev!==version)return;book=parsed;const [saved,paragraph]=points.get(book.id)||[progress.get(book.id)||0,0];await chapter(Math.min(saved,book.count-1),paragraph,{restore:true,announce:false});}
- catch{if(rev===version){notice.textContent='EPUB باز نشد. یک EPUB متنی بدون قفل و کوچک‌تر از ۱۶ مگابایت انتخاب کن.';output.setAttribute('aria-busy','false');$('readerPrev').disabled=pos===0;$('readerNext').disabled=pos+1>=book.count;$('readerSpeak').disabled=!currentText.length;$('readerMark').disabled=!currentText.length;}}
+ catch{if(rev===version){document.body.dataset.readerLoaded=String(book!==sample);notice.textContent=tr('EPUB باز نشد. یک EPUB متنی بدون قفل و کوچک‌تر از ۱۶ مگابایت انتخاب کن.',"Die Datei lässt sich nicht öffnen. Wähle eine EPUB-Datei mit Text ohne Kopierschutz, höchstens 16 MB.");output.setAttribute('aria-busy','false');$('readerPrev').disabled=pos===0;$('readerNext').disabled=pos+1>=book.count;$('readerSpeak').disabled=!currentText.length;$('readerMark').disabled=!currentText.length;}}
 };
 $('readerPrev').onclick=()=>chapter(pos-1,0,{announce:true});$('readerNext').onclick=()=>chapter(pos+1,0,{announce:true});
 $('readerSpeak').onclick=()=>speak(currentText.slice(partIndex),{continueBook:true});
-$('readerStop').onclick=()=>{stopAudio();audioStatus.textContent='صدا متوقف شد.';};
+$('readerStop').onclick=()=>{stopAudio();audioStatus.textContent=tr('صدا متوقف شد.',"Ton gestoppt.");};
 $('readerPause').onclick=()=>{
   const engine=window.speechSynthesis;
   if(!utterance||!engine)return;
-  if(engine.paused){engine.resume();$('readerPause').textContent='مکث';audioStatus.textContent='پخش ادامه دارد.';}
-  else{engine.pause();$('readerPause').textContent='ادامهٔ صدا';audioStatus.textContent='پخش مکث شد.';}
+  if(engine.paused){engine.resume();$('readerPause').textContent=tr('مکث',"Pause");audioStatus.textContent=tr('پخش ادامه دارد.',"Die Wiedergabe läuft weiter.");}
+  else{engine.pause();$('readerPause').textContent=tr('ادامهٔ صدا',"Weiter abspielen");audioStatus.textContent=tr('پخش مکث شد.',"Wiedergabe pausiert.");}
 };
 $('readerMark').onclick=()=>{
   const start=Math.min(window.innerHeight*0.42,350);
@@ -232,7 +236,7 @@ $('readerMark').onclick=()=>{
     if(gap<distance){nearest=row;distance=gap;}
   }
   const saved=setPoint(nearest?Number(nearest.dataset.readerRow):partIndex);
-  notice.textContent=saved?'جای خواندن ذخیره شد: بند '+new Intl.NumberFormat('fa').format(partIndex+1)+'.':'مرورگر اجازهٔ ذخیرهٔ جای خواندن را نداد.';
+  notice.textContent=saved?tr('جای خواندن ذخیره شد: بند ',"Leseposition gespeichert: Absatz ")+new Intl.NumberFormat(tr('fa','de')).format(partIndex+1)+'.':tr('مرورگر اجازهٔ ذخیرهٔ جای خواندن را نداد.',"Die Leseposition konnte in diesem Browser nicht gespeichert werden.");
 };
 function readPrefs(){
   try{
@@ -252,21 +256,21 @@ $('wordSay').onclick=()=>speak([selected]);
 $('wordSave').onclick=saveSelected;
 $('dialogSay').onclick=()=>speak([selected],{dialogMode:true});
 $('dialogListen').onclick=()=>speak([$('dialogContext').textContent],{dialogMode:true});
-$('dialogStop').onclick=()=>{stopAudio();$('dialogAudioStatus').textContent='صدا متوقف شد.';};
+$('dialogStop').onclick=()=>{stopAudio();$('dialogAudioStatus').textContent=tr('صدا متوقف شد.',"Ton gestoppt.");};
 $('dialogSave').onclick=()=>{saveSelected();$('dialogSave').disabled=$('wordSave').disabled;};
-$('wordClear').onclick=()=>{if(window.confirm('واژه‌های ذخیره‌شده و زمان‌بندی مرور در این مرورگر پاک شوند؟')){
+$('wordClear').onclick=()=>{if(window.confirm(tr('واژه‌های ذخیره‌شده و زمان‌بندی مرور در این مرورگر پاک شوند؟',"Gemerkte Wörter und Termine in diesem Browser löschen?"))){
  putWords([]);if(!words.length){reviews.clear();try{localStorage.removeItem(reviewKey);}catch{}resetReview();renderDue();}
 }};
 $('reviewStart').onclick=startReview;
 $('reviewReveal').onclick=()=>{
  if(!reviewing)return;
  const e=glossary.get(reviewing.toLocaleLowerCase('de'));
- $('reviewAnswer').textContent=e?e.join(' | '):'معنی این واژه در واژه‌نامهٔ نمونه نیست؛ یادآوری خودت را بسنج.';
+ if(e)paintDefinition($('reviewAnswer'),e);else $('reviewAnswer').textContent=tr('معنی این واژه در واژه‌نامهٔ نمونه نیست؛ یادآوری خودت را بسنج.',"Das Wort ist nicht im Beispielwörterbuch. Prüfe, ob du es noch weißt.");
  $('reviewAgain').disabled=false;$('reviewGot').disabled=false;
 };
 $('reviewAgain').onclick=()=>score(false);$('reviewGot').onclick=()=>score(true);
 
-$('wordSearch').onsubmit=e=>{e.preventDefault();const valid=term($('readerWord').value);if(valid)revealWord(valid);else $('wordResult').textContent='برای کارت واژه، یک واژهٔ آلمانی وارد کن.';};
+$('wordSearch').onsubmit=e=>{e.preventDefault();const valid=term($('readerWord').value);if(valid)revealWord(valid);else $('wordResult').textContent=tr('برای کارت واژه، یک واژهٔ آلمانی وارد کن.',"Gib ein deutsches Wort ein.");};
 $('readerWord').oninput=()=>{selected='';$('wordResult').textContent='';$('wordSave').disabled=true;$('wordSay').disabled=true;};
 let hold,start,heldTarget=null,heldAt=0;
 output.addEventListener('click',e=>{

@@ -1,0 +1,15 @@
+[data-author-admin][hidden],#roleManagement[hidden],#authorReviewNoteField[hidden]{display:none!important}
+.author-manager-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:.75rem}
+.author-manager-header h3,.author-manager-header .eyebrow{margin:.25rem 0}
+.author-manager-group{padding-block:.85rem;border-top:1px solid var(--border,#ded8cb)}
+.author-manager-group h4{margin:.4rem 0 .7rem}
+.author-manager .role-user-row{align-items:start;gap:.65rem;overflow-wrap:anywhere;flex-wrap:wrap}
+.author-manager .role-user-row .admin-actions{margin-block:0}
+.author-manager .role-user-row p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.35rem 0}
+.author-manager summary{cursor:pointer;min-height:44px;align-content:center}
+.author-manager button{min-height:44px}
+.author-admin-dialog{inline-size:min(500px,calc(100% - 2rem));max-block-size:calc(100dvh - 2rem);padding:clamp(16px,4vw,25px);overflow:auto;color:var(--text);background:var(--surface)}
+.author-admin-dialog::backdrop{background:rgba(15,18,24,.55)}
+.author-admin-dialog form{display:grid;gap:12px}
+.author-admin-dialog :is(h3,p){margin:0;overflow-wrap:anywhere}
+#authorManagerTitle{scroll-margin-block-start:5rem}

@@ -19,6 +19,7 @@ const root=path.resolve(__dirname,'../dist');
  const browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
  try{
   const c=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),p=await c.newPage(),errors=[];
+  await c.addCookies([{name:'lexipfad_language',value:'fa',url:origin}]);
   p.on('pageerror',err=>errors.push(err.message));
   await c.route('**/*',route=>{
    const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();

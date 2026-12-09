@@ -8,7 +8,10 @@
   let syncFlight=null;
   let recoverySession=null;
   const recoveryWaiters=new Set();
-  const recoveryPage=location.pathname?.split('/').pop()==='reset-password.html';
+  const currentPage=location.pathname?.split('/').pop();
+  // These entry points use account-specific reads, not the public catalog.
+  const accountOnly=['login.html','signup.html','reset-password.html','profile.html','author-request.html'].includes(currentPage);
+  const recoveryPage=currentPage==='reset-password.html';
   const recoveryQuery=recoveryPage?new URLSearchParams(location.search):null;
   const recoveryHash=recoveryPage?new URLSearchParams(location.hash.slice(1)):null;
   const recoveryHint=recoveryPage&&(recoveryQuery.has('code')||recoveryHash.get('type')==='recovery');
@@ -113,7 +116,9 @@
     if(!configured()){hydrated=true;setStatus('local');return getStatus()}
     if(!cloudAvailable()){hydrated=true;setStatus('error','Supabase SDK بارگذاری نشد؛ داده محلی استفاده می‌شود.');return getStatus()}
     try{
-      setStatus('loading');hydrateFailed=false;await refreshAuth();const remote=await fetchContent();
+      setStatus('loading');hydrateFailed=false;await refreshAuth();
+      if(accountOnly){hydrated=true;setStatus('ready');return getStatus()}
+      const remote=await fetchContent();
       if(remote&&Object.keys(remote.levels).length){
         lastCloudContent=window.GL.clone(remote);
         const pending=loadPending();
@@ -129,7 +134,9 @@
   }
   async function signIn(email,password){
     const c=ensureClient();if(!c)throw new Error('Supabase تنظیم نشده است.');
-    const q=await c.auth.signInWithPassword({email,password});if(q.error)throw q.error;user=q.data.user;await refreshAuth();hydrated=false;await hydrate();return{user,role};
+    const q=await c.auth.signInWithPassword({email,password});if(q.error)throw q.error;user=q.data.user;
+    if(accountOnly){await refreshAuth();hydrated=true;setStatus('ready');return{user,role};}
+    hydrated=false;await hydrate();return{user,role};
   }
   async function signUp(email,password,displayName='',emailRedirectTo){
     const c=ensureClient();if(!c)throw new Error('Supabase تنظیم نشده است.');

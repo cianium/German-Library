@@ -1,19 +1,21 @@
 (()=>{
+ const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
  const $=id=>document.getElementById(id);
  const status=$('profileStatus'),guest=$('profileGuest'),panel=$('profileUser'),workspace=$('profileWorkspace'),email=$('profileEmail'),field=$('profileDisplayName');
  const form=$('profileName'),save=form.querySelector('button'),logout=$('profileLogout'),retry=$('profileRetry'),authorRequest=$('profileAuthorRequest');
  let confirmedLearningScope=false;
- const fmt=new Intl.NumberFormat('fa-IR');
+ const fmt=new Intl.NumberFormat(t('fa-IR','de-DE'));
+ status.removeAttribute('data-de');$('profileWeeklyLabel').removeAttribute('data-de');
  function renderLearning(){
    const summary=$('profileWeeklyGoal'), meter=$('profileWeeklyMeter');
    const practice=window.LexPractice;
    const data=confirmedLearningScope?practice?.load():null;
    summary.hidden=!data?.enabled;
    meter.value=0;
-   if(!data?.enabled){$('profileWeeklyLabel').textContent='هدف این هفته';return;}
+   if(!data?.enabled){$('profileWeeklyLabel').textContent=t('هدف این هفته',"Ziel für diese Woche");return;}
    const count=practice.weekProgress(data);
    meter.max=data.goal;meter.value=Math.min(count,data.goal);
-   $('profileWeeklyLabel').textContent='هدف این هفته: '+fmt.format(count)+' از '+fmt.format(data.goal)+' تمرین';
+   $('profileWeeklyLabel').textContent=t('هدف این هفته: '+fmt.format(count)+' از '+fmt.format(data.goal)+' تمرین','Ziel für diese Woche: '+fmt.format(count)+' von '+fmt.format(data.goal)+' Übungen');
  }
  let generation=0,activeUser=null,activeRole=null,original='',saving=false,loggingOut=false;
  function message(value){status.textContent=value;}
@@ -21,13 +23,13 @@
  async function render(isRefresh=false){
    const rev=++generation;confirmedLearningScope=false;renderLearning();activeUser=null;activeRole=null;original='';saving=false;
    panel.hidden=true;guest.hidden=true;email.textContent='';field.value='';workspace.hidden=true;workspace.removeAttribute('href');
-   form.hidden=true;retry.hidden=true;message('در حال بررسی حساب…');
-   if(!GLBackend.configured()){confirmedLearningScope=true;renderLearning();message('سرویس حساب در این محیط تنظیم نشده است.');return;}
+   form.hidden=true;retry.hidden=true;message(t('در حال بررسی حساب…',"Dein Konto wird geladen …"));
+   if(!GLBackend.configured()){confirmedLearningScope=true;renderLearning();message(t('سرویس حساب در این محیط تنظیم نشده است.',"Hier gibt es noch keinen Zugang zu deinem Konto."));return;}
    try{
      const {user,role}=isRefresh?await GLBackend.refreshAuth():{user:GLBackend.currentUser(),role:GLBackend.currentRole()};
      if(rev!==generation)return;
      confirmedLearningScope=true;renderLearning();
-     if(!user){message('وارد حساب نشده‌ای.');guest.hidden=false;return;}
+     if(!user){message(t('وارد حساب نشده‌ای.',"Du bist nicht angemeldet."));guest.hidden=false;return;}
      activeUser=user.id;activeRole=role;email.textContent=user.email||'—';panel.hidden=false;
      authorRequest.hidden=role!=='learner';
      const result=await GLBackend.getClient().from('profiles').select('display_name').eq('id',user.id).maybeSingle();
@@ -37,10 +39,10 @@
      field.value=original;
      if(['admin','editor','author'].includes(role)){workspace.hidden=false;workspace.href=role==='author'?'article-studio.html':'admin.html';}
      form.hidden=!result.data;
-     message(GL.qs('notice')==='workspace'&&role==='learner'?'وارد حساب شدی؛ این حساب به فضای کاری دسترسی ندارد.':'حساب کاربری فعال است.');
-     if(!result.data){retry.hidden=false;message('پروفایل هنوز آماده نیست. می‌توانی دوباره بارگیری کنی یا خارج شوی.');}
+     message(GL.qs('notice')==='workspace'&&role==='learner'?t('وارد حساب شدی؛ این حساب به فضای کاری دسترسی ندارد.',"Du bist angemeldet. Dein Konto hat keinen Zugang zum Arbeitsbereich."):t('حساب کاربری فعال است.',"Du bist angemeldet."));
+     if(!result.data){retry.hidden=false;message(t('پروفایل هنوز آماده نیست. می‌توانی دوباره بارگیری کنی یا خارج شوی.',"Dein Profil ist noch nicht bereit. Versuche es noch einmal oder melde dich ab."));}
      updateSave();
-   }catch{if(rev===generation){retry.hidden=false;message('بارگیری حساب انجام نشد. اتصال را بررسی و دوباره تلاش کن.');}}
+   }catch{if(rev===generation){retry.hidden=false;message(t('بارگیری حساب انجام نشد. اتصال را بررسی و دوباره تلاش کن.',"Wir können dein Konto nicht laden. Prüfe das Internet und versuche es noch einmal."));}}
  }
  field.addEventListener('input',updateSave);
  retry.addEventListener('click',()=>void render(true));
@@ -48,23 +50,23 @@
    e.preventDefault();
    const id=activeUser,rev=generation,name=field.value.trim();
    if(save.disabled||!id||GLBackend.currentUser()?.id!==id||!name||name.length>80)return;
-   saving=true;updateSave();message('در حال ذخیرهٔ نام…');
+   saving=true;updateSave();message(t('در حال ذخیرهٔ نام…',"Wir speichern deinen Namen …"));
    try{
      const {error,data}=await GLBackend.getClient().from('profiles').update({display_name:name}).eq('id',id).select('id').maybeSingle();
      if(error||data?.id!==id)throw error||new Error('No matching profile');
      if(rev===generation&&GLBackend.currentUser()?.id===id){
        original=name;
        if(field.value.trim()===name)field.value=name;
-       message('نام نمایشی ذخیره شد.');
+       message(t('نام نمایشی ذخیره شد.',"Dein Name ist gespeichert."));
      }
-   }catch{if(rev===generation)message('نام ذخیره نشد. دوباره تلاش کن.');}
+   }catch{if(rev===generation)message(t('نام ذخیره نشد. دوباره تلاش کن.',"Dein Name wurde nicht gespeichert. Versuche es noch einmal."));}
    finally{if(rev===generation){saving=false;updateSave();}}
  });
  logout.addEventListener('click',async ()=>{
    if(loggingOut)return;
    loggingOut=true;logout.disabled=true;updateSave();
    try{await GLBackend.signOut();await render();if(!guest.hidden)guest.querySelector('a')?.focus();}
-   catch{message('خروج انجام نشد. دوباره تلاش کن.');}
+   catch{message(t('خروج انجام نشد. دوباره تلاش کن.',"Abmelden geht gerade nicht. Versuche es noch einmal."));}
    finally{loggingOut=false;logout.disabled=false;updateSave();}
  });
  document.addEventListener('gl:auth-changed',()=>{

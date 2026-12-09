@@ -47,7 +47,7 @@ for(const [name,markup] of [['desktop',desktopNav()],['mobile',mobileBottomNav()
   assert.equal((inner.match(/aria-current="page"/g)||[]).length,name==='desktop'?1:0,`${name} must not highlight an unrelated destination`);
 }
 assert.equal((mobileMenu().match(/href="\/articles"/g)||[]).length,1,'article appears exactly once in the secondary menu');
-assert(mobileMenu().includes('aria-label="باز کردن منو"'),'secondary menu accessible label');
+assert(mobileMenu('fa').includes('aria-label="باز کردن منو"')&&mobileMenu().includes('aria-label="Menü öffnen"'),'secondary menu accessible label in both languages');
 for(const destination of ['media.html?mode=watch','media.html?mode=listen','books.html','profile.html'])assert(read('../assets/site-ui.js').includes(destination));
 assert(read('../api/article.js').includes('if(!String(s||\'\').trim())return \'\';'),'empty URLs cannot silently resolve to homepage');
 console.log('P0 QA: article source access policy, intended role matrix, shared five-item SSR nav, valid URL fallback PASS');

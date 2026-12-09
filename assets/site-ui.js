@@ -1,6 +1,14 @@
 /* V7.3: shared presentation; content ownership remains in the existing catalog. */
 (()=>{
   const key='gl_theme_v73';
+  const locale=window.LexLocale;
+  const local=(fa,de)=>locale?.t(fa,de)??fa;
+  const languageButton=()=>{
+    if(!locale||locale.staff)return null;
+    const b=document.createElement('button');b.type='button';b.className='soft-btn language-toggle';b.dataset.lexToggle='';
+    const label=b.appendChild(document.createElement('span'));label.lang=local('de','fa');label.dir=local('ltr','rtl');label.textContent=local('Deutsch','پارسی');
+    locale.bind(b);return b;
+  };
   const icons={
     home:'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',
     levels:'<path d="M4 4h16v16H4zM4 10h16M10 4v16"/>',
@@ -19,14 +27,18 @@
     telegram:'<path d="m3 11 17-7-4 16-5-5-3 3 1-5z"/><path d="m9 13 7-6"/>'
   };
   const svg=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[name]||icons.home}</svg>`;
-  function applyTheme(next){document.documentElement.dataset.theme=next;try{localStorage.setItem(key,next)}catch(e){};document.querySelectorAll('[data-theme-toggle]').forEach(b=>{b.innerHTML=svg(next==='dark'?'sun':'moon');b.setAttribute('aria-label',next==='dark'?'فعال کردن حالت روشن':'فعال کردن حالت تیره');b.title=b.getAttribute('aria-label')});document.querySelector('meta[name=theme-color]')?.setAttribute('content',next==='dark'?'#0d1a21':'#f8f5ee')}
+  function applyTheme(next){document.documentElement.dataset.theme=next;try{localStorage.setItem(key,next)}catch(e){};document.querySelectorAll('[data-theme-toggle]').forEach(b=>{b.innerHTML=svg(next==='dark'?'sun':'moon');b.setAttribute('aria-label',next==='dark'?local('فعال کردن حالت روشن','Helle Ansicht'):local('فعال کردن حالت تیره','Dunkle Ansicht'));b.title=b.getAttribute('aria-label')});document.querySelector('meta[name=theme-color]')?.setAttribute('content',next==='dark'?'#0d1a21':'#f8f5ee')}
   const stored=(()=>{try{return localStorage.getItem(key)}catch(e){return null}})();
   applyTheme(stored==='dark'?'dark':'light');
   document.querySelectorAll('.header-actions').forEach(box=>{if(box.querySelector('[data-theme-toggle]'))return;const b=document.createElement('button');b.type='button';b.className='icon-btn theme-toggle';b.dataset.themeToggle='';box.prepend(b);b.addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'))});
   applyTheme(document.documentElement.dataset.theme);
-  const bottomItems=[['index.html','home','خانه'],['media.html?mode=watch','media','تماشا'],['books.html','library','کتابخانه'],['media.html?mode=listen','audio','شنیدن'],['profile.html','user','پروفایل']];
-  const navItems=[...bottomItems.slice(0,4),['articles','articles','مقالات']];
-  const menuItems=[['articles','articles','مقالات'],['levels.html','levels','سطوح'],['placement.html','placement','بررسی سطح'],['practice.html','practice','مرکز تمرین'],['roadmap.html','roadmap','نقشهٔ راه'],['special.html','special','منتخب‌های ویژه']];
+  const primaryHeader=[...document.querySelectorAll('.header-actions')].find(el=>!el.closest('.admin-page'));
+  if(primaryHeader&&!document.querySelector('[data-lex-toggle]')){
+    const button=languageButton();if(button)primaryHeader.insertBefore(button,primaryHeader.querySelector('.mobile-menu')||null);
+  }
+  const bottomItems=[['index.html','home',local('خانه','Start')],['media.html?mode=watch','media',local('تماشا','Videos')],['books.html','library',local('کتابخانه','Bibliothek')],['media.html?mode=listen','audio',local('شنیدن','Hören')],['profile.html','user',local('پروفایل','Profil')]];
+  const navItems=[...bottomItems.slice(0,4),['articles','articles',local('مقالات','Artikel')]];
+  const menuItems=[['articles','articles',local('مقالات','Artikel')],['levels.html','levels',local('سطوح','Niveaus')],['placement.html','placement',local('بررسی سطح','Niveau testen')],['practice.html','practice',local('مرکز تمرین','Üben')],['roadmap.html','roadmap',local('نقشهٔ راه','Lernplan')],['special.html','special',local('منتخب‌های ویژه','Unsere Tipps')]];
   const current=location.pathname.split('/').pop()||'index.html';
   const workspacePages=new Set(['admin.html','article-studio.html','article-preview.html','login.html','signup.html','author-request.html','reset-password.html']);
   const isWorkspace=workspacePages.has(current);
@@ -35,13 +47,17 @@
   const menuKey=({ 'placement.html':'placement','practice.html':'practice','roadmap.html':'roadmap','special.html':'special' })[current]||activeKey;
   if(!isWorkspace){
     document.body.classList.add('public-page');
+    document.querySelectorAll('.brand-subtitle').forEach(el=>{
+      if(locale?.isGerman)el.textContent='Deutsch lernen';
+    });
     document.querySelectorAll('.header-actions').forEach(box=>{
+      if(current==='reader.html')return;
       let search=box.querySelector(':scope > a[href^="resources.html"]');
       if(!search){search=document.createElement('a');search.href='resources.html';search.className='icon-btn public-search-link';box.insertBefore(search,box.querySelector('.mobile-menu')||null)}
-      search.classList.add('public-search-link');search.innerHTML=svg('search');search.setAttribute('aria-label','جست‌وجوی منابع');search.title='جست‌وجوی منابع';
+      search.classList.add('public-search-link');search.innerHTML=svg('search');search.setAttribute('aria-label',local('جست‌وجوی منابع','Suchen'));search.title=search.getAttribute('aria-label');
       if(!box.querySelector('[data-account-link]')){const account=document.createElement('a');account.className='icon-btn public-account-link';account.dataset.accountLink='';account.innerHTML=svg('user');box.insertBefore(account,box.querySelector('.mobile-menu')||null)}
     });
-    const updateAccount=()=>{const signedIn=Boolean(window.GLBackend?.currentUser?.());document.querySelectorAll('[data-account-link]').forEach(a=>{a.href=signedIn?'profile.html':'login.html';a.setAttribute('aria-label',signedIn?'پروفایل کاربر':'ورود به حساب');a.title=a.getAttribute('aria-label')})};
+    const updateAccount=()=>{const signedIn=Boolean(window.GLBackend?.currentUser?.());document.querySelectorAll('[data-account-link]').forEach(a=>{a.href=signedIn?'profile.html':'login.html';a.setAttribute('aria-label',signedIn?local('پروفایل کاربر','Mein Profil'):local('ورود به حساب','Anmelden'));a.title=a.getAttribute('aria-label')})};
     updateAccount();document.addEventListener('gl:auth-changed',updateAccount);
     document.addEventListener('gl:backend-status',updateAccount);
     window.addEventListener('pageshow',updateAccount);
@@ -59,11 +75,12 @@
     }
   }
   document.querySelectorAll('.mobile-bottom-nav:not(.admin-mobile-nav)').forEach(nav=>{
-    nav.classList.add('floating-glass-nav');nav.setAttribute('aria-label','ناوبری اصلی موبایل');
+    nav.classList.add('floating-glass-nav');nav.setAttribute('aria-label',local('ناوبری اصلی موبایل','Hauptmenü'));
     nav.innerHTML=bottomItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
   });
-  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
+  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.setAttribute('aria-label',local('ناوبری اصلی','Hauptmenü'));nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
   document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{
+    nav.setAttribute('aria-label',local('منوی موبایل','Weitere Seiten'));
     nav.innerHTML=menuItems.map(([href,icon,label])=>`<a href="${href}" ${menuKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('');
     if(!isWorkspace){
       const toggle=document.createElement('button');toggle.type='button';toggle.className='soft-btn secondary-theme-toggle';toggle.dataset.themeToggle='';
@@ -78,7 +95,8 @@
     const menus=[...document.querySelectorAll('details.mobile-menu')];
     for(const menu of menus){
       const trigger=menu.querySelector('summary');
-      menu.addEventListener('toggle',()=>trigger?.setAttribute('aria-label',menu.open?'بستن منو':'باز کردن منو'));
+      trigger?.setAttribute('aria-label',local('باز کردن منو','Menü öffnen'));
+      menu.addEventListener('toggle',()=>trigger?.setAttribute('aria-label',menu.open?local('بستن منو','Menü schließen'):local('باز کردن منو','Menü öffnen')));
       menu.addEventListener('keydown',event=>{
         if(event.key!=='Escape'||!menu.open)return;
         event.preventDefault();menu.open=false;trigger?.focus();
@@ -99,7 +117,7 @@
   document.querySelectorAll('footer.footer').forEach(footer=>{
     if(current==='reader.html'){footer.classList.add('reader-footer');footer.replaceChildren();return;}
     const config=window.GL_CONFIG||{};
-    const links=socialLink(config.instagramUrl,'instagram','اینستاگرام',['instagram.com','www.instagram.com'])+socialLink(config.telegramUrl,'telegram','تلگرام',['t.me','www.t.me','telegram.me']);
-    footer.innerHTML=`<div class="footer-grid"><div class="footer-intro"><a class="footer-brand" href="index.html"><span class="brand-mark"><img src="assets/brand/lexipfad-icon.png" alt="" width="29" height="26" decoding="async"></span><span class="brand-title"><img class="brand-word brand-word-light" src="assets/brand/lexipfad-wordmark-light.png" alt="Lexipfad" width="85" height="24" decoding="async"><img class="brand-word brand-word-dark" src="assets/brand/lexipfad-wordmark-dark.png" alt="" width="85" height="24" decoding="async"></span></a><p>کتابخانهٔ تعاملی آلمانی</p>${links?`<div class="footer-social-row" aria-label="شبکه‌های اجتماعی">${links}</div>`:''}</div><nav class="footer-links" aria-label="محصول"><strong>محصول</strong><a href="books.html">کتابخانه</a><a href="media.html?mode=watch">تماشا</a><a href="media.html?mode=listen">شنیدن</a></nav><nav class="footer-links" aria-label="راهنما"><strong>راهنما</strong><a href="roadmap.html">نقشهٔ راه</a><a href="articles">مقالات</a><a href="index.html#faq-title">سؤال‌های رایج</a></nav></div><div class="footer-bottom"><span>Lexipfad · Designed & built by <strong class="footer-signature">Kian</strong></span></div>`;
+    const links=socialLink(config.instagramUrl,'instagram',local('اینستاگرام','Instagram'),['instagram.com','www.instagram.com'])+socialLink(config.telegramUrl,'telegram',local('تلگرام','Telegram'),['t.me','www.t.me','telegram.me']);
+    footer.innerHTML=`<div class="footer-grid"><div class="footer-intro"><a class="footer-brand" href="index.html"><span class="brand-mark"><img src="assets/brand/lexipfad-icon.png" alt="" width="29" height="26" decoding="async"></span><span class="brand-title"><img class="brand-word brand-word-light" src="assets/brand/lexipfad-wordmark-light.png" alt="Lexipfad" width="85" height="24" decoding="async"><img class="brand-word brand-word-dark" src="assets/brand/lexipfad-wordmark-dark.png" alt="" width="85" height="24" decoding="async"></span></a><p>${local('کتابخانهٔ تعاملی آلمانی','Deine Bibliothek für Deutsch')}</p>${links?`<div class="footer-social-row" aria-label="${local('شبکه\u200cهای اجتماعی','Soziale Medien')}">${links}</div>`:''}</div><nav class="footer-links" aria-label="${local('محصول','Entdecken')}"><strong>${local('محصول','Entdecken')}</strong><a href="books.html">${local('کتابخانه','Bibliothek')}</a><a href="media.html?mode=watch">${local('تماشا','Videos')}</a><a href="media.html?mode=listen">${local('شنیدن','Hören')}</a></nav><nav class="footer-links" aria-label="${local('راهنما','Hilfe')}"><strong>${local('راهنما','Hilfe')}</strong><a href="roadmap.html">${local('نقشهٔ راه','Lernplan')}</a><a href="articles">${local('مقالات','Artikel')}</a><a href="index.html#faq-title">${local('سؤال\u200cهای رایج','Fragen und Antworten')}</a></nav></div><div class="footer-bottom"><span>Lexipfad · Designed & built by <strong class="footer-signature">Kian</strong></span></div>`;
   });
 })();
