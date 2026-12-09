@@ -39,7 +39,7 @@ GL.boot(()=>{
     const card=make('a');card.className='neo-card lex-home-article';card.href='/articles/'+encodeURIComponent(a.slug);
     const heading=make('strong',a.title);heading.dir='auto';if(['de','fa','en'].includes(a.locale))heading.lang=a.locale;
     const desc=make('span',typeof a.excerpt==='string'?a.excerpt:'');desc.dir='auto';
-    const meta=make('small',Array.isArray(a.levels)?a.levels.filter(v=>['A1','A2','B1','B2','C1','C2'].includes(v)).join(' · '):'');
+    const meta=make('small',Array.isArray(a.levels)?a.levels.filter(v=>['A1','A2','B1','B1+','B2','C1','C2'].includes(v)).join(' · '):'');
     card.append(heading,desc,meta);feed.append(card);
    }
    feedStatus.textContent=feed.children.length?'':T('هنوز مقاله‌ای منتشر نشده است.','Noch keine Artikel veröffentlicht.');

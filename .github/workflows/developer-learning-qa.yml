@@ -61,6 +61,8 @@ jobs:
           node tools/admin-media-editor-qa.cjs
           node tools/admin-author-workflow-qa.cjs
           node tools/epub-account-browser-qa.cjs
+          node tools/customer-home-browser-qa.cjs
+          node tools/reader-context-qa.cjs
   editorial:
     if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest

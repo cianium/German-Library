@@ -23,6 +23,10 @@ const root=path.resolve(__dirname,'../dist');
   p.on('pageerror',err=>errors.push(err.message));
   await c.route('**/*',route=>{
    const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();
+   if(u.pathname==='/api/articles'){
+    const popular=u.searchParams.get('format')==='popular';
+    return route.fulfill({contentType:'application/json',body:JSON.stringify({articles:[{slug:popular?'qa-popular':'qa-latest',title:popular?'Beliebter Artikel':'Neuer Artikel',excerpt:'<img src=x onerror=alert(1)>',locale:'de',levels:['B1+'],helpful_count:3},{slug:'javascript:bad',title:'Invalid slug',helpful_count:99}]})});
+   }
    if(u.pathname==='/assets/backend.js')return route.fulfill({contentType:'text/javascript',body:`(()=>{let n=0;window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMode:()=>false,currentUser:()=>window.lexQAUser||null,resolveResourceUrl:async()=>{n++;await new Promise(r=>setTimeout(r,500));return n>1?'https://files.example.test/verified.pdf':''}}})()`});
    return route.continue();
   });
@@ -40,6 +44,11 @@ const root=path.resolve(__dirname,'../dist');
    await p.setViewportSize({width:w,height:844});await go('/');
    await p.getByRole('heading',{name:'آلمانی را از چیزی که دوست داری یاد بگیر.'}).waitFor();
    assert.equal(await p.locator('#learnerHome').isVisible(),false);
+   await p.locator('#homeArticleFeed a[href="/articles/qa-latest"]').waitFor();
+   await p.locator('#homePopularFeed a[href="/articles/qa-popular"]').waitFor();
+   assert.equal(await p.locator('#homeArticleFeed a').count(),1);
+   assert.equal(await p.locator('#homePopularFeed a').count(),1);
+   assert.equal(await p.locator('#homeArticleFeed img').count(),0);
    assert.equal(await p.locator('#levelGrid a').count(),5);
    assert.equal(await p.locator('#levelGrid a[href*=C2]').count(),0);
    assert.equal(await p.locator('.lex-hero-reader img').evaluate(img=>img.complete&&img.naturalWidth===620),true);

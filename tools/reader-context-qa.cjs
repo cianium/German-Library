@@ -1,4 +1,4 @@
-const {chromium}=require('playwright');
+const {chromium}=require(process.env.PLAYWRIGHT_DIR||'playwright');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const http=require('node:http'),assert=require('node:assert/strict');

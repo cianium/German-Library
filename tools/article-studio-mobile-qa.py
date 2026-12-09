@@ -25,11 +25,12 @@ with sync_playwright() as p:
     page.set_content(html('article-studio.html'),wait_until='domcontentloaded')
     page.add_script_tag(content="const NativeURL=window.URL;window.URL=class extends NativeURL{constructor(input,base){super(input,base==='null'?'https://local.example/':base)}}")
     page.add_script_tag(content='''
-window.GL={boot:fn=>Promise.resolve().then(fn)};
-window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.example',user_metadata:{full_name:'آزمایشگر'}},role:'author'}),requireStaff:async()=>({allowed:true}),getClient:()=>({from:(table)=>({insert(){return this},single(){return Promise.resolve({error:{message:"Fixture save disabled"}})},select(){return this},eq(){return this},order(){return this},limit(){return this},then(resolve){let data=table==='courses'?[{id:'b1-demo',title:'Netzwerk B1',level_code:'B1',status:'published'}]:table==='resources'?[{id:'grammar-demo',title:'Grammatik B1',level_code:'B1',status:'published'}]:table==='published_articles'?[{slug:'b1-guide',title:'Wortstellung B1'}]:[];return Promise.resolve({data,error:null}).then(resolve)}})})};
+window.GL={boot:fn=>Promise.resolve().then(fn)};window.articleScope=[];
+window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.example',user_metadata:{full_name:'آزمایشگر'}},role:'author'}),requireStaff:async()=>({allowed:true}),getClient:()=>({from:(table)=>({insert(){return this},single(){return Promise.resolve({error:{message:"Fixture save disabled"}})},select(){return this},eq(key,value){if(table==='articles')window.articleScope.push([key,value]);return this},order(){return this},limit(){return this},then(resolve){let data=table==='courses'?[{id:'b1-demo',title:'Netzwerk B1',level_code:'B1',status:'published'}]:table==='resources'?[{id:'grammar-demo',title:'Grammatik B1',level_code:'B1',status:'published'}]:table==='published_articles'?[{slug:'b1-guide',title:'Wortstellung B1'}]:[];return Promise.resolve({data,error:null}).then(resolve)}})})};
 ''')
     page.add_script_tag(content=(ROOT/'assets/article-studio.js').read_text())
     page.locator('#newArticle').wait_for()
+    page.wait_for_function("articleScope.some(pair=>pair[0]==='author_id'&&pair[1]==='writer-1')")
     assert page.locator('#studioAdminLink').is_hidden()
     assert page.locator('#studioMobileNav > *').count()==5
     page.locator('#newArticle').click()
