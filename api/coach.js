@@ -7,10 +7,12 @@ export default async function handler(req,res){
  const method=req.method||'GET';
  if(!['GET','HEAD','POST'].includes(method))return send(405,{error:'method'},{Allow:'GET, HEAD, POST'});
  const config=coachConfig();
- if(method==='GET'||method==='HEAD')return send(200,{available:!!config,voice:Boolean(config?.voice)});
+ if(method==='GET'||method==='HEAD')return send(200,{available:!!config,voice:Boolean(config?.voice),...(config?{provider:config.provider}:{})});
  if(req.headers?.['sec-fetch-site']&&!['same-origin','none'].includes(String(req.headers['sec-fetch-site'])))return send(403,{error:'origin'});
  if(!/^application\/json(?:;|$)/i.test(String(req.headers?.['content-type']||'')))return send(415,{error:'content-type'});
  if(!config)return send(503,{error:'not-configured'});
+ // The selected provider must match the consent displayed by the client. Legacy clients are OpenAI-only.
+ if(String(req.headers?.['x-lexipfad-coach-provider']||'openai')!==config.provider)return send(409,{error:'provider-changed'});
  if(Number(req.headers?.['content-length']||0)>coachMaxBody)return send(413,{error:'size'});
  let body;
  try{

@@ -5,7 +5,7 @@ const env={
  SUPABASE_URL:'https://lexipfad-synthetic.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fakeonly',
  LEXIPFAD_COACH_DB_SECRET_KEY:'sb_secret_local_fixture_only',LEXIPFAD_COACH_OPENAI_API_KEY:'sk-local-fixture-never-send',
  LEXIPFAD_COACH_ENABLED:'true',LEXIPFAD_COACH_MODEL:'gpt-fixture',
- LEXIPFAD_COACH_TRANSCRIBE_MODEL:'gpt-4o-mini-transcribe'
+ LEXIPFAD_COACH_TRANSCRIBE_MODEL:'gpt-4o-mini-transcribe',LEXIPFAD_COACH_PROVIDER:'openai'
 };
 const response=()=>({headers:{},setHeader(k,v){this.headers[k]=v},end(raw){this.value=raw?JSON.parse(raw):null}});
 const valid={mode:'word',consent:true,language:'fa',level:'A1',word:'Bibliothek',context:'Das ist die Bibliothek.'};
@@ -22,6 +22,8 @@ try{
  let res=response();await handler({method:'GET',headers:{}},res);assert.deepEqual(res.value,{available:false,voice:false});
  assert.equal(coachConfig({...env,LEXIPFAD_COACH_DB_SECRET_KEY:'sb_publishable_no'}),null);
  assert.equal(normalizeCoachInput({...valid,context:'x'.repeat(481)}),null);
+ assert.equal(coachConfig({...env,LEXIPFAD_COACH_PROVIDER:'constructor'}),null);
+ assert.equal(normalizeCoachInput({...valid,level:'C2'}).level,'C2');
  assert.equal(normalizeCoachInput({...options,audio:Buffer.alloc(32).toString('base64')}),null);
  Object.assign(process.env,env);
  assert.deepEqual(normalizeCoachInput(valid),{mode:'word',language:'fa',level:'A1',message:'Bibliothek',context:'Das ist die Bibliothek.'});
@@ -55,13 +57,14 @@ try{
    assert.equal(Object.keys(payload).includes('user_id'),false);
    if(unavailable)return {ok:false,status:500};
    const result={meaning:'Bibliothek',explanation:'Kurze Erklärung',example:'Die Bibliothek ist offen.',translation:'کتابخانه باز است.',practice:'Ergänze einen kurzen Satz.',german:'Ich gehe in die Bibliothek.'};
+   if(expectedUnits!==2)Object.assign(result,{meaningFa:'کتابخانه',exampleTranslationFa:'کتابخانه باز است.',lemma:'Bibliothek',article:'die',plural:'Bibliotheken',partOfSpeech:'Nomen',conjugation:'',synonyms:'',antonyms:''});
    return {ok:true,json:async()=>({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(result)}]}]})};
  };
  let expectedUnits=1,expectedMessage='Bibliothek',expectedMode='word';
  const post=async(body,extra={})=>{
    const res=response();await handler({method:'POST',headers:{'content-type':'application/json',authorization:'Bearer fixture.token.signature',...extra},body},res);return res;
  };
- res=response();await handler({method:'GET',headers:{}},res);assert.deepEqual(res.value,{available:true,voice:true});
+ res=response();await handler({method:'GET',headers:{}},res);assert.deepEqual(res.value,{available:true,voice:true,provider:'openai'});
  assert.equal((await post({...valid,consent:false})).statusCode,400);
  assert.equal((await post(valid,{authorization:''})).statusCode,401);
  assert.equal((await post(valid,{'sec-fetch-site':'cross-site'})).statusCode,403);

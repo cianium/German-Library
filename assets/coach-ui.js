@@ -10,6 +10,7 @@
  const record=$('coachRecord'),stop=$('coachRecordStop'),audio=$('coachAudio'),preview=$('coachLocalPreview');
  const voiceSection=$('coachVoice'),voiceSupport=$('coachVoiceSupport'),cancel=$('coachCancel'),sendText=$('coachTextSend'),sendVoice=$('coachVoiceSend');
  const result=$('coachResult'),output=$('coachAnswer'),speak=$('coachSpeak'),stopSpeak=$('coachSpeakStop');
+ const providerLabel=document.createElement('p');providerLabel.className='customer-panel-status';panel.prepend(providerLabel);
  const modes=[
   ['webm','audio/webm;codecs=opus'],['ogg','audio/ogg;codecs=opus'],['mp4','audio/mp4'],
   ['webm','audio/webm'],['ogg','audio/ogg']
@@ -28,6 +29,7 @@
  function sync(){
   const allowed=Boolean(caps?.available&&account);
   panel.hidden=!allowed;
+  providerLabel.textContent=t('ارائه‌دهنده پاسخ: ','KI-Anbieter: ')+(caps?.provider==='anthropic'?'Anthropic':'OpenAI');
   voiceSection.hidden=!allowed||!caps?.voice;
   voiceSupport.hidden=canRecord;
   voiceSupport.textContent=t('ضبط امن در این مرورگر در دسترس نیست. از سؤال متنی استفاده کن.','Dieser Browser unterstützt keine passende Aufnahme. Stelle deine Frage schriftlich.');
@@ -89,7 +91,7 @@
    if(!r.ok)throw Error();
    const data=await r.json();
    if(controller!==capsController||controller.signal.aborted)return;
-   caps={available:data.available===true,voice:data.voice===true};
+   caps={available:data.available===true,voice:data.voice===true,provider:data.provider==='anthropic'?'anthropic':'openai'};
   }catch{
    if(controller!==capsController||controller.signal.aborted)return;
    capsError=true;
@@ -118,6 +120,7 @@
  }
  function fail(statusCode){
   if(statusCode===401||statusCode===403)say('نشست حساب را بررسی کن و دوباره وارد شو.','Prüfe deine Anmeldung und melde dich erneut an.');
+  else if(statusCode===409){textConsent.checked=false;voiceConsent.checked=false;discardCapture();void checkCaps();say('ارائه‌دهنده تغییر کرده؛ دوباره بررسی و تأیید کن.','Der KI-Anbieter hat sich geändert. Bitte erneut zustimmen.');}
   else if(statusCode===429)say('درخواست‌ها زیاد است. کمی صبر کن و دوباره امتحان کن.','Zu viele Anfragen. Warte kurz und versuche es erneut.');
   else if(statusCode===413)say('ضبط بزرگ است. کوتاه‌تر ضبط کن یا سؤال متنی بفرست.','Die Aufnahme ist zu groß. Nimm kürzer auf oder frage schriftlich.');
   else say('پاسخ آماده نشد. دوباره تلاش کن یا از تمرین محلی استفاده کن.','Keine Antwort. Versuche es erneut oder nutze die lokale Sprechübung.');
@@ -140,7 +143,7 @@
    say('در انتظار پاسخ مربی…','Der Coach antwortet …');
    const res=await fetch('/api/coach',{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:job.controller.signal,
-    headers:{'content-type':'application/json','authorization':'Bearer '+session.access_token},
+    headers:{'content-type':'application/json','authorization':'Bearer '+session.access_token,'x-lexipfad-coach-provider':caps.provider},
     body:JSON.stringify({mode,language:uiLang(),level:level.value,consent:true,...payload})
    });
    if(!live(job,consent))return;

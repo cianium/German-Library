@@ -18,6 +18,15 @@
  const savedKey='lexipfad.reader.words.v1';
  const coachUrl=new URL('/api/coach',location.origin).href;
  // Same deliberately small, existing sample glossary as the private EPUB reader.
+ const lexicalDetails=new Map([
+ ['bibliothek',{lemma:'Bibliothek',article:'die',plural:'Bibliotheken',pos:['اسم','Nomen'],translation:'کتابخانه امروز باز است.'}],
+ ['buch',{lemma:'Buch',article:'das',plural:'Bücher',pos:['اسم','Nomen'],translation:'کتاب جالب است.'}],
+ ['wort',{lemma:'Wort',article:'das',plural:'Wörter / Worte',pos:['اسم','Nomen'],translation:'این واژه برای من جدید است.'}],
+ ['ruhig',{lemma:'ruhig',pos:['صفت','Adjektiv'],translation:'اینجا خیلی آرام است.'}],
+ ['besuche',{lemma:'besuchen',pos:['فعل','Verb'],conjugation:'ich besuche · du besuchst · er besucht',translation:'من به دیدن دوستم می‌روم.'}],
+ ['lese',{lemma:'lesen',pos:['فعل','Verb'],conjugation:'ich lese · du liest · er liest',translation:'من هر شب یک کتاب می‌خوانم.'}],
+ ['geöffnet',{lemma:'öffnen',pos:['صفت فعلی / Partizip II','Partizip II / Adjektiv'],translation:'فروشگاه تا ساعت شش باز است.'}]
+ ]);
  const glossary=new Map([
   ['bibliothek',['کتابخانه','Bibliothek: Ein Ort mit Büchern.','Die Bibliothek ist heute geöffnet.']],
   ['ruhig',['آرام، ساکت','Es ist leise.','Hier ist es sehr ruhig.']],
@@ -153,11 +162,18 @@
   if(!record||dialog.open)return false;
   focusOrigin=opener?.isConnected?opener:doc.activeElement!==doc.body?doc.activeElement:null;
   current=record;wordTitle.textContent=record.word;
-  const found=glossary.get(record.word.toLocaleLowerCase('de'));
+  const lookup=record.word.toLocaleLowerCase('de');
+  const found=glossary.get(lookup),details=lexicalDetails.get(lookup);
   definition.replaceChildren();
   say.textContent=wordOnly(record.word)?T('تلفظ واژه','Wort hören'):T('شنیدن متن انتخابی','Text hören');
   if(found){
    definition.append(dom('p',{},language==='fa'?found[0]:found[1]),dom('p',{lang:'de',dir:'ltr',class:'lex-word-example'},found[2]));
+   definition.append(dom('p',{dir:'auto',lang:language==='fa'?'de':'fa'},language==='fa'?found[1]:found[0]));
+   if(details){
+    const pairs=[[T('شکل پایه','Grundform'),details.lemma],[T('آرتیکل','Artikel'),details.article],[T('جمع','Plural'),details.plural],[T('نوع واژه','Wortart'),T(...details.pos)],[T('صرف فعل','Verbformen'),details.conjugation],[T('ترجمه مثال','Beispiel auf Persisch'),details.translation]];
+    for(const [label,value] of pairs)if(value)definition.append(dom('p',{dir:'auto'},label+': '+value));
+   }
+   record.localMeaning=found[0];record.localDetails=details||null;
   }else definition.append(dom('p',{},wordOnly(record.word)?T('این واژه در واژه‌نامهٔ کوچکِ آفلاین نیست.','Das Wort steht nicht im kleinen Offline-Wörterbuch.'):T('برای تحلیل عبارت یا جمله، با رضایت خودت از دستیار کمک بگیر.','Du kannst die KI nach diesem Text fragen.')));
   contextText.textContent=record.context;contextGroup.hidden=!record.context;sayContext.hidden=!record.context;
   feedback.textContent='';stop.disabled=true;resetCoach();coachContext.value=record.context;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;accountMeaning.disabled=false;accountSave.disabled=false;
@@ -193,16 +209,19 @@
    const status=await fetch(coachUrl,{method:'GET',cache:'no-store',signal:request.signal,redirect:'error'});
    const info=status.ok?await status.json():{};
    if(info.available!==true)throw fail(T('دستیار فعلاً در دسترس نیست؛ متن ارسال نشد.','Die KI-Hilfe ist nicht verfügbar. Es wurde kein Text gesendet.'));
+   const provider=info.provider==='anthropic'?'anthropic':'openai';
+   if(provider==='anthropic'&&!win.confirm(T('متن انتخابی برای Anthropic فرستاده می‌شود. موافق هستی؟','Deine Auswahl wird an Anthropic gesendet. Bist du einverstanden?')))throw fail(T('ارسال لغو شد.','Senden abgebrochen.'));
    const access=await token();
    if(request.signal.aborted)return;
    if(typeof access!=='string'||access.length<16||access.length>8192||/\s/.test(access))throw fail(T('برای استفاده از دستیار وارد حساب شو. متن ارسال نشد.','Melde dich für die KI-Hilfe an. Es wurde kein Text gesendet.'));
-   const answer=await fetch(coachUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({...selection,language,level:'A1',context,consent:true}),cache:'no-store',signal:request.signal,redirect:'error'});
+   const answer=await fetch(coachUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access,'x-lexipfad-coach-provider':provider},body:JSON.stringify({...selection,language,level:'A1',context,consent:true}),cache:'no-store',signal:request.signal,redirect:'error'});
    if(answer.status===429)throw fail(T('سهمیهٔ امروز دستیار تمام شده.','Dein KI-Limit für heute ist erreicht.'));
    if(answer.status===401)throw fail(T('نشست حساب اعتبار ندارد؛ دوباره وارد شو.','Deine Anmeldung ist abgelaufen. Melde dich erneut an.'));
    if(!answer.ok)throw fail(T('دستیار پاسخ نداد. دوباره تلاش کن.','Keine Antwort von der KI-Hilfe. Versuche es erneut.'));
    const payload=(await answer.json()).answer;
    if(request.signal.aborted||current?.word!==chosen)return;
-   const keys=[['meaning',T('معنی','Bedeutung')],['explanation',T('توضیح','Erklärung')],['example',T('مثال','Beispiel')],['translation',T('ترجمه','Übersetzung')],['practice',T('تمرین','Übung')],['german',T('آلمانی','Deutsch')]];
+   const keys=[['meaningFa',T('معنی پارسی','Bedeutung auf Persisch')],['meaning',T('معنی در جمله','Bedeutung im Satz')],['lemma',T('شکل پایه','Grundform')],['article',T('آرتیکل','Artikel')],['plural',T('جمع','Plural')],['partOfSpeech',T('نوع واژه','Wortart')],['conjugation',T('صرف','Verbformen')],['synonyms',T('مترادف','Ähnliche Wörter')],['antonyms',T('متضاد','Gegenteile')],['explanation',T('توضیح','Erklärung')],['example',T('مثال','Beispiel')],['exampleTranslationFa',T('ترجمه پارسی مثال','Beispiel auf Persisch')],['translation',T('ترجمه','Übersetzung')],['practice',T('تمرین','Übung')],['german',T('آلمانی ساده','Einfaches Deutsch')]];
+   current.aiMeaning=typeof payload?.meaningFa==='string'?payload.meaningFa.trim().slice(0,500):'';
    const rows=[];
    for(const [key,label] of keys)if(typeof payload?.[key]==='string'&&payload[key].trim()){
     const item=dom('div');item.append(dom('h3',{},label),dom('p',{dir:'auto'},payload[key].trim().slice(0,1200)));rows.push(item);
@@ -235,7 +254,7 @@
   });
   accountSave.addEventListener('click',()=>{
    if(!current||saveController)return;accountForm.hidden=!accountForm.hidden;
-   if(!accountForm.hidden)accountMeaning.focus();
+   if(!accountForm.hidden){if(!accountMeaning.value)accountMeaning.value=current.localMeaning||current.aiMeaning||'';accountMeaning.focus();}
   });
   accountForm.addEventListener('submit',async event=>{
    event.preventDefault();if(!current||saveController||!accountMeaning.value.trim())return;
@@ -246,7 +265,7 @@
     if(!availability.ok||(await availability.json()).available!==true)throw fail(T('دفترچه آنلاین فعلاً فعال نیست.','Die Online-Wortliste ist noch nicht verfügbar.'));
     const access=await token();if(request.signal.aborted)return;
     if(typeof access!=='string'||access.length<16||access.length>8192||/\s/.test(access))throw fail(T('ابتدا وارد حساب شو.','Bitte melde dich an.'));
-    const res=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({action:'save',word:record.word,meaning,context:record.context}),cache:'no-store',redirect:'error',signal:request.signal});
+    const res=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({action:'save',word:record.word,meaning,context:record.context,...(record.localDetails&&meaning===record.localMeaning?{article:record.localDetails.article||'',plural:record.localDetails.plural||''}:{})}),cache:'no-store',redirect:'error',signal:request.signal});
     if(!res.ok)throw fail(T('ذخیره در حساب انجام نشد.','Speichern hat nicht geklappt.'));
     const payload=await res.json();if(request.signal.aborted||current!==record)return;
     feedback.textContent=payload.data?.created?T('در دفترچه خصوصی و فلش‌کارت‌ها ذخیره شد.','In deiner Wortliste und deinen Karten gespeichert.'):T('این معنی قبلاً ذخیره شده است.','Diese Bedeutung ist schon gespeichert.');
@@ -266,7 +285,7 @@
   doc.addEventListener('pointermove',event=>{if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)clearPress();},{passive:true});
   for(const name of ['pointerup','pointercancel','scroll'])doc.addEventListener(name,clearPress,{capture:true,passive:true});
   doc.addEventListener('contextmenu',event=>{if(dialog.open&&performance.now()-deliberate<1200&&prose(event.target))event.preventDefault();});
-  const scrub=()=>{if(dialog.open){stopSpeech();resetCoach();saveController?.abort();saveController=null;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;accountMeaning.disabled=false;coachContext.value=current?.context||'';}};
+  const scrub=()=>{if(dialog.open){stopSpeech();resetCoach();saveController?.abort();saveController=null;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;accountMeaning.disabled=false;if(current)current.aiMeaning='';coachContext.value=current?.context||'';}};
   doc.addEventListener('gl:auth-changed',scrub);
   win.addEventListener('storage',e=>{if(typeof e.key==='string'&&/^sb-.+-auth-token$/.test(e.key))scrub();});
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden){clearPress();scrub();}});
