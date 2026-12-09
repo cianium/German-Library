@@ -1,0 +1,89 @@
+(()=>{'use strict';
+const doc=document,win=window,$=id=>doc.getElementById(id);
+const tr=(fa,de)=>win.LexLocale?.lang==='fa'?fa:de;
+const root=$('lexVocabBody');if(!root)return;
+const status=$('lexVocabStatus'),login=$('lexVocabLogin'),add=$('lexVocabAdd'),search=$('lexVocabSearch'),list=$('lexVocabList');
+const next=$('lexVocabNext'),prev=$('lexVocabPrev'),card=$('lexVocabCard'),answer=$('lexVocabAnswer'),reveal=$('lexVocabReveal');
+let epoch=0,controller=null,busy=false,offset=0,queue=[],active=null,attempt=null,sessionUser=null;
+const el=(tag,text='')=>{const n=doc.createElement(tag);n.textContent=text;return n;};
+const message=(fa,de)=>status.textContent=tr(fa,de);
+const err=(code)=>Object.assign(new Error('Vocabulary request failed'),{code});
+const session=async()=>{const result=await win.GLBackend?.getClient?.()?.auth?.getSession?.();return result?.data?.session||null;};
+const formData=form=>Object.fromEntries(new FormData(form));
+function lock(value){busy=value;for(const control of root.querySelectorAll('button,input,select'))control.disabled=value; if(!value){prev.disabled=offset===0;next.disabled=list.children.length<40;}}
+function clear(){epoch++;controller?.abort();controller=null;busy=false;sessionUser=null;offset=0;queue=[];active=null;attempt=null;root.hidden=true;login.hidden=true;list.replaceChildren();$('lexVocabStats').replaceChildren();$('lexVocabHistoryList').replaceChildren();card.hidden=true;answer.hidden=true;reveal.hidden=false;for(const id of ['lexVocabQuestion','lexVocabBack','lexVocabExample'])$(id).textContent='';add.reset();search.reset();lock(false);}
+async function call(body,expected=epoch){
+ const s=await session();if(expected!==epoch)throw err('stale');
+ if(!s?.access_token||s.user?.id!==sessionUser)throw err('sign-in-required');
+ const res=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.access_token},body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:controller?.signal});
+ if(expected!==epoch)throw err('stale');
+ const payload=await res.json();if(!res.ok)throw err(payload.error||'unavailable');return payload.data;
+}
+function failure(e){
+ if(e.code==='stale'||e.name==='AbortError')return;
+ if(e.code==='sign-in-required'){clear();login.hidden=false;message('برای ادامه وارد حساب شو.','Bitte melde dich an.');}
+ else if(e.code==='conflict')message('وضعیت تغییر کرده است. مرور را دوباره بارگیری کن.','Die Karte hat sich geändert. Lade sie neu.');
+ else if(e.code==='limit')message('سقف دفترچه پر است.','Deine Wortliste ist voll.');
+ else message('عملیات انجام نشد. دوباره تلاش کن.','Das hat nicht geklappt. Versuche es noch einmal.');
+}
+async function work(fn){
+ if(busy||root.hidden)return;const expected=epoch;controller=new AbortController();lock(true);
+ try{await fn(expected);}catch(e){if(expected===epoch)failure(e);}finally{if(expected===epoch){controller=null;lock(false);}}
+}
+function render(data){
+ const stats=$('lexVocabStats');stats.replaceChildren();
+ for(const [key,fa,de] of [['total','واژه‌ها','Wörter'],['due','آماده مرور','Jetzt lernen'],['new','کارت جدید','Neue Karten'],['reviewedToday','مرور امروز (UTC)','Heute gelernt (UTC)']]){
+  stats.append(el('span',tr(fa,de)+': '+Number(data[key]||0)));
+ }
+ list.replaceChildren();
+ for(const item of data.entries||[]){
+  const li=el('li'),title=el('strong',item.word);title.lang='de';title.dir='ltr';
+  const meaning=el('p',item.meaning);meaning.dir='auto';li.append(title,meaning);
+  if(item.article||item.plural||item.level||item.category)li.append(el('p',[item.article,item.plural,item.level,item.category].filter(Boolean).join(' · ')));
+  if(item.example)li.append(el('p',item.example));
+  const del=el('button',tr('حذف','Löschen'));del.type='button';del.className='soft-btn';
+  del.addEventListener('click',()=>{if(!win.confirm(tr('واژه و کارت‌ها و تاریخچه مرتبط حذف شوند؟','Wort, Karten und Lernverlauf löschen?')))return;void work(async e=>{await call({action:'delete',entryId:item.id},e);queue=[];active=null;attempt=null;card.hidden=true;await load(e);});});
+  li.append(del);list.append(li);
+ }
+ if(!list.children.length)list.append(el('li',tr('واژه‌ای پیدا نشد.','Keine Wörter gefunden.')));
+ next.disabled=(data.entries||[]).length<40;prev.disabled=offset===0;
+}
+async function load(e){const data=await call({action:'list',...formData(search),offset},e);if(e===epoch)render(data);}
+async function initialize(){
+ clear();const e=epoch;controller=new AbortController();
+ try{
+  const res=await fetch('/api/vocabulary',{cache:'no-store',redirect:'error',signal:controller.signal});
+  if(!res.ok)throw err('unavailable');const state=await res.json();
+  if(e!==epoch)return;
+  if(!state.available){message('مرور آنلاین فعلاً فعال نیست.','Die Online-Wortliste ist noch nicht verfügbar.');return;}
+  const s=await session();if(e!==epoch)return;
+  if(!s?.user?.id||!s.access_token){login.hidden=false;message('برای دفترچه خصوصی وارد حساب شو.','Melde dich für deine Wortliste an.');return;}
+  sessionUser=s.user.id;root.hidden=false;lock(true);await load(e);message('دفترچه خصوصی آماده است.','Deine Wortliste ist bereit.');
+ }catch(error){if(e===epoch)failure(error);}finally{if(e===epoch){controller=null;lock(false);}}
+}
+function showCard(){
+ active=queue.shift()||null;attempt=null;answer.hidden=true;reveal.hidden=false;card.hidden=!active;
+ if(!active){message('کارت آماده مرور دیگری نیست.','Keine weiteren Karten.');return;}
+ $('lexVocabQuestion').textContent=active.direction==='de-fa'?active.word:active.meaning;
+ $('lexVocabBack').textContent=active.direction==='de-fa'?active.meaning:active.word;
+ $('lexVocabExample').textContent=active.example||active.context||'';
+ reveal.focus();
+}
+add.addEventListener('submit',e=>{e.preventDefault();void work(async epoch=>{const result=await call({action:'save',...formData(add)},epoch);add.reset();offset=0;await load(epoch);message(result.created?'واژه ذخیره شد.':'این واژه با همین معنی قبلاً ذخیره شده است.',result.created?'Wort gespeichert.':'Dieses Wort ist schon gespeichert.');});});
+search.addEventListener('submit',e=>{e.preventDefault();offset=0;void work(load);});
+next.addEventListener('click',()=>{offset+=40;void work(load);});prev.addEventListener('click',()=>{offset=Math.max(0,offset-40);void work(load);});
+$('lexVocabStart').addEventListener('click',()=>void work(async e=>{queue=await call({action:'due'},e);showCard();}));
+reveal.addEventListener('click',()=>{if(!active)return;answer.hidden=false;reveal.hidden=true;$('lexVocabRatings').querySelector('button').focus();});
+$('lexVocabRatings').addEventListener('click',e=>{const button=e.target.closest('button[data-rating]');if(!button||!active||answer.hidden||busy)return;
+ const rating=Number(button.dataset.rating);
+ if(!attempt)attempt={action:'review',cardId:active.id,requestId:crypto.randomUUID(),version:active.version,rating};
+ if(attempt.rating!==rating){message('برای تلاش مجدد همان گزینه قبلی را بزن.','Wähle für den neuen Versuch dieselbe Antwort.');return;}
+ void work(async epoch=>{await call(attempt,epoch);showCard();await load(epoch);});
+});
+$('lexVocabHistory').addEventListener('toggle',()=>{if(!$('lexVocabHistory').open)return;void work(async e=>{const items=await call({action:'history'},e),history=$('lexVocabHistoryList');history.replaceChildren();for(const item of items){const li=el('li',item.word+' · '+new Date(item.reviewed_at).toLocaleString(tr('fa-IR','de-DE'))+' · '+item.rating+'/4');li.dir='auto';history.append(li);}if(!items.length)history.append(el('li',tr('هنوز مروری ثبت نشده است.','Noch keine Wiederholungen.')));});});
+$('lexVocabRefresh').addEventListener('click',()=>void initialize());
+doc.addEventListener('gl:auth-changed',()=>void initialize());
+win.addEventListener('storage',e=>{if(typeof e.key==='string'&&/^sb-.+-auth-token$/.test(e.key))void initialize();});
+win.addEventListener('pagehide',clear);
+void initialize();
+})();

@@ -99,8 +99,15 @@
  const controls=dom('div',{class:'lex-word-controls'});
  const say=button(T('تلفظ واژه','Wort hören')),sayContext=button(T('شنیدن جمله','Satz hören')),stop=button(T('توقف صدا','Ton stoppen')),save=button(T('ذخیره برای مرور','Zum Wiederholen merken'),'primary-btn');
  const feedback=dom('p',{role:'status',class:'lex-word-feedback'});
+ const accountSave=button(T('افزودن به دفترچه خصوصی','In meine Wortliste'));
+ const accountForm=dom('form',{class:'lex-word-coach',hidden:''});
+ const accountMeaning=dom('input',{type:'text',required:'',maxlength:'500',class:'input',dir:'auto','aria-label':T('معنی پارسی','Bedeutung auf Persisch'),placeholder:T('معنی پارسی را وارد کن','Bedeutung auf Persisch')});
+ const accountSubmit=dom('button',{type:'submit',class:'primary-btn'},T('ذخیره در حساب','Im Konto speichern'));
+ const accountHint=dom('p',{},T('واژه، معنی و جمله همراه در حساب تو ذخیره می‌شوند.','Wort, Bedeutung und Satz werden in deinem Konto gespeichert.'));
+ accountForm.append(accountHint,accountMeaning,accountSubmit);
+ controls.append(accountSave);
  controls.append(say,sayContext,stop,save);
- dialog.append(definition,contextGroup,controls,feedback);
+ dialog.append(definition,contextGroup,controls,accountForm,feedback);
  const coach=dom('details',{class:'lex-word-coach'});
  const coachSummary=dom('summary',{},T('توضیح بیشتر با دستیار (اختیاری)','KI-Hilfe (optional)'));
  const coachHint=dom('p',{},T('فقط انتخاب تو و جمله همراه برای پاسخ ارسال می‌شوند. بدون رضایت تو هیچ متنی ارسال نمی‌شود.','Nur deine Auswahl und der Satz unten werden gesendet. Ohne deine Zustimmung wird kein Text gesendet.'));
@@ -113,7 +120,7 @@
  const coachStatus=dom('p',{role:'status',class:'lex-word-feedback'});
  const coachAnswer=dom('div',{class:'lex-word-answer'});
  coach.append(coachSummary,coachHint,coachLabel,coachContext,agreeLabel,ask,coachStatus,coachAnswer);dialog.append(coach);
- let current=null,pendingSelection=null,focusOrigin=null,press=null,deliberate=0,speechRun=0,controller=null;
+ let current=null,pendingSelection=null,focusOrigin=null,press=null,deliberate=0,speechRun=0,controller=null,saveController=null;
  const synth=win.speechSynthesis;
  function stopSpeech(){
   speechRun++;synth?.cancel();stop.disabled=true;
@@ -153,12 +160,12 @@
    definition.append(dom('p',{},language==='fa'?found[0]:found[1]),dom('p',{lang:'de',dir:'ltr',class:'lex-word-example'},found[2]));
   }else definition.append(dom('p',{},wordOnly(record.word)?T('این واژه در واژه‌نامهٔ کوچکِ آفلاین نیست.','Das Wort steht nicht im kleinen Offline-Wörterbuch.'):T('برای تحلیل عبارت یا جمله، با رضایت خودت از دستیار کمک بگیر.','Du kannst die KI nach diesem Text fragen.')));
   contextText.textContent=record.context;contextGroup.hidden=!record.context;sayContext.hidden=!record.context;
-  feedback.textContent='';stop.disabled=true;resetCoach();coachContext.value=record.context;
+  feedback.textContent='';stop.disabled=true;resetCoach();coachContext.value=record.context;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;accountSave.disabled=false;
   updateSave();tool.hidden=true;dialog.showModal();return true;
  }
  function clearPress(){clearTimeout(press?.timer);press=null;}
  function onClose(){
-  stopSpeech();resetCoach();current=null;
+  stopSpeech();resetCoach();saveController?.abort();saveController=null;accountMeaning.value='';accountForm.hidden=true;current=null;
   const restore=focusOrigin;focusOrigin=null;syncSelection();
   if(restore?.isConnected&&!restore.hidden)restore.focus({preventScroll:true});
  }
@@ -226,6 +233,27 @@
    if(!current||save.disabled||!wordOnly(current.word))return;
    try{const list=savedWords();if(list.length>=250)return;localStorage.setItem(savedKey,JSON.stringify([current.word,...list]));updateSave();feedback.textContent=T('فقط در این مرورگر ذخیره شد.','Nur in diesem Browser gemerkt.');}catch{feedback.textContent=T('ذخیره انجام نشد.','Speichern fehlgeschlagen.');}
   });
+  accountSave.addEventListener('click',()=>{
+   if(!current)return;accountForm.hidden=!accountForm.hidden;
+   if(!accountForm.hidden)accountMeaning.focus();
+  });
+  accountForm.addEventListener('submit',async event=>{
+   event.preventDefault();if(!current||saveController||!accountMeaning.value.trim())return;
+   const record=current,request=new AbortController();saveController=request;accountSubmit.disabled=true;
+   const timeout=setTimeout(()=>request.abort(),15000);
+   try{
+    const availability=await fetch('/api/vocabulary',{cache:'no-store',redirect:'error',signal:request.signal});
+    if(!availability.ok||(await availability.json()).available!==true)throw fail(T('دفترچه آنلاین فعلاً فعال نیست.','Die Online-Wortliste ist noch nicht verfügbar.'));
+    const access=await token();if(request.signal.aborted)return;
+    if(typeof access!=='string'||access.length<16||access.length>8192||/\s/.test(access))throw fail(T('ابتدا وارد حساب شو.','Bitte melde dich an.'));
+    const res=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({action:'save',word:record.word,meaning:accountMeaning.value,context:record.context}),cache:'no-store',redirect:'error',signal:request.signal});
+    if(!res.ok)throw fail(T('ذخیره در حساب انجام نشد.','Speichern hat nicht geklappt.'));
+    const payload=await res.json();if(request.signal.aborted||current!==record)return;
+    feedback.textContent=payload.data?.created?T('در دفترچه خصوصی و فلش‌کارت‌ها ذخیره شد.','In deiner Wortliste und deinen Karten gespeichert.'):T('این معنی قبلاً ذخیره شده است.','Diese Bedeutung ist schon gespeichert.');
+    accountForm.hidden=true;accountMeaning.value='';
+   }catch(error){if(current===record&&!request.signal.aborted)feedback.textContent=error?.learnerMessage?error.message:T('ارتباط برقرار نشد.','Keine Verbindung.');}
+   finally{clearTimeout(timeout);if(saveController===request){if(request.signal.aborted&&current===record)feedback.textContent=T('مهلت ذخیره تمام شد.','Zeit abgelaufen.');saveController=null;accountSubmit.disabled=false;}}
+  });
   agree.addEventListener('change',()=>{ask.disabled=!agree.checked||Boolean(controller);});
   ask.addEventListener('click',()=>void askForHelp());
   doc.addEventListener('selectionchange',syncSelection);
@@ -238,7 +266,7 @@
   doc.addEventListener('pointermove',event=>{if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)clearPress();},{passive:true});
   for(const name of ['pointerup','pointercancel','scroll'])doc.addEventListener(name,clearPress,{capture:true,passive:true});
   doc.addEventListener('contextmenu',event=>{if(dialog.open&&performance.now()-deliberate<1200&&prose(event.target))event.preventDefault();});
-  const scrub=()=>{if(dialog.open){stopSpeech();resetCoach();coachContext.value=current?.context||'';}};
+  const scrub=()=>{if(dialog.open){stopSpeech();resetCoach();saveController?.abort();saveController=null;accountForm.hidden=true;accountMeaning.value='';accountSubmit.disabled=false;coachContext.value=current?.context||'';}};
   doc.addEventListener('gl:auth-changed',scrub);
   win.addEventListener('storage',e=>{if(typeof e.key==='string'&&/^sb-.+-auth-token$/.test(e.key))scrub();});
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden){clearPress();scrub();}});

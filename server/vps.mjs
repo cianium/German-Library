@@ -4,6 +4,8 @@ import {createReadStream} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import coach from '../api/coach.js';
+import vocabulary from '../api/vocabulary.js';
+import {vocabularyMaxBody} from './vocabulary.js';
 import {coachMaxBody} from './coach.js';
 import article from '../api/article.js';
 import articles from '../api/articles.js';
@@ -16,7 +18,7 @@ const media={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
  '.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json',
  '.woff2':'font/woff2','.woff':'font/woff','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg',
  '.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.vtt':'text/vtt; charset=utf-8'};
-const routes=new Map(Object.entries({'/health':health,'/api/health':health,'/articles':articles,'/api/articles':articles,'/api/article':article,'/sitemap.xml':sitemap,'/api/sitemap':sitemap,'/api/placement':placement,'/api/coach':coach}));
+const routes=new Map(Object.entries({'/health':health,'/api/health':health,'/articles':articles,'/api/articles':articles,'/api/article':article,'/sitemap.xml':sitemap,'/api/sitemap':sitemap,'/api/placement':placement,'/api/coach':coach,'/api/vocabulary':vocabulary}));
 const sslHeaders=Object.fromEntries(policy.headers[0].headers.map(h=>[h.key,h.value]));
 const permission=rule=>policy.headers.find(row=>rule(row.source)).headers.find(x=>x.key==='Permissions-Policy').value;
 const microphone=permission(s=>s==='/practice.html'),withoutMicrophone=permission(s=>s.startsWith('/(('));
@@ -52,8 +54,8 @@ export async function makeLexipfadServer({directory=path.join(projectRoot,'dist'
    if(handler){
     res.status=code=>{res.statusCode=code;return res;};res.send=body=>res.end(body);
     if(match){url.searchParams.set('slug',match[1]);req.url='/api/article'+url.search;}
-    if((handler===placement||handler===coach)&&req.method==='POST'){
-      const limit=handler===coach?coachMaxBody:placementMaxBody;
+    if((handler===placement||handler===coach||handler===vocabulary)&&req.method==='POST'){
+      const limit=handler===coach?coachMaxBody:handler===vocabulary?vocabularyMaxBody:placementMaxBody;
       if(Number(req.headers['content-length']||0)>limit){req.resume();return send(req,res,413,'Payload too large');}
       req.body=await readJsonBody(req,limit);
       if(req.body===null)return send(req,res,413,'Payload too large');

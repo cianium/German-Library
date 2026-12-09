@@ -1,0 +1,75 @@
+import {learnerId} from './coach.js';
+import {scheduleReview,validRating} from './fsrs.js';
+export const vocabularyMaxBody=8192;
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const levels=['','A1','A2','B1','B2','C1','C2'];
+const articles=['','der','die','das'];
+const safeText=(raw,max,required=false)=>{
+ if(typeof raw!=='string'||raw.length>max||/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(raw))return null;
+ const value=raw.normalize('NFC').trim().replace(/\s+/gu,' ');
+ return value.length<=max&&(!required||value.length)?value:null;
+};
+const validWord=value=>value!==null&&/\p{Script=Latin}/u.test(value)&&!/[^\p{Script=Latin}\p{M}\d ,.;:!?…„“”"'’()–—/-]/u.test(value);
+const only=(body,keys)=>Object.keys(body).every(k=>keys.includes(k));
+export function vocabularyConfig(env=process.env){
+ const url=String(env.SUPABASE_URL||'').trim().replace(/\/+$/,'');
+ const key=String(env.SUPABASE_PUBLISHABLE_KEY||'').trim();
+ const secret=String(env.LEXIPFAD_VOCAB_DB_SECRET_KEY||'').trim();
+ if(env.LEXIPFAD_VOCAB_ENABLED!=='true'||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)||!/^sb_publishable_[a-z0-9_-]+$/i.test(key)||!/^sb_secret_[a-z0-9_-]+$/i.test(secret))return null;
+ return {url,key,secret};
+}
+export function normalizeVocabularyInput(body){
+ if(!body||typeof body!=='object'||Array.isArray(body))return null;
+ const {action}=body;
+ if(action==='save'){
+  if(!only(body,['action','word','meaning','context','example','category','level','article','plural']))return null;
+  const word=safeText(body.word,240,true),meaning=safeText(body.meaning,500,true);
+  const context=safeText(body.context??'',480),example=safeText(body.example??'',480),category=safeText(body.category??'',80),plural=safeText(body.plural??'',120);
+  const level=body.level??'',article=body.article??'';
+  if(!validWord(word)||[meaning,context,example,category,plural].includes(null)||!levels.includes(level)||!articles.includes(article))return null;
+  return {action,word,meaning,context,example,category,level,article,plural};
+ }
+ if(action==='list'){
+  if(!only(body,['action','search','level','category','offset']))return null;
+  const search=safeText(body.search??'',120),category=safeText(body.category??'',80),level=body.level??'',offset=body.offset??0;
+  if(search===null||category===null||!levels.includes(level)||!Number.isInteger(offset)||offset<0||offset>2000)return null;
+  return {action,search,level,category,offset};
+ }
+ if(action==='due'||action==='history')return only(body,['action'])?{action}:null;
+ if(action==='delete')return only(body,['action','entryId'])&&typeof body.entryId==='string'&&uuid.test(body.entryId)?{action,entryId:body.entryId}:null;
+ if(action==='review'){
+  if(!only(body,['action','cardId','requestId','rating','version'])||typeof body.cardId!=='string'||!uuid.test(body.cardId)||typeof body.requestId!=='string'||!uuid.test(body.requestId)||!validRating(body.rating)||!Number.isInteger(body.version)||body.version<0||body.version>2147483646)return null;
+  return {action,cardId:body.cardId,requestId:body.requestId,rating:body.rating,version:body.version};
+ }
+ return null;
+}
+async function rpc(request,c,name,payload,signal){
+ const budget=AbortSignal.timeout(6000);
+ const res=await request(c.url+'/rest/v1/rpc/'+name,{
+  method:'POST',headers:{apikey:c.secret,'Content-Type':'application/json'},body:JSON.stringify(payload),
+  signal:signal?AbortSignal.any([signal,budget]):budget,redirect:'error',cache:'no-store'
+ });
+ if(!res.ok){const err=new Error('Vocabulary DB unavailable');err.status=res.status;throw err;}
+ return res.json();
+}
+export {learnerId};
+export async function vocabularyOperation(request,c,user,input,signal,now=()=>new Date()){
+ if(!uuid.test(user||''))throw new Error('Invalid authenticated account');
+ const p_user=user,call=(name,args={})=>rpc(request,c,name,{p_user,...args},signal);
+ if(input.action==='save')return call('lex_vocab_save',{p_word:input.word,p_meaning:input.meaning,p_context:input.context,p_example:input.example,p_category:input.category,p_level:input.level,p_article:input.article,p_plural:input.plural});
+ if(input.action==='list')return call('lex_vocab_snapshot',{p_search:input.search,p_level:input.level,p_category:input.category,p_offset:input.offset});
+ if(input.action==='due')return call('lex_vocab_due');
+ if(input.action==='history')return call('lex_vocab_history');
+ if(input.action==='delete')return call('lex_vocab_delete',{p_entry:input.entryId});
+ if(input.action==='review'){
+  const args={p_card:input.cardId,p_request:input.requestId,p_rating:input.rating};
+  const stored=await call('lex_vocab_review_context',args);
+  if(stored?.error||stored?.replayed===true)return stored;
+  const time=now(),due=new Date(stored?.due);
+  if(!Number.isFinite(due.valueOf())||typeof stored?.version!=='number')throw new Error('Invalid stored card');
+  if(stored.version!==input.version||due>time)return {error:'conflict'};
+  const result=scheduleReview(stored.state,input.rating,time);
+  return call('lex_vocab_apply_review',{...args,p_version:input.version,p_state:result.card,p_due:result.card.due,p_log:result.log,p_algorithm:result.algorithm});
+ }
+ throw new Error('Unknown vocabulary operation');
+}
