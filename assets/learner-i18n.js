@@ -35,7 +35,8 @@
  function bind(button){
    if(staff||button.dataset.lexBound)return;
    button.dataset.lexBound='1';
-   const label=button.querySelector('span')||button.appendChild(document.createElement('span'));
+   const label=button.querySelector('span')||document.createElement('span');
+   button.replaceChildren(label);
    label.lang=t('de','fa');label.dir=t('ltr','rtl');label.textContent=t('Deutsch','پارسی');
    button.setAttribute('aria-label',t('تغییر زبان به آلمانی','Sprache: Persisch'));
    button.addEventListener('click',()=>{

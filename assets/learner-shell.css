@@ -10,3 +10,42 @@ html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
  html[data-lex-locale=de] .public-page .topbar-inner>.header-actions{margin-inline-start:auto;margin-inline-end:0}
  html[data-lex-locale=de] .public-page .mobile-menu-panel{position:fixed;left:auto;right:12px;top:66px}
 }
+
+/* Shelf rhythm, and feedback that follows the action rather than the scroll. */
+.lex-library-intro{display:flex;align-items:center;justify-content:space-between;gap:12px 26px;flex-wrap:wrap}
+.lex-library-intro h1{margin:.18em 0;line-height:1.18}
+.lex-library-intro :is(p,.eyebrow){margin:0}
+.lex-library-intro .soft-btn{min-height:44px;white-space:nowrap}
+.lex-library-browse{margin-block-start:18px}
+.lex-library .lex-library-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;background:var(--surface)}
+.lex-library-filters :is(input,select){min-height:44px;min-inline-size:0;background:var(--surface-2)}
+.lex-library-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.lex-library-summary .filter-summary{margin:0}
+.public-page .mobile-bottom-nav a{min-height:55px}
+.public-page .mobile-bottom-nav a[aria-current=page]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-strong) 18%,transparent)}
+.public-page .mobile-bottom-nav a:focus-visible{outline:2px solid var(--accent-strong);outline-offset:1px}
+.media-page .media-hero h1{line-height:1.2}
+.media-page .media-hero .hero-desc{font-size:.94rem}
+.profile-overview .profile-panel h2{line-height:1.25}
+@media(max-width:650px){
+ .lex-library-intro{padding:15px;align-items:center}
+ .lex-library-intro h1{font-size:clamp(1.48rem,7vw,2rem)}
+ .lex-library-intro .hero-desc{font-size:.85rem}
+ .lex-library-browse{margin-block-start:12px}
+ .lex-library .lex-library-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+ .lex-library-filters>.field:first-child{grid-column:1/-1}
+}
+@keyframes lex-enter{from{opacity:.5;translate:0 8px}to{opacity:1;translate:0 0}}
+@keyframes lex-sheet-in{from{opacity:.5;translate:0 20px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+ .lex-word-demo[open]>.lex-demo-note,.lex-faq details[open]>p,.public-page .mobile-menu[open]>.mobile-menu-panel{animation:lex-enter 180ms ease-out both}
+ .reader-word-dialog[open]{animation:lex-sheet-in 210ms cubic-bezier(.2,.8,.2,1) both}
+ .public-page .mobile-bottom-nav a,.lex-home .lex-portal-grid a,.lex-home .lex-action-row .primary-btn,.lex-library .gl-book-card{transition:background-color 160ms ease,border-color 160ms ease,box-shadow 180ms ease,translate 180ms ease}
+ .public-page .mobile-bottom-nav a:active,.lex-home .lex-action-row .primary-btn:active,.lex-word-demo summary:active{translate:0 1px}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+ .lex-home .lex-portal-grid a:hover,.lex-library .gl-book-card:focus-within{translate:0 -3px;box-shadow:0 10px 24px color-mix(in srgb,var(--accent-strong) 13%,transparent)}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+}

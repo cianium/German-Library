@@ -27,3 +27,38 @@
 .lex-learner-next>a{min-height:44px;display:inline-flex;align-items:center}
 .lex-home :is(a,summary):focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px}
 @media(max-width:720px){.lex-landing-hero{grid-template-columns:1fr}.lex-hero-reader{max-inline-size:26rem}.lex-steps,.lex-portal-grid{grid-template-columns:1fr}.lex-steps li{border-block-start:0;border-inline-start:2px solid var(--line);border-radius:12px}}
+
+/* Quiet editorial space: the real reader is the hero, not a second dashboard. */
+.lex-landing-hero{position:relative;gap:clamp(16px,4vw,54px);padding-block:clamp(28px,5vw,62px)}
+.lex-hero-copy h1,.lex-learner-intro h1{letter-spacing:-.022em;line-height:1.16;margin-block:.38em .42em}
+html[dir=rtl] :is(.lex-hero-copy h1,.lex-learner-intro h1){letter-spacing:normal;line-height:1.35}
+.lex-hero-copy>.eyebrow,.lex-learner-intro>.eyebrow{margin:0}
+.lex-hero-copy>p:not(.eyebrow){max-inline-size:42ch;line-height:1.65}
+.lex-hero-reader{isolation:isolate;position:relative;background:linear-gradient(145deg,var(--surface),var(--accent-soft));border-radius:26px;box-shadow:0 16px 42px color-mix(in srgb,var(--accent-strong) 11%,transparent)}
+.lex-hero-reader img{border-radius:17px}
+.lex-hero-reader figcaption{font-size:.77rem;line-height:1.45}
+.lex-home .lex-discovery{margin-block:clamp(24px,4.2vw,56px)}
+.lex-how-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(12px,3vw,34px);align-items:start}
+.lex-steps{display:grid;grid-template-columns:1fr;gap:6px;counter-reset:lex-step;margin:0}
+.lex-steps li{display:flex;align-items:center;gap:10px;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;min-height:44px}
+.lex-steps li::before{counter-increment:lex-step;content:counter(lex-step);display:grid;place-items:center;flex:none;inline-size:1.8rem;block-size:1.8rem;color:var(--accent-strong);background:var(--accent-soft);border-radius:50%;font-weight:750;font-size:.83rem}
+.lex-preview{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:clamp(12px,2.4vw,22px)}
+.lex-preview h3{margin:0 0 .45rem;font-size:1.03rem}
+.lex-word-demo summary{cursor:pointer;min-height:44px;padding:.7rem;border-radius:12px;background:var(--surface-2);font-size:.92rem}
+.lex-demo-sentence{font-family:Georgia,ui-serif,serif;unicode-bidi:isolate}
+.lex-demo-sentence strong{color:var(--accent-strong);text-decoration:underline;text-underline-offset:.2em}
+.lex-demo-prompt{display:inline-block;margin-inline-start:.6em;color:var(--text-soft);font-size:.82rem}
+.lex-demo-note{padding:.8rem .35rem 0}
+.lex-demo-note>p{margin:.25rem 0 .65rem}
+.lex-demo-note>a{min-height:44px}
+.lex-portal-grid a{border:1px solid var(--line)}
+.lex-portal-grid strong{font-size:clamp(1rem,2vw,1.18rem)}
+.lex-portal-grid span{font-size:.9rem}
+@media(max-width:720px){
+ .lex-landing-hero{padding-block:23px;gap:20px}
+ .lex-hero-copy h1{max-inline-size:22ch}
+ .lex-hero-reader{max-inline-size:100%}
+ .lex-how-grid{grid-template-columns:1fr}
+ .lex-home .lex-discovery{margin-block:25px}
+}
+.lex-word-demo:not([open]) .lex-demo-hide,.lex-word-demo[open] .lex-demo-show{display:none}
