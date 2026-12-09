@@ -11,17 +11,14 @@ import article from '../api/article.js';
 import articles from '../api/articles.js';
 import health from '../api/health.js';
 import placement from '../api/placement.js';
+import {securityHeaders,permissionsPolicy} from './http-policy.mjs';
 import sitemap from '../api/sitemap.js';
 const projectRoot=fileURLToPath(new URL('../',import.meta.url));
-const policy=JSON.parse(await fs.readFile(new URL('../vercel.json',import.meta.url),'utf8'));
 const media={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
  '.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json',
  '.woff2':'font/woff2','.woff':'font/woff','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg',
  '.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.vtt':'text/vtt; charset=utf-8'};
 const routes=new Map(Object.entries({'/health':health,'/api/health':health,'/articles':articles,'/api/articles':articles,'/api/article':article,'/sitemap.xml':sitemap,'/api/sitemap':sitemap,'/api/placement':placement,'/api/coach':coach,'/api/vocabulary':vocabulary}));
-const sslHeaders=Object.fromEntries(policy.headers[0].headers.map(h=>[h.key,h.value]));
-const permission=rule=>policy.headers.find(row=>rule(row.source)).headers.find(x=>x.key==='Permissions-Policy').value;
-const microphone=permission(s=>s==='/practice.html'),withoutMicrophone=permission(s=>s.startsWith('/(('));
 const placementMaxBody=8192;
 const send=(req,res,status,value,extra={})=>{
  res.statusCode=status;
@@ -42,13 +39,13 @@ export async function makeLexipfadServer({directory=path.join(projectRoot,'dist'
  await fs.access(path.join(root,'index.html'));
  return http.createServer({maxHeaderSize:16384,requestTimeout:12000,headersTimeout:8000},async(req,res)=>{
   try{
-   for(const [key,value] of Object.entries(sslHeaders))res.setHeader(key,value);
+   for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
    const target=String(req.url||'');
    if(!target.startsWith('/')||target.startsWith('//')||target.length>4096)return send(req,res,400,'Bad request');
    const url=new URL(target,'http://127.0.0.1');
    const pathname=decodeURIComponent(url.pathname);
    if(pathname.includes('\\')||/[\u0000-\u0020\u007f]/.test(pathname))return send(req,res,400,'Bad request');
-   res.setHeader('Permissions-Policy',pathname==='/practice.html'?microphone:withoutMicrophone);
+   res.setHeader('Permissions-Policy',permissionsPolicy(pathname));
    const match=pathname.match(/^\/articles\/([^/]{1,160})$/);
    const handler=match?article:routes.get(pathname);
    if(handler){
