@@ -69,13 +69,19 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
   assert.equal(await page.locator('#allBooksGrid .gl-book-card').first().isVisible(),true);
   await page.setViewportSize({width:390,height:844});
   const reader=base+'/reader.html';
-  await page.goto(reader);
-  await page.locator('#readerText p').first().waitFor();
-  for(const width of [320,390,1440]){
-    await page.setViewportSize({width,height:844});
-    const firstLine=await page.locator('#readerText p').first().boundingBox();
-    assert.ok(firstLine.y < 430,'Reader line visible near the top at '+width+'px');
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  for(const locale of ['de','fa']){
+    await context.addCookies([{name:'lexipfad_language',value:locale,url:base}]);
+    for(const width of [320,390,1440]){
+      await page.setViewportSize({width,height:844});
+      await page.goto(reader);
+      await page.locator('#readerText p').first().waitFor();
+      assert.equal(await page.locator('html').getAttribute('lang'),locale);
+      const firstLine=await page.locator('#readerText p').first().boundingBox();
+      assert.ok(firstLine.y < 430,`Reader line starts at ${firstLine.y}px in ${locale} at ${width}px`);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      const targets=await page.locator('.reader-topbar-inner a, .reader-topbar-inner button, .reader-chapter-tools button, .reader-file-cta').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+      assert.ok(targets.every(height=>height>=44),`44px controls in ${locale} at ${width}px: ${targets}`);
+    }
   }
   await page.setViewportSize({width:390,height:844});
   await page.locator('[data-word=Bibliothek]').first().tap();

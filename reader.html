@@ -2,10 +2,10 @@
 <body class="reader-page">
 <a class="skip-link" href="#main" data-de="Zum Buchtext">رفتن به متن</a>
 <header class="topbar reader-topbar"><div class="shell reader-topbar-inner">
-  <a class="soft-btn" href="books.html" data-de="Zur Bibliothek">بازگشت به کتابخانه</a>
+  <a class="soft-btn" href="books.html" aria-label="بازگشت به کتابخانه" data-de-aria-label="Zur Bibliothek" data-de="Bibliothek">کتابخانه</a>
   <a class="reader-wordmark" href="index.html" dir="ltr">Lexipfad</a>
+  <a class="reader-review-link" href="#review-title" aria-label="مرور واژه‌ها" data-de-aria-label="Wörter wiederholen" data-de="Wörter">واژه‌ها</a>
   <button class="soft-btn language-toggle" type="button" data-lex-toggle><span>Deutsch</span></button>
-  <a class="reader-review-link" href="#review-title" data-de="Wörter wiederholen">مرور واژه‌ها</a>
 </div></header>
 <main class="shell" id="main">
 <section class="neo-card reader-stage" aria-labelledby="readerBook">
@@ -15,9 +15,9 @@
   </div>
   <span id="readerFileHint" hidden data-de="Eine EPUB-Datei mit Text, ohne Kopierschutz, bis 16 MB. Sie bleibt im Browser und wird nicht hochgeladen.">EPUB متنی و بدون قفل، حداکثر ۱۶ مگابایت. فایل فقط در همین مرورگر خوانده می‌شود و بارگذاری نمی‌شود.</span>
   <div class="reader-tools reader-chapter-tools" role="group" aria-label="فصل‌ها و جای خواندن" data-de-aria-label="Kapitel und Leseposition">
-    <button id="readerPrev" class="soft-btn" type="button" data-de="Vorheriges Kapitel">فصل قبل</button>
-    <button id="readerNext" class="soft-btn" type="button" data-de="Nächstes Kapitel">فصل بعد</button>
-    <button id="readerMark" class="soft-btn" type="button" disabled data-de="Leseposition merken">ذخیرهٔ جای خواندن</button>
+    <button id="readerPrev" class="soft-btn" type="button" aria-label="فصل قبل" data-de-aria-label="Vorheriges Kapitel" data-de="Zurück">فصل قبل</button>
+    <button id="readerNext" class="soft-btn" type="button" aria-label="فصل بعد" data-de-aria-label="Nächstes Kapitel" data-de="Weiter">فصل بعد</button>
+    <button id="readerMark" class="soft-btn" type="button" disabled aria-label="ذخیرهٔ جای خواندن" data-de-aria-label="Leseposition merken" data-de="Merken">ذخیرهٔ جای خواندن</button>
   </div>
   <p id="readerStatus" role="status"></p>
   <div id="readerText" class="reader-text ltr" aria-label="متن کتاب" data-de-aria-label="Buchtext" aria-busy="false" data-size="normal" dir="ltr" lang="de"></div>
