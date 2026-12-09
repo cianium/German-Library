@@ -22,7 +22,7 @@ const root=path.resolve(__dirname,'..');
    await page.setViewportSize({width,height:900});
    for(const route of pages){await page.goto(base+'/'+route);await page.waitForFunction(()=>!!window.GL||location.pathname.endsWith('404.html'));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Overflow: ${route} at ${width}`);screens++}
   }
-  await page.goto(base+'/index.html');assert.equal(await page.locator('footer .footer-links a').count(),6,'Footer has two columns of three links');assert.equal(await page.locator('footer .footer-social-link').count(),2,'Footer exposes Instagram and Telegram controls');assert.equal(await page.locator('footer a[href="https://instagram.com/lexipfad"]').count(),1,'Official Instagram link is active');assert.equal(await page.locator('footer a[href="https://t.me/lexipfad"]').count(),1,'Official Telegram link is active');
+  await page.goto(base+'/index.html');assert.equal(await page.locator('footer .footer-links a').count(),6,'Footer has two columns of three links');assert.equal(await page.locator('footer .footer-social-link').count(),0,'Unconfigured social profiles are not rendered');
   await page.goto(base+'/level.html?level=B2');assert.equal(await page.locator('#core').isVisible(),false);assert.equal(await page.locator('#otherCourses').isVisible(),false);assert(!await page.locator('#roadmapSteps').textContent().then(t=>t.includes('Kursbuch')));
   await page.goto(base+'/resources.html?level=A2&skill=Hören');
   const expectedFiltered=await page.evaluate(()=>GL.getLibraryResources(GL.getContent()).filter(r=>r.level==='A2'&&r.skill==='Hören').length);

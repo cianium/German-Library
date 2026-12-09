@@ -12,7 +12,8 @@ GL.boot(()=>{
   const normalize=text=>String(text??'').normalize('NFC').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/‌/g,' ').replace(/\s+/g,' ').trim();
   const number=new Intl.NumberFormat('fa-IR');
   const intro=byId('mediaIntro'),allIntro=intro?.textContent||'';
-  const originalTypeOptions=[...type.options];
+  const availableLevels=new Set([...level.options].map(option=>option.value).filter(Boolean));
+  const queue=byId('mediaQueue'), queueList=byId('mediaQueueList'), openSaved=byId('mediaOpenSaved');
   let mode=null, allowed=GL.MEDIA_TYPES;
   const shelfScrollPositions=()=>new Map([...shelves.querySelectorAll('.media-horizontal-grid')].map(list=>[list.id,list.scrollLeft]));
 
@@ -21,9 +22,8 @@ GL.boot(()=>{
     const candidate=params.get('mode');
     mode=Object.hasOwn(modes,candidate)?candidate:null;
     allowed=mode?modes[mode]:GL.MEDIA_TYPES;
-    type.replaceChildren(...originalTypeOptions.filter(o=>!o.value||allowed.includes(o.value)));
     type.value=allowed.includes(params.get('kind'))?params.get('kind'):'';
-    level.value=GL.LEVELS.includes(params.get('level'))?params.get('level'):'';
+    level.value=availableLevels.has(params.get('level'))?params.get('level'):'';
     search.value=(params.get('q')||'').slice(0,160);
     savedBox.checked=params.get('view')==='saved';
     completedBox.checked=params.get('view')==='completed';
@@ -85,7 +85,13 @@ GL.boot(()=>{
     }
     practiceLink.textContent=state.enabled?'مرکز تمرین و پیشرفت':'تنظیم پیشرفت و ذخیرهٔ منابع';
     const term=normalize(search.value), completion=new Map(state.completed.map(row=>[row.id,row.at]));
-    const all=GL.getMedia(content).filter(r=>allowed.includes(r.type));
+    const all=GL.getMedia(content).filter(r=>allowed.includes(r.type)&&(!r.level||availableLevels.has(r.level)));
+    const byResourceId=new Map(all.map(row=>[row.id,row]));
+    const queued=state.enabled&&!term&&!type.value&&!level.value&&!savedBox.checked&&!completedBox.checked
+      ?state.saved.filter(id=>!completion.has(id)).map(id=>byResourceId.get(id)).filter(Boolean).slice(0,4)
+      :[];
+    queue.hidden=!queued.length;
+    queueList.innerHTML=queued.map(row=>`<li><a href="${GL.esc(GL.resourceHref(row))}"><span class="media-queue-icon" aria-hidden="true">${GL.typeIcon(row.type)}</span><strong dir="auto">${GL.esc(row.title)}</strong><small>${GL.esc(groups.find(group=>group[0]===row.type)?.[1]||'رسانه')}${row.level?' · '+GL.esc(row.level):''}</small></a></li>`).join('');
     const activeFilters=Boolean(term||type.value||level.value||savedBox.checked||completedBox.checked);
     const rows=all.filter(r=>(!type.value||r.type===type.value)&&(!level.value||r.level===level.value)&&(!term||normalize(`${r.title} ${r.description} ${r.provider}`).includes(term))&&(!savedBox.checked||state.saved.includes(r.id))&&(!completedBox.checked||completion.has(r.id)));
     if(completedBox.checked)rows.sort((a,b)=>completion.get(b.id)-completion.get(a.id));
@@ -140,7 +146,12 @@ GL.boot(()=>{
     type.value=b.dataset.mediaType;
     update();
   }));
-  type.addEventListener('change',()=>update());
+  openSaved.addEventListener('click',()=>{
+    savedBox.checked=true;
+    completedBox.checked=false;
+    update();
+    savedBox.focus();
+  });
   level.addEventListener('change',()=>update());
   search.addEventListener('input',()=>update('replaceState'));
   for(const [box,other] of [[savedBox,completedBox],[completedBox,savedBox]]){

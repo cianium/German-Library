@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'../dist');
   try{
    const u=new URL(req.url,'http://127.0.0.1'),full=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':decodeURIComponent(u.pathname)));
    assert.ok(full.startsWith(root+path.sep));
-   res.setHeader('content-type',({'.html':'text/html;charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png','.woff2':'font/woff2'})[path.extname(full)]||'application/octet-stream');
+   res.setHeader('content-type',({'.html':'text/html;charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'})[path.extname(full)]||'application/octet-stream');
    res.end(await fs.readFile(full));
   }catch{res.statusCode=404;res.end();}
  });
@@ -22,11 +22,12 @@ const root=path.resolve(__dirname,'../dist');
   p.on('pageerror',err=>errors.push(err.message));
   await c.route('**/*',route=>{
    const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();
-   if(u.pathname==='/assets/backend.js')return route.fulfill({contentType:'text/javascript',body:`(()=>{let n=0;window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMode:()=>false,currentUser:()=>null,resolveResourceUrl:async()=>{n++;await new Promise(r=>setTimeout(r,500));return n>1?'https://files.example.test/verified.pdf':''}}})()`});
+   if(u.pathname==='/assets/backend.js')return route.fulfill({contentType:'text/javascript',body:`(()=>{let n=0;window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMode:()=>false,currentUser:()=>window.lexQAUser||null,resolveResourceUrl:async()=>{n++;await new Promise(r=>setTimeout(r,500));return n>1?'https://files.example.test/verified.pdf':''}}})()`});
    return route.continue();
   });
   const fixtures=[
    {id:'qa-resource-filter',title:'Köln کتاب آزمایشی',description:'UI fixture',type:'Website',skill:'Lesen',level:'A2',url:'https://example.test/entry',collection:'level'},
+   {id:'qa-saved-media',title:'Saved media fixture',description:'UI fixture',type:'Podcast',skill:'Hören',level:'A2',url:'https://example.test/entry',collection:'media'},
    {id:'qa-book-file',title:'QA file preparation',description:'UI fixture',type:'Website',skill:'Lesen',level:'A2',storagePath:'qa/book.pdf',collection:'level'}
   ].map((item,i)=>({...item,priority:'recommended',provider:'QA',courseId:'',status:'published',order:i+9000}));
   await c.route('**/data/content.js',async route=>{
@@ -36,12 +37,35 @@ const root=path.resolve(__dirname,'../dist');
   const go=async route=>assert.equal((await p.goto(origin+route,{waitUntil:'domcontentloaded'})).status(),200);
   for(const w of [320,390,768,1440]){
    await p.setViewportSize({width:w,height:844});await go('/');
+   await p.getByRole('heading',{name:'آلمانی را از چیزی که دوست داری یاد بگیر.'}).waitFor();
+   assert.equal(await p.locator('#learnerHome').isVisible(),false);
+   assert.equal(await p.locator('#levelGrid a').count(),5);
+   assert.equal(await p.locator('#levelGrid a[href*=C2]').count(),0);
+   assert.equal(await p.locator('.lex-hero-reader img').evaluate(img=>img.complete&&img.naturalWidth===620),true);
+   assert.deepEqual(await p.locator('.mobile-bottom-nav a').allTextContents(),['خانه','تماشا','کتابخانه','شنیدن','پروفایل']);
+   assert.equal(await p.locator('.mobile-bottom-nav').evaluate(nav=>getComputedStyle(nav).direction),'rtl');
+   assert.equal(await p.locator('.footer-social-link').count(),0);
+   await p.evaluate(()=>{window.lexQAUser={id:'11111111-1111-4111-8111-111111111111'};document.dispatchEvent(new CustomEvent('gl:auth-changed'));});
    await p.getByRole('heading',{name:'فضای یادگیری من'}).waitFor();
+   assert.equal(await p.locator('#publicLanding').isVisible(),false);
+   await p.evaluate(()=>{LexPractice.clear();if(!LexPractice.configure(true,'A2',3)||!LexPractice.toggle('saved','qa-saved-media'))throw Error('fixture setup failed');});
+   assert.equal(await p.locator('#learnerNextText').textContent(),'Saved media fixture');
+   assert.equal(await p.locator('#learnerNextLink').getAttribute('href'),'resource.html?id=qa-saved-media');
+   await p.evaluate(()=>{window.lexQAUser={id:'22222222-2222-4222-8222-222222222222'};document.dispatchEvent(new CustomEvent('gl:auth-changed'));});
+   assert.equal(await p.locator('#learnerNextLink').getAttribute('href'),'books.html','first user’s next resource must not leak');
+   await p.evaluate(()=>{window.lexQAUser=null;document.dispatchEvent(new CustomEvent('gl:auth-changed'));});
+   assert.equal(await p.locator('#learnerHome').isVisible(),false);
+   assert.equal(await p.locator('#publicLanding').isVisible(),true);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Home overflow '+w);
    if(w<768){
     const summary=p.locator('details.mobile-menu summary');
     await summary.click();
     assert.equal(await summary.getAttribute('aria-label'),'بستن منو');
+    const theme=p.locator('.mobile-menu-panel [data-theme-toggle]');
+    await theme.click();assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
+    assert.ok(await summary.evaluate(el=>document.activeElement===el));
+    await summary.click();await theme.click();assert.equal(await p.locator('html').getAttribute('data-theme'),'light');
+    await summary.click();
     await p.locator('.mobile-menu-panel').getByRole('link',{name:'مقالات'}).focus();
     await p.keyboard.press('Escape');
     assert.equal(await p.locator('details.mobile-menu').getAttribute('open'),null);
@@ -80,6 +104,6 @@ const root=path.resolve(__dirname,'../dist');
   await go('/resource.html?id=not-found');
   await p.getByRole('heading',{name:'منبع در دسترس نیست'}).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('Customer home QA passed: 4 widths, nav focus/Escape/outside, valid filter persistence/reset, Persian–German search, missing resource, signed-file error/retry.');
+  console.log('Customer home QA passed: 4 widths, C1 landing, account-scoped home, nav theme/focus/Escape/outside, valid filter persistence/reset, Persian–German search, missing resource, signed-file error/retry.');
  }finally{await browser.close();server.close();}
 })().catch(err=>{console.error(err);process.exit(1);});

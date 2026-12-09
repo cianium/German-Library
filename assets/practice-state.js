@@ -1,7 +1,7 @@
 (()=>{
  'use strict';
  const prefix='lexipfad-practice-v1:';
- const levels=['A1','A2','B1','B1+'];
+ const levels=['A1','A2','B1','B1+','B2','C1'];
  const defaults=()=>({enabled:false,level:'A2',goal:3,saved:[],completed:[]});
  const safeId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9_-]{0,127}$/i.test(id)&&!['constructor','prototype'].includes(id);
  const scope=()=>{const user=window.GLBackend?.currentUser?.();if(!user)return'local';const id=user.id;return typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)?'user:'+id.toLowerCase():null;};

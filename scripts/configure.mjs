@@ -4,9 +4,9 @@ import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..');
 const url=(process.env.SUPABASE_URL||'').trim();
 const key=(process.env.SUPABASE_PUBLISHABLE_KEY||'').trim();
-const social=(raw,hosts,name)=>{const value=String(raw||'').trim();if(!value)return '';try{const u=new URL(value);if(u.protocol!=='https:'||!hosts.includes(u.hostname.toLowerCase())||u.pathname==='/'||!u.pathname)throw Error();return u.href}catch{console.error(`${name} must be an official HTTPS profile URL.`);process.exit(1)}};
-const instagramUrl=social(process.env.INSTAGRAM_URL||'https://instagram.com/lexipfad',['instagram.com','www.instagram.com'],'INSTAGRAM_URL');
-const telegramUrl=social(process.env.TELEGRAM_URL||'https://t.me/lexipfad',['t.me','www.t.me','telegram.me'],'TELEGRAM_URL');
+const social=(raw,hosts,name)=>{const value=String(raw||'').trim();if(!value)return '';try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||!hosts.includes(u.hostname.toLowerCase())||u.pathname==='/'||!u.pathname)throw Error();return u.href}catch{console.error(`${name} must be an official HTTPS profile URL.`);process.exit(1)}};
+const instagramUrl=social(process.env.INSTAGRAM_URL,['instagram.com','www.instagram.com'],'INSTAGRAM_URL');
+const telegramUrl=social(process.env.TELEGRAM_URL,['t.me','www.t.me','telegram.me'],'TELEGRAM_URL');
 if((url&&!key)||(!url&&key)){
   console.error('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be provided together.');
   process.exit(1);

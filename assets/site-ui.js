@@ -24,13 +24,15 @@
   applyTheme(stored==='dark'?'dark':'light');
   document.querySelectorAll('.header-actions').forEach(box=>{if(box.querySelector('[data-theme-toggle]'))return;const b=document.createElement('button');b.type='button';b.className='icon-btn theme-toggle';b.dataset.themeToggle='';box.prepend(b);b.addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'))});
   applyTheme(document.documentElement.dataset.theme);
-  const navItems=[['index.html','home','خانه'],['levels.html','levels','سطوح'],['books.html','library','کتابخانه'],['media.html','media','رسانه'],['articles','articles','مقالات']];
-  const bottomItems=[['index.html','home','خانه'],['media.html?mode=watch','media','تماشا'],['media.html?mode=listen','audio','شنیدن'],['books.html','library','کتابخانه'],['profile.html','user','پروفایل']];
+  const bottomItems=[['index.html','home','خانه'],['media.html?mode=watch','media','تماشا'],['books.html','library','کتابخانه'],['media.html?mode=listen','audio','شنیدن'],['profile.html','user','پروفایل']];
+  const navItems=[...bottomItems.slice(0,4),['articles','articles','مقالات']];
+  const menuItems=[['articles','articles','مقالات'],['levels.html','levels','سطوح'],['placement.html','placement','بررسی سطح'],['practice.html','practice','مرکز تمرین'],['roadmap.html','roadmap','نقشهٔ راه'],['special.html','special','منتخب‌های ویژه']];
   const current=location.pathname.split('/').pop()||'index.html';
   const workspacePages=new Set(['admin.html','article-studio.html','article-preview.html','login.html','signup.html','author-request.html','reset-password.html']);
   const isWorkspace=workspacePages.has(current);
   const activeKey=['levels.html','level.html','resources.html','resource.html','roadmap.html'].includes(current)?'levels':current==='media.html'?'media':current==='books.html'||current==='course.html'||current==='special.html'||current==='reader.html'?'library':current==='articles'||current==='article.html'||location.pathname.startsWith('/articles')?'articles':['profile.html','practice.html','placement.html'].includes(current)?'user':current==='index.html'?'home':'';
   const mobileKey=current==='media.html'&&new URLSearchParams(location.search).get('mode')==='listen'?'audio':activeKey;
+  const menuKey=({ 'placement.html':'placement','practice.html':'practice','roadmap.html':'roadmap','special.html':'special' })[current]||activeKey;
   if(!isWorkspace){
     document.body.classList.add('public-page');
     document.querySelectorAll('.header-actions').forEach(box=>{
@@ -39,8 +41,10 @@
       search.classList.add('public-search-link');search.innerHTML=svg('search');search.setAttribute('aria-label','جست‌وجوی منابع');search.title='جست‌وجوی منابع';
       if(!box.querySelector('[data-account-link]')){const account=document.createElement('a');account.className='icon-btn public-account-link';account.dataset.accountLink='';account.innerHTML=svg('user');box.insertBefore(account,box.querySelector('.mobile-menu')||null)}
     });
-    const updateAccount=()=>{document.querySelectorAll('[data-account-link]').forEach(a=>{a.href='profile.html';a.setAttribute('aria-label','پروفایل کاربر');a.title=a.getAttribute('aria-label')})};
+    const updateAccount=()=>{const signedIn=Boolean(window.GLBackend?.currentUser?.());document.querySelectorAll('[data-account-link]').forEach(a=>{a.href=signedIn?'profile.html':'login.html';a.setAttribute('aria-label',signedIn?'پروفایل کاربر':'ورود به حساب');a.title=a.getAttribute('aria-label')})};
     updateAccount();document.addEventListener('gl:auth-changed',updateAccount);
+    document.addEventListener('gl:backend-status',updateAccount);
+    window.addEventListener('pageshow',updateAccount);
     if(window.visualViewport){
       const syncKeyboard=()=>{
         const field=document.activeElement;
@@ -55,11 +59,21 @@
     }
   }
   document.querySelectorAll('.mobile-bottom-nav:not(.admin-mobile-nav)').forEach(nav=>{
-    nav.classList.add('floating-glass-nav');
+    nav.classList.add('floating-glass-nav');nav.setAttribute('aria-label','ناوبری اصلی موبایل');
     nav.innerHTML=bottomItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
   });
-  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
-  document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${activeKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')+'<a href="profile.html">پروفایل</a><a href="special.html">منتخب‌های ویژه</a>'});
+  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
+  document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{
+    nav.innerHTML=menuItems.map(([href,icon,label])=>`<a href="${href}" ${menuKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('');
+    if(!isWorkspace){
+      const toggle=document.createElement('button');toggle.type='button';toggle.className='soft-btn secondary-theme-toggle';toggle.dataset.themeToggle='';
+      toggle.addEventListener('click',()=>{
+        applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+        const menu=nav.closest('details');if(menu){menu.open=false;menu.querySelector('summary')?.focus();}
+      });nav.append(toggle);
+    }
+  });
+  applyTheme(document.documentElement.dataset.theme);
   if(!isWorkspace){
     const menus=[...document.querySelectorAll('details.mobile-menu')];
     for(const menu of menus){
@@ -75,12 +89,17 @@
       for(const menu of menus)if(menu.open&&!menu.contains(event.target))menu.open=false;
     });
   }
-  const socialLink=(url,icon,label)=>url
-    ?`<a class="footer-social-link" href="${GL.esc(url)}" target="_blank" rel="noopener noreferrer">${svg(icon)}<span>${label}</span></a>`
-    :`<span class="footer-social-link is-disabled" aria-disabled="true" title="نشانی رسمی هنوز ثبت نشده">${svg(icon)}<span>${label}</span></span>`;
-  // Social URLs are build configuration; unspecified accounts are never invented.
+  const socialLink=(url,icon,label,allowed)=>{
+    try{
+      const p=new URL(url);
+      if(p.protocol!=='https:'||p.username||p.password||p.port||p.pathname==='/'||!allowed.includes(p.hostname))return '';
+      return `<a class="footer-social-link" href="${GL.esc(p.href)}" target="_blank" rel="noopener noreferrer">${svg(icon)}<span>${label}</span></a>`;
+    }catch{return '';}
+  };
   document.querySelectorAll('footer.footer').forEach(footer=>{
+    if(current==='reader.html'){footer.classList.add('reader-footer');footer.replaceChildren();return;}
     const config=window.GL_CONFIG||{};
-    footer.innerHTML=`<div class="footer-grid"><div class="footer-intro"><a class="footer-brand" href="index.html"><span class="brand-mark"><img src="assets/brand/lexipfad-icon.png" alt="" width="29" height="26" decoding="async"></span><span class="brand-title"><img class="brand-word brand-word-light" src="assets/brand/lexipfad-wordmark-light.png" alt="Lexipfad" width="85" height="24" decoding="async"><img class="brand-word brand-word-dark" src="assets/brand/lexipfad-wordmark-dark.png" alt="" width="85" height="24" decoding="async"></span></a><p>کتاب‌ها در کتابخانه، تمرین‌ها در هر سطح و رسانه‌ها در بخش جدا؛ یادگیری بدون سردرگمی.</p></div><nav class="footer-links" aria-label="پیوندهای فوتر"><a href="levels.html">سطوح A1–C2</a><a href="roadmap.html">نقشه راه</a><a href="books.html">کتابخانه</a><a href="resources.html">تمرین‌ها</a><a href="media.html">رسانه</a><a href="articles">مقالات</a></nav><div class="footer-social"><strong>شبکه‌های اجتماعی</strong><div class="footer-social-row">${socialLink(config.instagramUrl,'instagram','اینستاگرام')}${socialLink(config.telegramUrl,'telegram','تلگرام')}</div></div></div><div class="footer-bottom"><span>Lexipfad · v3.4</span><span>Designed & built by <strong class="footer-signature">Kian</strong></span></div>`;
+    const links=socialLink(config.instagramUrl,'instagram','اینستاگرام',['instagram.com','www.instagram.com'])+socialLink(config.telegramUrl,'telegram','تلگرام',['t.me','www.t.me','telegram.me']);
+    footer.innerHTML=`<div class="footer-grid"><div class="footer-intro"><a class="footer-brand" href="index.html"><span class="brand-mark"><img src="assets/brand/lexipfad-icon.png" alt="" width="29" height="26" decoding="async"></span><span class="brand-title"><img class="brand-word brand-word-light" src="assets/brand/lexipfad-wordmark-light.png" alt="Lexipfad" width="85" height="24" decoding="async"><img class="brand-word brand-word-dark" src="assets/brand/lexipfad-wordmark-dark.png" alt="" width="85" height="24" decoding="async"></span></a><p>کتابخانهٔ تعاملی آلمانی</p>${links?`<div class="footer-social-row" aria-label="شبکه‌های اجتماعی">${links}</div>`:''}</div><nav class="footer-links" aria-label="محصول"><strong>محصول</strong><a href="books.html">کتابخانه</a><a href="media.html?mode=watch">تماشا</a><a href="media.html?mode=listen">شنیدن</a></nav><nav class="footer-links" aria-label="راهنما"><strong>راهنما</strong><a href="roadmap.html">نقشهٔ راه</a><a href="articles">مقالات</a><a href="index.html#faq-title">سؤال‌های رایج</a></nav></div><div class="footer-bottom"><span>Lexipfad · Designed & built by <strong class="footer-signature">Kian</strong></span></div>`;
   });
 })();

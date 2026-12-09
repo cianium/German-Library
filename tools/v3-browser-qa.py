@@ -28,7 +28,7 @@ with sync_playwright() as pw:
  page.set_content(markup('books.html'));page.wait_for_timeout(120)
  assert page.locator('#booksShelves .gl-book-card').count()==4
  assert page.locator('#featuredBooks .gl-book-card').count()==2
- assert page.locator('.mobile-bottom-nav a').all_text_contents()==['خانه','تماشا','شنیدن','کتابخانه','پروفایل']
+ assert page.locator('.mobile-bottom-nav a').all_text_contents()==['خانه','تماشا','کتابخانه','شنیدن','پروفایل']
  page.set_content(markup('levels.html'));page.wait_for_timeout(110)
  assert page.locator('#levelsPageGrid .level-card').count()==6
  page.set_content(markup('reset-password.html'));page.wait_for_timeout(75)

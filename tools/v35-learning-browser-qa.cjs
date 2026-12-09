@@ -82,7 +82,7 @@ sys.stdout.buffer.write(f.getvalue())
   await p.setViewportSize({width:390,height:844});
   await p.goto(origin+'/');
   const nav=p.locator('.mobile-bottom-nav');
-  assert.deepEqual(await nav.locator('a').allTextContents(),['خانه','تماشا','شنیدن','کتابخانه','پروفایل']);
+  assert.deepEqual(await nav.locator('a').allTextContents(),['خانه','تماشا','کتابخانه','شنیدن','پروفایل']);
   await nav.getByRole('link',{name:'تماشا'}).click();
   await p.getByRole('heading',{name:'تماشا به آلمانی'}).waitFor();
   assert.deepEqual(await content(),['Fixture Film','Fixture Series','Fixture Cartoon']);

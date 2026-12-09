@@ -2,17 +2,31 @@
  const $=id=>document.getElementById(id);
  const status=$('profileStatus'),guest=$('profileGuest'),panel=$('profileUser'),workspace=$('profileWorkspace'),email=$('profileEmail'),field=$('profileDisplayName');
  const form=$('profileName'),save=form.querySelector('button'),logout=$('profileLogout'),retry=$('profileRetry'),authorRequest=$('profileAuthorRequest');
+ let confirmedLearningScope=false;
+ const fmt=new Intl.NumberFormat('fa-IR');
+ function renderLearning(){
+   const summary=$('profileWeeklyGoal'), meter=$('profileWeeklyMeter');
+   const practice=window.LexPractice;
+   const data=confirmedLearningScope?practice?.load():null;
+   summary.hidden=!data?.enabled;
+   meter.value=0;
+   if(!data?.enabled){$('profileWeeklyLabel').textContent='هدف این هفته';return;}
+   const count=practice.weekProgress(data);
+   meter.max=data.goal;meter.value=Math.min(count,data.goal);
+   $('profileWeeklyLabel').textContent='هدف این هفته: '+fmt.format(count)+' از '+fmt.format(data.goal)+' تمرین';
+ }
  let generation=0,activeUser=null,activeRole=null,original='',saving=false,loggingOut=false;
  function message(value){status.textContent=value;}
  function updateSave(){save.disabled=saving||loggingOut||field.value.trim()===original||!field.value.trim();}
  async function render(isRefresh=false){
-   const rev=++generation;activeUser=null;activeRole=null;original='';saving=false;
+   const rev=++generation;confirmedLearningScope=false;renderLearning();activeUser=null;activeRole=null;original='';saving=false;
    panel.hidden=true;guest.hidden=true;email.textContent='';field.value='';workspace.hidden=true;workspace.removeAttribute('href');
    form.hidden=true;retry.hidden=true;message('در حال بررسی حساب…');
-   if(!GLBackend.configured()){message('سرویس حساب در این محیط تنظیم نشده است.');return;}
+   if(!GLBackend.configured()){confirmedLearningScope=true;renderLearning();message('سرویس حساب در این محیط تنظیم نشده است.');return;}
    try{
      const {user,role}=isRefresh?await GLBackend.refreshAuth():{user:GLBackend.currentUser(),role:GLBackend.currentRole()};
      if(rev!==generation)return;
+     confirmedLearningScope=true;renderLearning();
      if(!user){message('وارد حساب نشده‌ای.');guest.hidden=false;return;}
      activeUser=user.id;activeRole=role;email.textContent=user.email||'—';panel.hidden=false;
      authorRequest.hidden=role!=='learner';
@@ -58,5 +72,7 @@
    if(activeUser&&GLBackend.currentUser()?.id===activeUser&&GLBackend.currentRole()===activeRole)return;
    void render();
  });
+ document.addEventListener('lex:practice-changed',renderLearning);
+ renderLearning();
  void render(true);
 })();

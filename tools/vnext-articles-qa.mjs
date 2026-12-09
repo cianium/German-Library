@@ -16,11 +16,12 @@ assert(studio.includes('scheduleAutosave()'),'author editor schedules autosave a
 assert(studio.includes('category,tags,related_resource_ids,body_html,seo_title,focus_query,meta_description,canonical_url,og_image_url,cover_url'),'editor fetches all fields to prevent silently clearing metadata');
 for(const marker of ['editorTableDialog','imageCaption','linkInternal','linkExternal','mediaRemoveLink'])assert(studioMarkup.includes(marker),`enhanced editor contains ${marker}`);
 
-const expected="[['index.html','home','خانه'],['levels.html','levels','سطوح'],['books.html','library','کتابخانه'],['media.html','media','رسانه'],['articles','articles','مقالات']]";
-assert(nav.includes(expected),'primary navigation has five v3.3 destinations in order');
+const expected="[['index.html','home','خانه'],['media.html?mode=watch','media','تماشا'],['books.html','library','کتابخانه'],['media.html?mode=listen','audio','شنیدن'],['profile.html','user','پروفایل']]";
+assert(nav.includes(expected),'bottom navigation orders home, watch, library, listen and profile');
+assert(nav.includes("const navItems=[...bottomItems.slice(0,4),['articles','articles','مقالات']]"),'desktop primary media links stay distinct while articles remain discoverable');
 assert(nav.includes("location.pathname.startsWith('/articles')?'articles'"),'article pages activate desktop article destination');
 assert(read('../media.html').includes('href="articles"'),'Articles remain discoverable from Extras');assert(!nav.includes("+<a href=\"special.html\">منتخب‌ها</a>"),'desktop primary navigation stays limited to the five approved destinations');
-assert(read('../assets/styles.css').includes('.mobile-bottom-nav:not(.admin-mobile-nav),.desktop-nav{direction:ltr}'),'five destination order stays left-to-right in RTL pages');
+assert(read('../assets/styles.css').includes('.mobile-bottom-nav:not(.admin-mobile-nav),.desktop-nav{direction:rtl}'),'five destination order follows RTL reading and keyboard order');
 const migration=read('../backend/migrations/20261014_vnext_articles.sql');
 for(const required of ['private.can_manage_resources','private.can_review_articles','private.can_publish_articles','private.can_manage_roles','admin_set_author','role_audit_events','published_snapshot','article_revisions','article_slug_history','article-drafts'])assert(migration.includes(required),`migration includes ${required}`);
 assert(!/role\s+in\s*\([^)]*author[^)]*\)[\s\S]{0,100}is_staff/i.test(migration),'author is not added to broad is_staff permission');

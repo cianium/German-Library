@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f8f5ee"><meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="description" content="Lexipfad — کتابخانه‌ی گزیده‌ی منابع یادگیری زبان آلمانی بر اساس CEFR، با مسیر واضح و دسترسی سریع.">
-  <title>Lexipfad · مسیر و منابع یادگیری آلمانی</title><link rel="icon" href="assets/brand/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><script src="assets/theme-init.js"></script><link rel="stylesheet" href="assets/styles.css">
+  <title>Lexipfad · مسیر و منابع یادگیری آلمانی</title><link rel="icon" href="assets/brand/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><script src="assets/theme-init.js"></script><link rel="stylesheet" href="assets/styles.css"><link rel="stylesheet" href="assets/home-studio.css">
 </head>
-<body>
+<body class="lex-home">
 <noscript><p class="notice">برای نمایش منابع و استفاده از کتابخانه، JavaScript مرورگر را فعال کن.</p></noscript>
 <a class="skip-link" href="#main">رفتن به محتوا</a>
 <header class="topbar"><div class="shell topbar-inner">
@@ -14,31 +14,41 @@
   <div class="header-actions"><a class="icon-btn" href="resources.html" aria-label="جست‌وجوی منابع"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg></a><details class="mobile-menu"><summary class="menu-btn" aria-label="باز کردن منو"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></summary><nav class="mobile-menu-panel" aria-label="منوی موبایل"><a href="index.html">خانه</a><a href="resources.html">منابع</a><a href="special.html">منتخب‌های ویژه</a><a href="#levels">سطوح</a><a href="books.html">کتابخانه کتاب‌ها</a><a href="media.html">رسانه و مطالعه</a></nav></details></div>
 </div></header>
 <main class="shell" id="main">
-  <div class="learner-home-grid">
-  <section class="home-hero" aria-labelledby="home-title">
-    <div class="eyebrow"><span class="eyebrow-dot"></span> کتابخانه و ابزارهای یادگیری آلمانی</div>
-    <h1 id="home-title">از سطح خودت شروع کن.</h1>
-    <p class="hero-desc">کتاب و تمرین مناسب سطح خودت را پیدا کن، رسانهٔ آلمانی ببین یا بشنو، و مطالعه و مرور را یک‌جا ادامه بده.</p>
-    <div class="hero-actions learner-primary-actions"><a class="primary-btn" href="#levels">انتخاب سطح</a><a class="soft-btn" href="practice.html">مرکز تمرین</a></div>
-    <form class="home-search" action="resources.html" method="get" role="search" aria-label="جست‌وجوی تمرین‌ها"><div class="search-box"><input class="input" type="search" name="q" dir="auto" maxlength="120" aria-label="عنوان یا موضوع تمرین" placeholder="عنوان یا موضوع تمرین"><svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg></div><button class="soft-btn" type="submit">جست‌وجو</button></form>
-    <div class="quick-links"><a href="roadmap.html">مسیر یادگیری</a><a href="special.html">منتخب‌های ویژه</a><a href="resources.html?priority=recommended">منابع پیشنهادی</a></div>
-  </section>
-  <section class="neo-card learner-hub" aria-labelledby="learner-hub-title">
-    <div><p class="eyebrow">MY LEXIPFAD</p><h2 id="learner-hub-title">فضای یادگیری من</h2><p id="learnerHomeStatus">کتاب خودت را در ریدر باز کن یا تمرین و پیشرفتت را در حساب ببین.</p></div>
-    <div class="learner-hub-links">
-      <a href="reader.html"><strong>باز کردن ریدر</strong><small>خواندن EPUB و مرور واژه‌ها</small><span aria-hidden="true">↗</span></a>
-      <a href="practice.html"><strong>تمرین و پیشرفت</strong><small>هدف هفتگی و تمرین صوتی</small><span aria-hidden="true">↗</span></a>
-      <a href="media.html?mode=watch"><strong>تماشا</strong><small>فیلم، سریال و کارتون</small><span aria-hidden="true">↗</span></a>
-      <a href="media.html?mode=listen"><strong>شنیدن</strong><small>پادکست و آهنگ</small><span aria-hidden="true">↗</span></a>
+  <div id="publicLanding">
+    <section class="lex-landing-hero" aria-labelledby="landing-title">
+      <div class="lex-hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> کتابخانهٔ تعاملی آلمانی · A1 تا C1</p>
+        <h1 id="landing-title">آلمانی را از چیزی که دوست داری یاد بگیر.</h1>
+        <p>کتاب بخوان، فیلم ببین یا پادکست گوش کن. واژه را همان‌جا بفهم و بعد به فهرست مرور خودت اضافه کن.</p>
+        <div class="lex-action-row"><a class="primary-btn" href="books.html">دیدن کتابخانه</a><a href="#how">روش کار را ببین</a></div>
+      </div>
+      <figure class="lex-hero-reader"><img src="assets/brand/reader-preview.webp" alt="نمای کتابخوان Lexipfad؛ واژهٔ Bibliothek همراه معنی و جملهٔ کتاب" width="620" height="535" fetchpriority="high"><figcaption>نمای واقعی کتابخوان Lexipfad</figcaption></figure>
+    </section>
+    <section class="section lex-discovery" id="how" aria-labelledby="how-title">
+      <h2 class="section-title" id="how-title">از کتاب تا مرور، در سه قدم</h2>
+      <ol class="lex-steps"><li><strong>۱. کتاب را باز کن</strong><span>یک فایل EPUB متنی را در کتابخوان باز کن.</span></li><li><strong>۲. واژه را در متن ببین</strong><span>توضیح آماده، نمونهٔ کاربرد و تلفظ در همان صفحه.</span></li><li><strong>۳. برای مرور ذخیره کن</strong><span>واژه‌های دلخواهت را بعداً بدون دیدن معنی به یاد بیاور.</span></li></ol>
+      <a class="soft-btn" href="reader.html">امتحان کردن کتابخوان</a>
+    </section>
+  </div>
+  <section id="learnerHome" class="lex-learner-home" aria-labelledby="learner-hub-title" hidden>
+    <div class="lex-learner-intro"><p class="eyebrow">MY LEXIPFAD</p><h1 id="learner-hub-title">فضای یادگیری من</h1><p id="learnerHomeStatus">از کتابخانه شروع کن یا واژه‌هایی را که روی همین دستگاه ذخیره کرده‌ای مرور کن.</p></div>
+    <div class="lex-learner-next neo-card" aria-labelledby="next-title">
+      <div><p class="eyebrow">قدم بعدی</p><h2 id="next-title">کتاب بعدی‌ات را پیدا کن</h2><p id="learnerNextText">کتابخانه را بر اساس سطح و نوع کتاب مرور کن.</p></div>
+      <a class="primary-btn" id="learnerNextLink" href="books.html">رفتن به کتابخانه</a>
+      <a href="practice.html">برنامهٔ تمرین</a>
     </div>
   </section>
-  </div>
-  <section class="section" id="levels"><div class="section-head"><div><h2 class="section-title">انتخاب سطح یادگیری</h2><p class="section-subtitle">یک سطح انتخاب کن؛ مسیر و بسته‌های کتاب همان‌جا منتظرت هستند.</p></div></div><div class="level-grid" id="levelGrid"></div></section>
-  <section class="section"><article class="neo-card special-teaser"><div><div class="eyebrow"><span class="eyebrow-dot"></span> منتخب‌های ویژه</div><h2>کتاب‌ها و منابع برگزیده مدیر</h2><p>کتاب، تمرین، فیلم، سریال و مقاله می‌توانند به‌صورت ویژه معرفی شوند.</p></div><a class="primary-btn" href="special.html">مشاهده ویژه‌ها</a></article></section>
-  <section class="section"><div class="quick-links"><a href="books.html">همه کتاب‌ها ↗</a><a href="media.html">فیلم، سریال، پادکست و مقاله ↗</a><a href="resources.html">تمرین مهارت‌ها ↗</a></div></section>
+  <section class="section lex-discovery" aria-labelledby="explore-title"><h2 class="section-title" id="explore-title">چطور می‌خواهی آلمانی کار کنی؟</h2>
+    <div class="lex-portal-grid"><a class="neo-card" href="books.html"><strong>خواندن</strong><span>کتابخانه و کتابخوان EPUB</span></a><a class="neo-card" href="media.html?mode=watch"><strong>تماشا</strong><span>فیلم، سریال و کارتون</span></a><a class="neo-card" href="media.html?mode=listen"><strong>شنیدن</strong><span>پادکست و موسیقی</span></a></div>
+  </section>
+  <section class="section lex-discovery" id="levels"><div class="section-head"><div><h2 class="section-title">در سطح خودت شروع کن</h2><p class="section-subtitle">نقشهٔ یادگیری از A1 تا C1</p></div><a class="soft-btn" href="placement.html">بررسی سطح</a></div><div class="level-grid" id="levelGrid"></div></section>
+  <section class="section lex-discovery lex-faq" aria-labelledby="faq-title"><h2 class="section-title" id="faq-title">سؤال‌های رایج</h2>
+    <details><summary>چه نوع کتابی در کتابخوان باز می‌شود؟</summary><p>کتاب EPUB متنیِ بدون قفل که حجمش بیشتر از ۱۶ مگابایت نباشد.</p></details>
+    <details><summary>واژه‌ها و جای مطالعه کجا ذخیره می‌شوند؟</summary><p>فعلاً روی همین مرورگر. برای باز کردن دوبارهٔ یک کتاب شخصی، همان فایل EPUB را انتخاب کن.</p></details>
+  </section>
   <footer class="footer">Lexipfad · راهنمایی، نه انبوه لینک‌ها.<span class="footer-signature">Kian</span></footer>
 </main>
-<nav class="mobile-bottom-nav" aria-label="دسترسی سریع موبایل"><a class="active" href="index.html">خانه</a><a href="index.html#levels">سطوح</a><a href="resources.html">جست‌وجو</a><a href="special.html">ویژه</a></nav>
+<nav class="mobile-bottom-nav" aria-label="دسترسی سریع موبایل"><a class="active" href="index.html" aria-current="page">خانه</a><a href="media.html?mode=watch">تماشا</a><a href="books.html">کتابخانه</a><a href="media.html?mode=listen">شنیدن</a><a href="profile.html">پروفایل</a></nav>
 <script src="assets/runtime-config.js"></script><script src="assets/vendor/supabase-js-2.117.2.js"></script><script src="data/content.js"></script><script src="assets/app.js"></script><script src="assets/backend.js"></script><script src="assets/site-ui.js"></script>
 <script src="assets/practice-state.js"></script><script src="assets/page-index.js"></script>
 </body></html>

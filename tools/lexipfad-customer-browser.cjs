@@ -46,10 +46,15 @@ window.GLBackend={configured:()=>true,demoAllowed:()=>false,hydrate:async()=>{},
   });
   const switchTo=async (id,err=false)=>p.evaluate(({id,err})=>{window.mockError=err;window.mockAccount={id,email:'qa-b@example.invalid'};document.dispatchEvent(new CustomEvent('gl:auth-changed'));},{id,err});
   await p.goto(origin+'/profile.html');await p.locator('#profileDisplayName').waitFor();
+  assert.equal(await p.locator('#profileWeeklyGoal').isVisible(),false);
+  assert.equal(await p.evaluate(()=>LexPractice.configure(true,'C1',3)),true);
+  assert.equal(await p.evaluate(()=>LexPractice.toggle('completed','qa-goal')),true);
+  assert.equal(await p.locator('#profileWeeklyMeter').getAttribute('value'),'1');
+  assert.match(await p.locator('#profileWeeklyLabel').textContent(),/۱ از ۳/);
   await p.locator('#profileDisplayName').fill('نام ذخیره‌نشده');
   await p.evaluate(()=>document.dispatchEvent(new CustomEvent('gl:auth-changed')));
   assert.equal(await p.locator('#profileDisplayName').inputValue(),'نام ذخیره‌نشده');await layout();
-  await switchTo(B,true);await p.locator('#profileRetry').waitFor();assert.equal(await p.locator('#profileName').isVisible(),false);assert.equal(await p.locator('#profileLogout').isVisible(),true);assert.equal(await p.locator('#profileEmail').textContent(),'qa-b@example.invalid');
+  await switchTo(B,true);await p.locator('#profileRetry').waitFor();assert.equal(await p.locator('#profileWeeklyGoal').isVisible(),false);assert.equal(await p.locator('#profileName').isVisible(),false);assert.equal(await p.locator('#profileLogout').isVisible(),true);assert.equal(await p.locator('#profileEmail').textContent(),'qa-b@example.invalid');
   await p.locator('#profileLogout').click();await p.locator('#profileGuest a').first().waitFor();
   await p.goto(origin+'/practice.html');await p.locator('#practiceFields').waitFor();
   await p.locator('input[name=enabled]').check();await p.locator('select[name=level]').selectOption('B1');

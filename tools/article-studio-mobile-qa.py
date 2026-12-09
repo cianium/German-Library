@@ -3,6 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import re
 import shutil
+import os
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'docs'/'screenshots'
@@ -12,24 +13,36 @@ def html(name):
     doc=(ROOT/name).read_text()
     doc=re.sub(r'<script src="[^"]+"></script>','',doc)
     doc=doc.replace('<link rel="stylesheet" href="assets/styles.css">','<style>'+ (ROOT/'assets/styles.css').read_text()+'</style>')
+    doc=doc.replace('<link rel="stylesheet" href="assets/article-studio-editorial.css">','<style>'+(ROOT/'assets/article-studio-editorial.css').read_text()+'</style>')
     return doc
 
 errors=[]
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
+    browser=p.chromium.launch(executable_path=os.environ.get('LEXIPFAD_TEST_CHROMIUM') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
     page=browser.new_page(viewport={'width':390,'height':844});page.set_default_timeout(3500)
     page.on('pageerror',lambda error:errors.append(str(error)))
+    page.route('https://**/*',lambda route:route.abort())
     page.set_content(html('article-studio.html'),wait_until='domcontentloaded')
     page.add_script_tag(content="const NativeURL=window.URL;window.URL=class extends NativeURL{constructor(input,base){super(input,base==='null'?'https://local.example/':base)}}")
     page.add_script_tag(content='''
 window.GL={boot:fn=>Promise.resolve().then(fn)};
-window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.example',user_metadata:{full_name:'آزمایشگر'}},role:'author'}),requireStaff:async()=>({allowed:true}),getClient:()=>({from:(table)=>({select(){return this},eq(){return this},order(){return this},limit(){return this},then(resolve){let data=table==='courses'?[{id:'b1-demo',title:'Netzwerk B1',level_code:'B1',status:'published'}]:table==='resources'?[{id:'grammar-demo',title:'Grammatik B1',level_code:'B1',status:'published'}]:table==='published_articles'?[{slug:'b1-guide',title:'Wortstellung B1'}]:[];return Promise.resolve({data,error:null}).then(resolve)}})})};
+window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.example',user_metadata:{full_name:'آزمایشگر'}},role:'author'}),requireStaff:async()=>({allowed:true}),getClient:()=>({from:(table)=>({insert(){return this},single(){return Promise.resolve({error:{message:"Fixture save disabled"}})},select(){return this},eq(){return this},order(){return this},limit(){return this},then(resolve){let data=table==='courses'?[{id:'b1-demo',title:'Netzwerk B1',level_code:'B1',status:'published'}]:table==='resources'?[{id:'grammar-demo',title:'Grammatik B1',level_code:'B1',status:'published'}]:table==='published_articles'?[{slug:'b1-guide',title:'Wortstellung B1'}]:[];return Promise.resolve({data,error:null}).then(resolve)}})})};
 ''')
     page.add_script_tag(content=(ROOT/'assets/article-studio.js').read_text())
     page.locator('#newArticle').click()
     assert page.locator('body').evaluate("el=>el.classList.contains('studio-editor-open')")
     assert page.locator('#studioMobileNav').is_hidden()
     page.locator('#articleTitle').fill('Deutsche Grammatik B1 für Lernende')
+    page.locator('#studioTabPublish').click()
+    assert page.locator('#articleSlug').input_value()=='deutsche-grammatik-b1-fur-lernende'
+    page.locator('#articleSlug').fill('eigener-link')
+    assert page.locator('#publishArticle').is_hidden()
+    page.locator('#studioTabWrite').click()
+    page.locator('#articleTitle').fill('Deutsche Grammatik B1 für Einsteiger')
+    page.locator('#articleExcerpt').fill('Das ist eine kurze Zusammenfassung für den Browser-Test.')
+    page.locator('#studioTabPublish').click()
+    assert page.locator('#articleSlug').input_value()=='eigener-link'
+    page.locator('#studioTabWrite').click()
     body=page.locator('#articleBody')
     body.fill('Ein Einführungstext zur deutschen Grammatik.')
     page.locator('#addArticleTable').click()
@@ -68,10 +81,27 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     assert page.locator('#mediaRemoveLink').is_visible()
     page.locator('#mediaRemoveLink').click()
     assert body.locator('a[href*=course]').count()==0
+    body.evaluate("(el)=>{el.innerHTML='<h2>Einführung</h2><p>Ein Satz im Dokument.</p><h3>Beispiele</h3><p>Ein weiteres Beispiel.</p>';el.dispatchEvent(new Event('input',{bubbles:true}));}")
+    page.locator('#studioOutline summary').click()
+    outline=page.locator('#studioOutlineItems')
+    outline.get_by_role('button',name='Beispiele').wait_for()
+    outline.get_by_role('button',name='Beispiele').click()
+    assert page.evaluate("getSelection().anchorNode.textContent==='Beispiele'")
+    page.locator('#studioTabSeo').click()
+    page.locator('#useArticleTitle').click()
+    assert page.locator('#seoTitle').input_value()=='Deutsche Grammatik B1 für Einsteiger'
+    page.locator('#useArticleExcerpt').click()
+    assert page.locator('#metaDescription').input_value()=='Das ist eine kurze Zusammenfassung für den Browser-Test.'
+    page.locator('#metaDescription').fill('Manuell geschrieben.')
+    page.wait_for_function("document.querySelector('#useArticleExcerpt').disabled")
+    assert page.locator('#metaDescription').input_value()=='Manuell geschrieben.'
+    page.locator('#seoChecks button[data-focus=articleSlug]').click()
+    assert page.locator('#studioTabPublish').get_attribute('aria-selected')=='true'
+    assert page.evaluate("document.activeElement.id==='articleSlug'")
     page.locator('#studioTabSeo').click()
     page.locator('#focusQuery').fill('Grammatik B1')
     page.wait_for_timeout(300)
-    assert 'کلمه' in page.locator('#writingInsights').inner_text()
+    assert 'واژه' in page.locator('#writingInsights').inner_text()
     assert page.locator('#seoChecks').locator('section').count()>=2
     for width in (320,390,768,1024):
         page.set_viewport_size({'width':width,'height':844})
@@ -86,4 +116,4 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     page.screenshot(path=str(OUT/'GL-vnext-article-studio.png'),full_page=True)
     browser.close()
 assert not errors,errors
-print('Article Studio mobile QA PASS: 3-column table, image caption + edit, internal link + unlink, SEO, 320/390/768/1024 viewport, no JavaScript errors')
+print('Article Studio mobile QA PASS: 3-column table, image caption + edit, internal link + unlink, outline, SEO counters and explicit copying, custom slug, 320/390/768/1024 viewport, no JavaScript errors')

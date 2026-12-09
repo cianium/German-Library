@@ -1,0 +1,17 @@
+.article-studio .studio-outline {
+  margin-block-start: 1.15rem; padding: .8rem 1rem;
+  border: 1px solid var(--line); border-radius: 1rem;
+  background: var(--surface);
+}
+.article-studio .studio-outline summary { cursor: pointer; min-block-size: 44px; align-content: center; font-weight: 750; }
+.article-studio .studio-outline summary span { color: var(--text-soft); margin-inline-start: .45rem; }
+.article-studio .studio-outline ol { display: grid; gap: .35rem; padding: 0; margin: .25rem 0 0; list-style: none; }
+.article-studio .studio-outline li[data-depth="3"] { margin-inline-start: .8rem; }
+.article-studio .studio-outline li[data-depth="4"] { margin-inline-start: 1.6rem; }
+.article-studio .studio-outline button { justify-content: start; inline-size: 100%; min-block-size: 44px; text-align: start; overflow-wrap: anywhere; }
+.article-studio .studio-field-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; justify-content: space-between; }
+.article-studio .studio-field-tools button { min-block-size: 44px; }
+.article-studio .seo-snippet { overflow-wrap: anywhere; }
+.article-studio .seo-snippet > small { display: block; text-align: start; }
+.article-studio .seo-check .sr-only { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.article-studio #articleBody :is(h2,h3,h4) { scroll-margin-block: 10rem; }

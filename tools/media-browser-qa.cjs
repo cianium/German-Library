@@ -9,6 +9,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 const mock=`window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMode:()=>false,currentUser:()=>window.testAccount?{id:window.testAccount}:null,currentRole:()=>'learner'};`;
 const fixtures=[
   ['Film','qa-film','QA Film','A2'],
+  ['Film','qa-film-c2','QA Film C2','C2'],
   ['Series','qa-series','QA Series','B1'],
   ['Cartoon','qa-cartoon-1','QA Cartoon 1','A2','راهنماي يادگيري'],
   ['Cartoon','qa-cartoon-2','QA Cartoon 2','A2'],
@@ -54,6 +55,8 @@ const fixtures=[
     await go('/media.html?mode=watch&kind=Podcast&level=A2');
     await expectCurrent('watch');
     await fits();
+    assert.equal(await page.getByRole('combobox').count(),1);
+    assert.equal(await page.locator('#mediaLevel option[value=C2]').count(),0);
     assert.equal(await page.locator('#mediaType').inputValue(),'');
     assert.equal(await page.getByRole('heading',{name:'QA Podcast'}).count(),0);
     const cartoons=page.getByRole('list',{name:'کارتون‌ها'});
@@ -93,7 +96,17 @@ const fixtures=[
     const item=page.locator('.media-track-slot').filter({hasText:'QA Podcast'});
     await item.getByRole('button',{name:'ذخیره برای بعد'}).click();
     assert.equal(await page.evaluate(()=>document.activeElement.dataset.practiceKey),'saved');
+    const queue=page.getByRole('region',{name:'برای بعد',exact:true});
+    const queued=queue.getByRole('link',{name:/QA Podcast/});
+    assert.equal(await queued.getAttribute('href'),'resource.html?id=qa-podcast');
+    await page.reload();
+    assert.equal(await queued.count(),1);
+    await queue.getByRole('button',{name:'همهٔ ذخیره‌ها'}).click();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'mediaSaved');
+    assert.equal(await queue.isVisible(),false);
+    await page.getByRole('checkbox',{name:'فقط برای بعد'}).uncheck();
     await item.getByRole('button',{name:'تکمیل کردم'}).click();
+    assert.equal(await queue.isVisible(),false);
     await page.getByRole('checkbox',{name:'فقط برای بعد'}).check();
     assert.equal(await page.locator('.media-track-slot').count(),1);
     await item.getByRole('button',{name:'در فهرست برای بعد'}).click();
@@ -109,6 +122,10 @@ const fixtures=[
     assert.equal(await page.locator('#mediaViews').isVisible(),false);
     assert.equal(new URL(page.url()).searchParams.has('view'),false);
     assert.equal(await page.locator('.media-track-slot').count(),2);
+    assert.equal(await page.locator('#mediaQueue').isVisible(),false);
+    await go('/media.html?mode=watch&level=C2');
+    assert.equal(await page.locator('#mediaLevel').inputValue(),'');
+    assert.equal(await page.getByRole('heading',{name:'QA Film C2',exact:true}).count(),0);
     for(const mode of [null,'watch','listen']){
       await go('/media.html'+(mode?'?mode='+mode:''));
       await expectCurrent(mode);
@@ -120,6 +137,6 @@ const fixtures=[
     assert.deepEqual(errors,[]);
     assert.deepEqual(writes,[]);
     assert.deepEqual(outbound,[]);
-    console.log('Media Chromium QA passed: 3 modes at 320/390/768/1440, RTL shelf keyboard paging, category/history/search/reset, opt-in and account-scoped saved/completed views; zero network writes.');
+    console.log('Media Chromium QA passed: 3 modes at 320/390/768/1440, RTL shelf keyboard paging, category/history/search/reset, opt-in/account-scoped saved rail and views; C1 ceiling; zero network writes.');
   }finally{if(browser)await browser.close();server.close();}
 })().catch(err=>{console.error(err);process.exit(1);});

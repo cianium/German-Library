@@ -68,3 +68,52 @@ for(const path of ['api/article.js','api/articles.js','api/sitemap.js','api/heal
 }
 
 console.log('Production security QA PASS: supply chain, CSP, API methods/request IDs, ownership RLS and upload policy');
+
+// Verify public-data transport with a local fetch spy; no requests leave this process.
+const {fetchPublicData}=await import('../server/public-data.js');
+const fixtureEnv={SUPABASE_URL:'https://fixture.supabase.co/',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_localfixture'};
+const fetchCalls=[];
+const request=async (...args)=>{fetchCalls.push(args);return {ok:true}};
+await fetchPublicData('published_articles?select=id&limit=1',{env:fixtureEnv,request});
+assert.equal(fetchCalls[0][0],'https://fixture.supabase.co/rest/v1/published_articles?select=id&limit=1');
+assert.deepEqual(fetchCalls[0][1].headers,{apikey:fixtureEnv.SUPABASE_PUBLISHABLE_KEY});
+assert.equal(fetchCalls[0][1].redirect,'error');
+for(const env of [
+  {...fixtureEnv,SUPABASE_PUBLISHABLE_KEY:'not-a-publishable-key'},
+  {SUPABASE_URL:fixtureEnv.SUPABASE_URL,SUPABASE_ANON_KEY:'legacy-fixture'},
+  {...fixtureEnv,SUPABASE_URL:'https://example.invalid'}
+])await assert.rejects(fetchPublicData('published_articles?select=id',{env,request}),/not configured/);
+assert.equal(fetchCalls.length,1,'invalid production config must not make any upstream request');
+
+const previousEnv={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};
+const previousFetch=globalThis.fetch;
+try{
+ Object.assign(process.env,fixtureEnv);
+ const urls=[];
+ globalThis.fetch=async (url,options)=>{
+   assert.deepEqual(options.headers,{apikey:fixtureEnv.SUPABASE_PUBLISHABLE_KEY});
+   assert.equal(options.redirect,'error');
+   urls.push(new URL(url));
+   return {ok:true,json:async()=>[]};
+ };
+ for(const [path,url,status] of [
+   ['api/article.js','/api/article?slug=ordinary-fixture',404],
+   ['api/articles.js','/articles',200],
+   ['api/sitemap.js','/sitemap.xml',200],
+   ['api/health.js','/health',200]
+ ]){
+   const {default:handler}=await import(new URL(path,root));
+   const response=makeResponse();
+   await handler({method:'GET',url,headers:{}},response);
+   assert.equal(response.statusCode,status,`${path} should preserve normal public behavior`);
+ }
+ assert.equal(urls.length,5,'four public routes (and normal article redirect lookup) use the transport');
+ assert(urls.every(u=>u.origin==='https://fixture.supabase.co'));
+}finally{
+ for(const [name,value] of Object.entries(previousEnv)){
+   if(value===undefined)delete process.env[name];
+   else process.env[name]=value;
+ }
+ globalThis.fetch=previousFetch;
+}
+console.log('Public data transport QA PASS: publishable-only, no credentials on redirects, no public API behavior changes');

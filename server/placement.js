@@ -1,6 +1,6 @@
 import {createHash,createHmac,randomInt,timingSafeEqual} from 'node:crypto';
 
-export const placementLevels=['A1','A2','B1','B1+'];
+export const placementLevels=['A1','A2','B1','B1+','B2','C1'];
 const skills=['reading','listening'];
 const itemId=/^[a-z0-9][a-z0-9_-]{0,47}$/;
 const mediaPath=/^\/assets\/placement\/[a-zA-Z0-9_-]{1,100}\.(?:mp3|ogg|m4a|wav)$/;

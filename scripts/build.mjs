@@ -33,15 +33,15 @@ const normalizeSocialUrl=(raw,allowedHosts,name)=>{
   if(!value)return '';
   try{
     const url=new URL(value);
-    if(url.protocol!=='https:'||!allowedHosts.has(url.hostname.toLowerCase())||url.pathname==='/'||!url.pathname)throw new Error();
+    if(url.protocol!=='https:'||url.username||url.password||url.port||!allowedHosts.has(url.hostname.toLowerCase())||url.pathname==='/'||!url.pathname)throw new Error();
     return url.href;
   }catch{
     console.error(`${name} must be an official HTTPS profile URL.`);
     process.exit(1);
   }
 };
-const instagramUrl=normalizeSocialUrl(process.env.INSTAGRAM_URL||'https://instagram.com/lexipfad',new Set(['instagram.com','www.instagram.com']),'INSTAGRAM_URL');
-const telegramUrl=normalizeSocialUrl(process.env.TELEGRAM_URL||'https://t.me/lexipfad',new Set(['t.me','www.t.me','telegram.me']),'TELEGRAM_URL');
+const instagramUrl=normalizeSocialUrl(process.env.INSTAGRAM_URL,new Set(['instagram.com','www.instagram.com']),'INSTAGRAM_URL');
+const telegramUrl=normalizeSocialUrl(process.env.TELEGRAM_URL,new Set(['t.me','www.t.me','telegram.me']),'TELEGRAM_URL');
 
 fs.rmSync(out,{recursive:true,force:true});
 fs.mkdirSync(out,{recursive:true});

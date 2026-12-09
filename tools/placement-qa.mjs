@@ -12,6 +12,14 @@ let c=getPlacementConfig(env);
 assert.deepEqual(c?.levels,['B1+']);
 assert.equal(getPlacementConfig({...env,LEXIPFAD_PLACEMENT_BANK:JSON.stringify({items:items.map(i=>({...i,audio:'https://example.test/other.mp3'}))})}),null);
 assert.equal(startPlacement(c,'B2'),null);
+// A level is advertised only when a configured bank has both approved skill sets.
+const advanced = items.flatMap(item => ['C1','B2','C2'].map(level => ({...item,id:level.toLowerCase()+'-'+item.id,level})));
+const advancedConfig=getPlacementConfig({...env,LEXIPFAD_PLACEMENT_BANK:JSON.stringify({items:[...items,...advanced.filter(i=>i.level!=='C2')]})});
+assert.deepEqual(advancedConfig?.levels,['B1+','B2','C1']);
+assert.equal(startPlacement(advancedConfig,'C1').questions.length,6);
+assert.equal(startPlacement(advancedConfig,'C2'),null);
+assert.equal(getPlacementConfig({...env,LEXIPFAD_PLACEMENT_BANK:JSON.stringify({items:advanced.filter(i=>i.level==='C2')})}),null);
+
 const now=1700000000000;
 const run=startPlacement(c,'B1+',now);
 assert.equal(run.questions.length,6);

@@ -211,7 +211,7 @@ html[data-theme="dark"]{--bg:#0f1d24;--surface:#192b32;--surface-2:#213840;--tex
 
 .revision-panel{padding:12px;border-radius:14px;background:var(--surface-2);display:grid;gap:8px}.revision-panel[hidden],.revision-panel.hidden{display:none}.revision-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
 /* Keep destination order physically left-to-right while each label remains RTL. */
-.mobile-bottom-nav:not(.admin-mobile-nav),.desktop-nav{direction:ltr}.mobile-bottom-nav:not(.admin-mobile-nav)>a,.desktop-nav>a{direction:rtl}
+.mobile-bottom-nav:not(.admin-mobile-nav),.desktop-nav{direction:rtl}.mobile-bottom-nav:not(.admin-mobile-nav)>a,.desktop-nav>a{direction:rtl}
 
 /* Organic editorial design system: warm paper, deep forest, restrained terracotta.
    Late overrides intentionally supersede older v7/v3 palettes without restructuring components. */
@@ -338,7 +338,7 @@ html[data-theme="dark"] .eyebrow-dot{background:#e0ab79}
 /* v3.3 Mobile Glass — scoped to navigation, never content surfaces. */
 @media(max-width:899px){
   body{padding-bottom:calc(102px + env(safe-area-inset-bottom))}
-  .mobile-bottom-nav:not(.admin-mobile-nav){position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:80;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px;border-radius:24px;background:rgba(244,249,247,.84);border:1px solid rgba(255,255,255,.72);box-shadow:0 12px 36px rgba(10,39,42,.2);-webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%);direction:ltr}
+  .mobile-bottom-nav:not(.admin-mobile-nav){position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:80;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px;border-radius:24px;background:rgba(244,249,247,.84);border:1px solid rgba(255,255,255,.72);box-shadow:0 12px 36px rgba(10,39,42,.2);-webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%);direction:rtl}
   html[data-theme="dark"] .mobile-bottom-nav{background:rgba(24,43,49,.86);border-color:rgba(200,239,225,.17)}
   .mobile-bottom-nav a,.admin-mobile-nav button{min-width:0;min-height:56px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;border-radius:17px;padding:5px 1px;color:var(--text-soft);font-size:10px;font-weight:750;line-height:1.4;text-decoration:none}
   .mobile-bottom-nav a.active,.admin-mobile-nav button.active{background:var(--accent-soft);color:var(--accent-strong);border-color:transparent;border-bottom:0;box-shadow:none}
@@ -440,3 +440,11 @@ html[data-theme="dark"] .eyebrow-dot{background:#e0ab79}
 .detail-line dd{margin:0;font-weight:650;overflow-wrap:anywhere}
 .detail-main .hero-actions [hidden]{display:none!important}
 .learner-results-line button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Customer destinations follow Persian reading and keyboard order. */
+.mobile-bottom-nav a[href$="books.html"]{font-weight:850}
+.mobile-bottom-nav a[href$="books.html"] svg{stroke-width:2}
+.mobile-menu-panel .secondary-theme-toggle{min-height:44px;display:grid;place-items:center}
+.mobile-menu-panel .secondary-theme-toggle svg{width:20px;height:20px}
+footer.reader-footer{display:none}
+@media(max-width:899px){.public-page .header-actions [data-account-link],.public-page .header-actions:has(.mobile-menu)>.theme-toggle{display:none}}

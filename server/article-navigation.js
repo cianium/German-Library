@@ -9,12 +9,15 @@ const destinations=[
 const bottom=[
   destinations[0],
   {href:'/media.html?mode=watch',label:'تماشا',icon:destinations[3].icon},
-  {href:'/media.html?mode=listen',label:'شنیدن',icon:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/>'},
   destinations[2],
+  {href:'/media.html?mode=listen',label:'شنیدن',icon:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/>'},
   {href:'/profile.html',label:'پروفایل',icon:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>'}
 ];
+const desktop=[bottom[0],bottom[1],bottom[2],bottom[3],destinations[4]];
+const secondary=[destinations[4],destinations[1],{href:'/placement.html',label:'بررسی سطح'},{href:'/practice.html',label:'مرکز تمرین'},{href:'/roadmap.html',label:'نقشهٔ راه'},{href:'/special.html',label:'منتخب‌های ویژه'}];
 const active=a=>a.href==='/articles'?' class="active" aria-current="page"':'';
 const svg=content=>`<svg viewBox="0 0 24 24" aria-hidden="true">${content}</svg>`;
-export function desktopNav(){return `<nav class="desktop-nav" aria-label="ناوبری اصلی">${destinations.map(d=>`<a href="${d.href}"${active(d)}>${d.label}</a>`).join('')}</nav>`}
-export function mobileMenu(){return `<details class="mobile-menu"><summary class="menu-btn" aria-label="باز کردن منو">☰</summary><nav class="mobile-menu-panel" aria-label="منوی موبایل">${destinations.map(d=>`<a href="${d.href}"${active(d)}>${d.label}</a>`).join('')}<a href="/profile.html">پروفایل</a><a href="/special.html">منتخب‌های ویژه</a></nav></details>`}
+const navLink=d=>`<a href="${d.href}"${active(d)}>${d.label}</a>`;
+export function desktopNav(){return `<nav class="desktop-nav" aria-label="ناوبری اصلی">${desktop.map(navLink).join('')}</nav>`}
+export function mobileMenu(){return `<details class="mobile-menu"><summary class="menu-btn" aria-label="باز کردن منو">${svg('<path d="M4 7h16M4 12h16M4 17h16"/>')}</summary><nav class="mobile-menu-panel" aria-label="منوی موبایل">${secondary.map(navLink).join('')}</nav></details>`}
 export function mobileBottomNav(){return `<nav class="mobile-bottom-nav" aria-label="ناوبری اصلی موبایل">${bottom.map(d=>`<a href="${d.href}">${svg(d.icon)}<span>${d.label}</span></a>`).join('')}</nav>`}
