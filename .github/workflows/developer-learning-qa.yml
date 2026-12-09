@@ -90,6 +90,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: npm run qa:studio:browser
       - run: python tools/article-scheduling-browser-qa.py
+      - run: python tools/article-graded-quiz-browser-qa.py
       - run: npm run qa:ssr:browser
       - run: python tools/author-request-browser-qa.py
   media-database:
@@ -114,7 +115,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/lex-pg" --no-save --ignore-scripts pg@8.16.3
-      - name: Test full migration chain and isolation through v48
+      - name: Test full migration chain and isolation through v49
         env:
           LEXIPFAD_QA_PG_PASSWORD: lex-media-fixture-0123456789abcdef0123456789abcdef
           LEXIPFAD_QA_PG_PORT: ${{ job.services.postgres.ports[5432] }}

@@ -56,6 +56,7 @@ sys.stdout.buffer.write(f.getvalue())
  const browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
  try{
   const c=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await c.addCookies([{name:'lexipfad_language',value:'fa',url:origin}]);
   const browserErrors=[],external=[];
   await c.route('**/*',route=>{
    const url=new URL(route.request().url());
