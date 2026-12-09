@@ -93,11 +93,12 @@ sys.stdout.buffer.write(f.getvalue())
   assert.equal(await p.locator('#levelSwitcher a[href*=C2]').count(),1);
   await p.locator('#rmPath input[type=checkbox]').first().waitFor();
   assert.equal(await p.locator('#rmEmpty').isVisible(),false);
-  await c.route('**/data/content.js',async route=>{const response=await route.fetch();await route.fulfill({response,body:await response.text()+'\nwindow.GERMAN_LIBRARY_CONTENT.resources=window.GERMAN_LIBRARY_CONTENT.resources.filter(x=>x.level!=="C2");window.GERMAN_LIBRARY_CONTENT.courses=window.GERMAN_LIBRARY_CONTENT.courses.filter(x=>x.level!=="C2");'});});
+  const emptyC2=async route=>{const response=await route.fetch();await route.fulfill({response,body:await response.text()+'\nwindow.GERMAN_LIBRARY_CONTENT.resources=window.GERMAN_LIBRARY_CONTENT.resources.filter(x=>x.level!=="C2");window.GERMAN_LIBRARY_CONTENT.courses=window.GERMAN_LIBRARY_CONTENT.courses.filter(x=>x.level!=="C2");'});};
+  await c.route('**/data/content.js',emptyC2);
   await p.goto(origin+'/level.html?level=C2');await p.locator('#levelEmpty').waitFor();
   await p.goto(origin+'/roadmap.html?level=C2');await p.locator('#rmEmpty').waitFor();
   assert.equal(await p.locator('#pathLevel').textContent(),'C2');
-  await c.unroute('**/data/content.js');
+  await c.unroute('**/data/content.js',emptyC2);
   await p.locator('#levelSwitcher a[data-level=A1]').click();
   const firstStep=p.locator('#rmPath input[type=checkbox]').first();
   await firstStep.check();
