@@ -60,6 +60,7 @@ jobs:
           node tools/typed-media-detail-browser.cjs
           node tools/admin-media-editor-qa.cjs
           node tools/admin-author-workflow-qa.cjs
+          node tools/epub-account-browser-qa.cjs
   editorial:
     if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest

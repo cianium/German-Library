@@ -271,8 +271,9 @@ async function cloudAction(action){
   const response=await fetch('/api/vocabulary',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:controller.signal});
   const result=await response.json();
   if(e!==cloudEpoch||book.id!==bookKey||controller.signal.aborted)return;
-  if(await window.LexWordAuth?.getAccessToken?.()!==token){resetCloud();return;}
-  if(e!==cloudEpoch||book.id!==bookKey)return;
+  const currentToken=await window.LexWordAuth?.getAccessToken?.();
+  if(e!==cloudEpoch||book.id!==bookKey||controller.signal.aborted)return;
+  if(currentToken!==token){resetCloud();return;}
   if(response.status===401){resetCloud();cloudMessage('دوباره وارد حساب شو.','Bitte melde dich erneut an.');return;}
   if(response.status===409){cloudMessage('ظرفیت ذخیره حساب پر است.','Dein Speicher ist voll.');return;}
   if(!response.ok||!result.data)throw Error('reader account');
