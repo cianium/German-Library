@@ -9,6 +9,12 @@
  const proseSelector='p,li,blockquote,dd,[data-lex-word-prose]';
  const wordPattern=/^\p{Script=Latin}[\p{Script=Latin}\p{M}'’\u2010\u2011-]{0,59}$/u;
  const wordOnly=text=>{const s=String(text||'').trim();return wordPattern.test(s)?s:'';};
+ const phraseOnly=value=>{
+  if(typeof value!=='string'||value.length>240)return '';
+  const text=value.trim().replace(/\s+/gu,' ');
+  if(!/^[\p{Script=Latin}\p{M}\d ,.;:!?…„“”"'’()–—-]+$/u.test(text))return '';
+  return (text.match(/\p{Script=Latin}[\p{Script=Latin}\p{M}]*/gu)||[]).length>=2?text:'';
+ };
  const savedKey='lexipfad.reader.words.v1';
  const coachUrl=new URL('/api/coach',location.origin).href;
  // Same deliberately small, existing sample glossary as the private EPUB reader.
@@ -52,10 +58,15 @@
  function selectionRecord(){
   const s=win.getSelection?.();
   if(!s||s.rangeCount!==1||s.isCollapsed)return null;
-  const r=s.getRangeAt(0),text=r.toString(),word=wordOnly(text);
-  if(!word||r.startContainer!==r.endContainer||r.startContainer.nodeType!==Node.TEXT_NODE)return null;
+  const r=s.getRangeAt(0),text=r.toString(),word=wordOnly(text)||phraseOnly(text);
+  if(!word||r.startContainer.nodeType!==Node.TEXT_NODE||r.endContainer.nodeType!==Node.TEXT_NODE)return null;
   const block=prose(r.startContainer);
-  if(!block)return null;
+  if(!block||prose(r.endContainer)!==block)return null;
+  // Do not include linked, editable, private or differently tagged inline text.
+  if(r.startContainer!==r.endContainer){
+   const fragment=r.cloneContents();
+   if(fragment.querySelector(excluded)||Array.from(fragment.querySelectorAll('[lang]')).some(el=>!/^de(?:-|$)/i.test(el.lang)))return null;
+  }
   return {word,context:passage(block,r.startContainer,r.startOffset)};
  }
  function pointedWord(x,y){
@@ -92,12 +103,12 @@
  dialog.append(definition,contextGroup,controls,feedback);
  const coach=dom('details',{class:'lex-word-coach'});
  const coachSummary=dom('summary',{},T('توضیح بیشتر با دستیار (اختیاری)','KI-Hilfe (optional)'));
- const coachHint=dom('p',{},T('فقط واژه و متنی که اینجا می‌بینی برای پاسخ ارسال می‌شود. بدون انتخاب تو هیچ متنی ارسال نمی‌شود.','Nur das Wort und der Text unten werden für die Antwort gesendet. Ohne deine Zustimmung wird kein Text gesendet.'));
+ const coachHint=dom('p',{},T('فقط انتخاب تو و جمله همراه برای پاسخ ارسال می‌شوند. بدون رضایت تو هیچ متنی ارسال نمی‌شود.','Nur deine Auswahl und der Satz unten werden gesendet. Ohne deine Zustimmung wird kein Text gesendet.'));
  const coachLabel=dom('label',{for:'lexWordCoachContext'},T('جملهٔ همراه (اختیاری)','Satz dazu (optional)'));
  const coachContext=dom('textarea',{id:'lexWordCoachContext',maxlength:'360',rows:'2',dir:'auto',class:'input'});
  const agree=dom('input',{type:'checkbox'});
  const agreeLabel=dom('label',{class:'lex-word-consent'});
- agreeLabel.append(agree,dom('span',{},T('می‌خواهم این واژه و جمله برای پاسخ ارسال شوند.','Ich möchte das Wort und diesen Satz für eine Antwort senden.')));
+ agreeLabel.append(agree,dom('span',{},T('می‌خواهم متن انتخابی و جمله همراه برای پاسخ ارسال شوند.','Ich möchte meine Auswahl und diesen Satz für eine Antwort senden.')));
  const ask=button(T('درخواست توضیح','Erklärung anfragen'),'primary-btn');
  const coachStatus=dom('p',{role:'status',class:'lex-word-feedback'});
  const coachAnswer=dom('div',{class:'lex-word-answer'});
@@ -123,7 +134,8 @@
  }
  function updateSave(){
   const words=savedWords(),present=current&&words.some(w=>w.toLocaleLowerCase('de')===current.word.toLocaleLowerCase('de'));
-  save.disabled=Boolean(present)||words.length>=250;
+  save.hidden=Boolean(current&&!wordOnly(current.word));
+  save.disabled=save.hidden||Boolean(present)||words.length>=250;
   save.textContent=present?T('برای مرور ذخیره شد','Gemerkt'):T('ذخیره برای مرور','Zum Wiederholen merken');
  }
  function suspendCoach(){controller?.abort();controller=null;}
@@ -136,9 +148,10 @@
   current=record;wordTitle.textContent=record.word;
   const found=glossary.get(record.word.toLocaleLowerCase('de'));
   definition.replaceChildren();
+  say.textContent=wordOnly(record.word)?T('تلفظ واژه','Wort hören'):T('شنیدن متن انتخابی','Text hören');
   if(found){
    definition.append(dom('p',{},language==='fa'?found[0]:found[1]),dom('p',{lang:'de',dir:'ltr',class:'lex-word-example'},found[2]));
-  }else definition.append(dom('p',{},T('این واژه در واژه‌نامهٔ کوچکِ آفلاین نیست.','Das Wort steht nicht im kleinen Offline-Wörterbuch.')));
+  }else definition.append(dom('p',{},wordOnly(record.word)?T('این واژه در واژه‌نامهٔ کوچکِ آفلاین نیست.','Das Wort steht nicht im kleinen Offline-Wörterbuch.'):T('برای تحلیل عبارت یا جمله، با رضایت خودت از دستیار کمک بگیر.','Du kannst die KI nach diesem Text fragen.')));
   contextText.textContent=record.context;contextGroup.hidden=!record.context;sayContext.hidden=!record.context;
   feedback.textContent='';stop.disabled=true;resetCoach();coachContext.value=record.context;
   updateSave();tool.hidden=true;dialog.showModal();return true;
@@ -151,6 +164,7 @@
  }
  function syncSelection(){
   pendingSelection=selectionRecord();
+  tool.textContent=pendingSelection&&!wordOnly(pendingSelection.word)?T('تحلیل متن','Text erklären'):T('کمک واژه','Wort erklären');
   tool.hidden=dialog.open||!pendingSelection;
  }
  async function token(){
@@ -166,6 +180,7 @@
   const request=new AbortController();controller=request;ask.disabled=true;agree.disabled=true;coachContext.disabled=true;coachAnswer.replaceChildren();
   const timeout=setTimeout(()=>{if(controller===request){request.abort();controller=null;ask.disabled=!agree.checked;agree.disabled=false;coachContext.disabled=false;coachStatus.textContent=T('مهلت پاسخ تمام شد. دوباره تلاش کن.','Zeit abgelaufen. Versuche es noch einmal.');}},24000);
   const chosen=current.word,context=coachContext.value.trim().slice(0,360);
+  const selection=wordOnly(chosen)?{mode:'word',word:chosen}:{mode:'phrase',message:chosen};
   coachStatus.textContent=T('در حال بررسی دسترسی…','Verfügbarkeit wird geprüft …');
   try{
    const status=await fetch(coachUrl,{method:'GET',cache:'no-store',signal:request.signal,redirect:'error'});
@@ -174,7 +189,7 @@
    const access=await token();
    if(request.signal.aborted)return;
    if(typeof access!=='string'||access.length<16||access.length>8192||/\s/.test(access))throw fail(T('برای استفاده از دستیار وارد حساب شو. متن ارسال نشد.','Melde dich für die KI-Hilfe an. Es wurde kein Text gesendet.'));
-   const answer=await fetch(coachUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({mode:'word',language,level:'A1',word:chosen,context,consent:true}),cache:'no-store',signal:request.signal,redirect:'error'});
+   const answer=await fetch(coachUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({...selection,language,level:'A1',context,consent:true}),cache:'no-store',signal:request.signal,redirect:'error'});
    if(answer.status===429)throw fail(T('سهمیهٔ امروز دستیار تمام شده.','Dein KI-Limit für heute ist erreicht.'));
    if(answer.status===401)throw fail(T('نشست حساب اعتبار ندارد؛ دوباره وارد شو.','Deine Anmeldung ist abgelaufen. Melde dich erneut an.'));
    if(!answer.ok)throw fail(T('دستیار پاسخ نداد. دوباره تلاش کن.','Keine Antwort von der KI-Hilfe. Versuche es erneut.'));
@@ -197,7 +212,7 @@
  function init(){
   doc.body.append(tool,dialog);
   win.LexWordAssist=Object.freeze({open({word,context='',opener}={}){
-   const bounded=wordOnly(word);if(!bounded)return false;
+   const bounded=wordOnly(word)||phraseOnly(word);if(!bounded)return false;
    return show({word:bounded,context:typeof context==='string'?context.trim().slice(0,360):''},opener);
   }});
   tool.addEventListener('pointerdown',event=>event.preventDefault()); // retain the user's selection until click
@@ -208,7 +223,7 @@
   sayContext.addEventListener('click',()=>pronounce(current?.context));
   stop.addEventListener('click',()=>{stopSpeech();feedback.textContent=T('صدا متوقف شد.','Ton gestoppt.');});
   save.addEventListener('click',()=>{
-   if(!current||save.disabled)return;
+   if(!current||save.disabled||!wordOnly(current.word))return;
    try{const list=savedWords();if(list.length>=250)return;localStorage.setItem(savedKey,JSON.stringify([current.word,...list]));updateSave();feedback.textContent=T('فقط در این مرورگر ذخیره شد.','Nur in diesem Browser gemerkt.');}catch{feedback.textContent=T('ذخیره انجام نشد.','Speichern fehlgeschlagen.');}
   });
   agree.addEventListener('change',()=>{ask.disabled=!agree.checked||Boolean(controller);});

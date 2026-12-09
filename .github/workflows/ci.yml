@@ -2,7 +2,7 @@ name: Source QA and Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, Developer]
   pull_request:
   workflow_dispatch:
 

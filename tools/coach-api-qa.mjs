@@ -9,6 +9,7 @@ const env={
 };
 const response=()=>({headers:{},setHeader(k,v){this.headers[k]=v},end(raw){this.value=raw?JSON.parse(raw):null}});
 const valid={mode:'word',consent:true,language:'fa',level:'A1',word:'Bibliothek',context:'Das ist die Bibliothek.'};
+const phrase={mode:'phrase',consent:true,language:'fa',level:'A1',message:'Ich lese ein Buch.',context:'Heute habe ich Zeit.'};
 const voice=Buffer.concat([Buffer.from([0x1a,0x45,0xdf,0xa3]),Buffer.alloc(24)]).toString('base64');
 const options={mode:'voice',consent:true,language:'de',level:'A2',format:'webm',audio:voice};
 const {fetch:before}=globalThis,saved=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
@@ -24,6 +25,11 @@ try{
  assert.equal(normalizeCoachInput({...options,audio:Buffer.alloc(32).toString('base64')}),null);
  Object.assign(process.env,env);
  assert.deepEqual(normalizeCoachInput(valid),{mode:'word',language:'fa',level:'A1',message:'Bibliothek',context:'Das ist die Bibliothek.'});
+ assert.deepEqual(normalizeCoachInput(phrase),{mode:'phrase',language:'fa',level:'A1',message:'Ich lese ein Buch.',context:'Heute habe ich Zeit.'});
+ for(const message of ['Buch','<script>Hallo Welt</script>','Hallo دنیا','a '.repeat(121),'123 456',''])assert.equal(normalizeCoachInput({...phrase,message}),null);
+ assert.equal(normalizeCoachInput({...phrase,consent:false}),null);
+ assert.equal(normalizeCoachInput({...phrase,word:'Buch'}),null);
+ assert.equal(normalizeCoachInput({...phrase,message:'Ich  lese\n ein Buch.'}).message,'Ich lese ein Buch.');
  globalThis.fetch=async (url,{headers,method,body,redirect})=>{
    assert.equal(redirect,'error');
    calls.push(new URL(url).pathname);
@@ -44,13 +50,14 @@ try{
    const sent=JSON.parse(body);
    assert.equal(sent.store,false);assert.equal(sent.tools,undefined);assert.equal(sent.text.format.strict,true);
    const payload=JSON.parse(sent.input[0].content[0].text);
-   assert.equal(payload.message,expectedUnits===2?'Ich lese ein Buch.':'Bibliothek');
+   assert.equal(payload.message,expectedUnits===2?'Ich lese ein Buch.':expectedMessage);
+   assert.equal(payload.task,expectedUnits===2?'tutor':expectedMode);
    assert.equal(Object.keys(payload).includes('user_id'),false);
    if(unavailable)return {ok:false,status:500};
    const result={meaning:'Bibliothek',explanation:'Kurze Erklärung',example:'Die Bibliothek ist offen.',translation:'کتابخانه باز است.',practice:'Ergänze einen kurzen Satz.',german:'Ich gehe in die Bibliothek.'};
    return {ok:true,json:async()=>({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(result)}]}]})};
  };
- let expectedUnits=1;
+ let expectedUnits=1,expectedMessage='Bibliothek',expectedMode='word';
  const post=async(body,extra={})=>{
    const res=response();await handler({method:'POST',headers:{'content-type':'application/json',authorization:'Bearer fixture.token.signature',...extra},body},res);return res;
  };
@@ -63,6 +70,9 @@ try{
  quota=true;calls.length=0;res=await post(valid);assert.equal(res.statusCode,200);assert.equal(res.value.answer.meaning,'Bibliothek');
  assert.deepEqual(calls,['/auth/v1/user','/rest/v1/rpc/lexipfad_consume_coach_quota','/v1/responses']);
  assert.match(res.headers['Cache-Control'],/no-store/);
+ expectedMessage=phrase.message;expectedMode='phrase';calls.length=0;
+ res=await post(phrase);assert.equal(res.statusCode,200);assert.deepEqual(calls,['/auth/v1/user','/rest/v1/rpc/lexipfad_consume_coach_quota','/v1/responses']);
+ expectedMessage='Bibliothek';expectedMode='word';
  expectedUnits=2;calls.length=0;res=await post(options);assert.equal(res.value.transcript,'Ich lese ein Buch.');
  assert.deepEqual(calls,['/auth/v1/user','/rest/v1/rpc/lexipfad_consume_coach_quota','/v1/audio/transcriptions','/v1/responses']);
  unavailable=true;expectedUnits=1;res=await post(valid);assert.equal(res.statusCode,503);

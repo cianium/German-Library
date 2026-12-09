@@ -51,7 +51,7 @@ const article='<article id="paper" data-lex-word-surface lang="de"><p id="prose"
   await p.goto(base+'/');
   await p.waitForFunction(()=>window.LexWordAssist);
   const marker=p.locator('.lex-word-entry');
-  for(const [id,term] of [['outside','Bibliothek'],['link','Wort'],['private-reader','Bibliothek'],['fa-prose','Buch'],['editable','Bibliothek'],['prose','die Bibliothek']]){
+  for(const [id,term] of [['outside','Bibliothek'],['link','Wort'],['private-reader','Bibliothek'],['fa-prose','Buch'],['editable','Bibliothek']]){
    await select(id,term);await p.waitForTimeout(20);
    assert.equal(await marker.isVisible(),false,id+' must stay untouched');
   }
@@ -89,6 +89,19 @@ const article='<article id="paper" data-lex-word-surface lang="de"><p id="prose"
   assert.deepEqual(api[3].body,{mode:'word',language:'de',level:'A1',word:'Bibliothek',context:'Heute lese ich.',consent:true});
   await p.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
+  await select('prose','die Bibliothek');
+  await p.getByRole('button',{name:'Text erklären'}).click();
+  const phraseDialog=p.getByRole('dialog',{name:'die Bibliothek'});
+  await phraseDialog.waitFor();
+  assert.equal(await phraseDialog.getByRole('button',{name:'Zum Wiederholen merken'}).count(),0);
+  assert.equal(api.length,4);
+  await phraseDialog.getByText('KI-Hilfe (optional)',{exact:true}).click();
+  await phraseDialog.getByRole('checkbox').check();
+  await phraseDialog.getByRole('button',{name:'Erklärung anfragen'}).click();
+  await phraseDialog.getByText('<b>کتابخانه</b>',{exact:true}).waitFor();
+  assert.deepEqual(api[5].body,{mode:'phrase',message:'die Bibliothek',language:'de',level:'A1',context:'Heute gehe ich in die Bibliothek.',consent:true});
+  await p.keyboard.press('Escape');
+  await phraseDialog.waitFor({state:'hidden'});
   const holding=await p.evaluate(()=>{
    getSelection().removeAllRanges();const el=document.querySelector('#prose'),n=el.firstChild,index=n.textContent.indexOf('ruhig'),r=document.createRange();r.setStart(n,index);r.setEnd(n,index+5);const box=r.getBoundingClientRect();
    const x=(box.left+box.right)/2,y=(box.top+box.bottom)/2;
