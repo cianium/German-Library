@@ -40,6 +40,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+
       - name: Run source and mocked security QA
         run: npm run qa
 
