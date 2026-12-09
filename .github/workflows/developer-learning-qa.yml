@@ -32,3 +32,21 @@ jobs:
           docker cp backend "$FIXTURE_CONTAINER:/tmp/backend"
           docker cp tools "$FIXTURE_CONTAINER:/tmp/tools"
           docker exec "$FIXTURE_CONTAINER" psql -U postgres -d lex_vocab_fixture -v ON_ERROR_STOP=1 -f /tmp/tools/vocabulary-postgres-qa.sql
+  browser:
+    if: github.ref == 'refs/heads/Developer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install test-only browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lex-browser" --no-save --ignore-scripts playwright@1.64.1
+          "$RUNNER_TEMP/lex-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify reading and vocabulary interactions
+        run: |
+          export PLAYWRIGHT_DIR="$RUNNER_TEMP/lex-browser/node_modules/playwright"
+          node tools/word-assist-browser.cjs
+          node tools/vocabulary-browser-qa.cjs
