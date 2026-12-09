@@ -23,11 +23,12 @@ const article='<article id="paper" data-lex-word-surface lang="de"><p id="prose"
  try{
   browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
   const base='http://127.0.0.1:'+server.address().port,c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
-  const api=[],external=[],errors=[];
+  const api=[],vocab=[],external=[],errors=[];
   let available=false;
   await c.route('**/*',async r=>{
    const request=r.request(),url=new URL(request.url());
    if(url.origin!==base){external.push(url.href);return r.abort();}
+   if(url.pathname==='/api/vocabulary'){vocab.push({method:request.method(),body:request.postDataJSON()});return r.fulfill({json:request.method()==='GET'?{available:true}:{data:{created:true,id:'fixture-id'}}});}
    if(url.pathname!=='/api/coach')return r.continue();
    api.push({method:request.method(),headers:request.headers(),body:request.postDataJSON()});
    if(request.method()==='GET')return r.fulfill({json:{available,voice:false}});
@@ -62,6 +63,9 @@ const article='<article id="paper" data-lex-word-surface lang="de"><p id="prose"
   await dialog.getByText('Bibliothek: Ein Ort mit Büchern.',{exact:true}).waitFor();
   assert.equal(await dialog.getByRole('button',{name:'Schließen'}).evaluate(el=>el===document.activeElement),true);
   assert.equal(api.length,0);
+  assert.equal(vocab.length,0);
+  await dialog.getByText('Artikel: die',{exact:true}).waitFor();
+  await dialog.getByText('Plural: Bibliotheken',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Wort hören'}).click();
   await dialog.getByText('Keine deutsche Offline-Stimme verfügbar.',{exact:false}).waitFor();
   assert.equal(await p.evaluate(()=>voicesSpoken.length),0);
@@ -87,6 +91,13 @@ const article='<article id="paper" data-lex-word-surface lang="de"><p id="prose"
   assert.deepEqual(api.map(x=>x.method),['GET','GET','GET','POST']);
   assert.equal(api[3].headers.authorization,'Bearer fake-unit-access-token');
   assert.deepEqual(api[3].body,{mode:'word',language:'de',level:'A1',word:'Bibliothek',context:'Heute lese ich.',consent:true});
+  await dialog.getByRole('button',{name:'In meine Wortliste'}).click();
+  assert.equal(await dialog.getByRole('textbox',{name:'Bedeutung auf Persisch'}).inputValue(),'کتابخانه');
+  assert.equal(vocab.length,0);
+  await dialog.getByRole('button',{name:'Im Konto speichern'}).click();
+  await dialog.getByText('In deiner Wortliste und deinen Karten gespeichert.',{exact:true}).waitFor();
+  assert.deepEqual(vocab.map(x=>x.method),['GET','POST']);
+  assert.deepEqual(vocab[1].body,{action:'save',word:'Bibliothek',meaning:'کتابخانه',context:'Heute gehe ich in die Bibliothek.',article:'die',plural:'Bibliotheken'});
   await p.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   await select('prose','die Bibliothek');

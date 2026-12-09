@@ -50,3 +50,4 @@ jobs:
           export PLAYWRIGHT_DIR="$RUNNER_TEMP/lex-browser/node_modules/playwright"
           node tools/word-assist-browser.cjs
           node tools/vocabulary-browser-qa.cjs
+          node tools/coach-ui-browser-qa.cjs
