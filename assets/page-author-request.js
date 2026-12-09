@@ -82,7 +82,7 @@ GL.boot(async()=>{
       return;
     }
     if(latest?.status==='approved'){
-      announce(t('درخواست تأیید شده است. اگر استودیو باز نشد، دوباره وارد حساب شو.','Deine Bewerbung wurde angenommen. Melde dich neu an, falls das Studio nicht aufgeht.'),{link:studioLink()});return;
+      history.textContent=t('درخواست قبلی تأیید شده بود، اما نقش فعلی حساب اجازه ورود به استودیو را نمی‌دهد. برای بررسی دوباره درخواست بده.','Deine frühere Bewerbung war erfolgreich, aber dein Konto hat jetzt keinen Schreibzugang. Du kannst dich erneut bewerben.');history.hidden=false;
     }
     if(latest?.status==='rejected'){
       history.replaceChildren(t('درخواست قبلی پذیرفته نشد. می‌توانی درخواست تازه‌ای بفرستی.','Die letzte Bewerbung wurde abgelehnt. Du kannst dich erneut bewerben.'));

@@ -15,7 +15,7 @@ const bottom=[
   {href:'/profile.html',label:'پروفایل',de:'Profil',icon:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>'}
 ];
 const desktop=[bottom[0],watch,bottom[1],listen,destinations[4]];
-const secondary=[watch,listen,destinations[4],destinations[1],{href:'/placement.html',label:'بررسی سطح',de:'Niveau testen'},{href:'/practice.html',label:'مرکز تمرین',de:'Üben'},{href:'/roadmap.html',label:'نقشهٔ راه',de:'Lernplan'},{href:'/special.html',label:'منتخب‌های ویژه',de:'Unsere Tipps'}];
+const secondary=[watch,listen,destinations[4],{href:'/author-request.html',label:'مرکز نویسندگی',de:'Schreiben'},destinations[1],{href:'/placement.html',label:'بررسی سطح',de:'Niveau testen'},{href:'/practice.html',label:'مرکز تمرین',de:'Üben'},{href:'/roadmap.html',label:'نقشهٔ راه',de:'Lernplan'},{href:'/special.html',label:'منتخب‌های ویژه',de:'Unsere Tipps'}];
 const active=a=>a.href==='/articles'?' class="active" aria-current="page"':'';
 const svg=content=>`<svg viewBox="0 0 24 24" aria-hidden="true">${content}</svg>`;
 const tr=(lang,fa,de)=>lang==='fa'?fa:de;

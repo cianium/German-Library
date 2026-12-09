@@ -27,6 +27,24 @@ GL.boot(()=>{
   status.textContent=progress?.enabled?T(`هدف این هفته: ${format(LexPractice.weekProgress(progress))} از ${format(progress.goal)} منبع · روی همین دستگاه`,`Wochenziel: ${format(LexPractice.weekProgress(progress))} von ${format(progress.goal)} · auf diesem Gerät`):initial;
  }
  update();
+ const feed=document.getElementById('homeArticleFeed'),feedStatus=document.getElementById('homeArticleStatus');
+ if(feed&&feedStatus){feedStatus.removeAttribute('data-de');
+  (async()=>{try{
+   const r=await fetch('/api/articles?format=feed',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+   if(!r.ok)throw Error('feed');
+   const data=await r.json();if(!Array.isArray(data.articles))throw Error('feed');
+   const make=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
+   for(const a of data.articles.slice(0,6)){
+    if(typeof a.slug!=='string'||!(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).test(a.slug)||typeof a.title!=='string')continue;
+    const card=make('a');card.className='neo-card lex-home-article';card.href='/articles/'+encodeURIComponent(a.slug);
+    const heading=make('strong',a.title);heading.dir='auto';if(['de','fa','en'].includes(a.locale))heading.lang=a.locale;
+    const desc=make('span',typeof a.excerpt==='string'?a.excerpt:'');desc.dir='auto';
+    const meta=make('small',Array.isArray(a.levels)?a.levels.filter(v=>['A1','A2','B1','B2','C1','C2'].includes(v)).join(' · '):'');
+    card.append(heading,desc,meta);feed.append(card);
+   }
+   feedStatus.textContent=feed.children.length?'':T('هنوز مقاله‌ای منتشر نشده است.','Noch keine Artikel veröffentlicht.');
+  }catch{feedStatus.textContent=T('مقالات از صفحهٔ مقالات در دسترس‌اند.','Öffne die Artikelseite.');}})();
+ }
  document.addEventListener('gl:auth-changed',update);
  document.addEventListener('lex:practice-changed',update);
  window.addEventListener('pageshow',update);

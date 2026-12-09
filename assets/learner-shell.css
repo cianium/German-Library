@@ -62,3 +62,9 @@ html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
 .lex-reading-actions button[hidden]{display:none}
 .lex-reading-checkpoint p{margin-block:.25rem 0;font-size:.8rem;overflow-wrap:anywhere}
 @media(max-height:500px){.lex-reading-checkpoint{position:static}}
+
+.lex-article-feed{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.75rem;margin-block:.6rem}
+.lex-home-article{display:grid;gap:.45rem;padding:1rem;min-width:0;text-decoration:none;overflow-wrap:anywhere}
+.lex-home-article span{color:var(--text-soft);font-size:.92rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lex-article-cta{margin-block:1rem}
+#homeArticleStatus:empty{display:none}
