@@ -1,38 +1,73 @@
 (()=>{
-const T=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
-GL.boot(async()=>{const c=GL.getContent(),course=GL.getCourse(c,GL.qs('id')),header=document.getElementById('courseHeader'),grid=document.getElementById('assetGrid'),preview=GL.qs('preview')==='1';let staffPreview=false;if(course&&course.status!=='published'&&preview){const access=await GLBackend.requireStaff();staffPreview=access.allowed}if(!course||(course.status!=='published'&&!staffPreview)){header.innerHTML=T("<div class=\"empty-state\"><h1>کتاب پیدا نشد</h1><p>ممکن است منتشر نشده باشد یا آدرس اشتباه باشد.</p><a class=\"soft-btn\" href=\"books.html\">بازگشت به کتابخانه</a></div>","<div class=\"empty-state\"><h1>Buch nicht gefunden</h1><p>Das Buch ist vielleicht noch nicht veröffentlicht. Prüfe auch die Adresse.</p><a class=\"soft-btn\" href=\"books.html\">Zur Bibliothek</a></div>");return}document.title=`${course.title} · Lexipfad`;const special=course.collection==='special',contextHref=course.level?`level.html?level=${course.level}`:'books.html',contextText=course.level?T(`سطح ${course.level}`,`Niveau ${course.level}`):T("کتابخانه","Bibliothek");['contextLink','mobileContextLink','bottomContext'].forEach(id=>{const a=document.getElementById(id);if(a){a.href=contextHref;a.textContent=contextText}});document.getElementById('crumbs').innerHTML=`<a href="index.html">${T("خانه","Start")}</a><span>←</span><a href="${contextHref}">${contextText}</a><span>←</span><span class="ltr">${GL.esc(course.title)}</span>`;const assets=staffPreview?GL.getCourseResources(c,course.id,{publishedOnly:false}):GL.getCourseResources(c,course.id);const label=c.levels[course.level]?.coreCourseId===course.id?T("کتاب اصلی","Hauptbuch"):T("کتاب کتابخانه","Buch aus der Bibliothek");header.innerHTML=`<div class="eyebrow"><span class="eyebrow-dot"></span> ${staffPreview?'PREVIEW · '+course.status.toUpperCase()+' · ':''}${label}${course.level?` · ${course.level}`:''}</div><h1 dir="auto">${GL.esc(course.title)}</h1><p class="hero-desc" dir="auto">${GL.esc(course.description)}</p><div class="meta-row"><span class="meta-pill">${assets.length} ${T("فایل یا منبع کتاب","Dateien oder Materialien")}</span><span class="meta-pill">${course.level||T("بدون سطح مشخص","Ohne Niveau")}</span></div>`;const external=GL.safeExternalUrl(course.url);const bookFile=course.storagePath;const bookActions=[];
-if(external)bookActions.push(`<a class="primary-btn" href="${GL.esc(external)}" target="_blank" rel="noopener noreferrer">${T("دریافت کتاب از منبع خارجی ↗","Buch auf einer anderen Website öffnen ↗")}</a>`);
-if(bookFile)bookActions.push(`<button type="button" class="soft-btn" id="downloadBookFile">${T("باز کردن فایل کتاب","Buchdatei öffnen")}</button>`);
-if(/\.epub$/i.test(bookFile||'')||(external&&/\.epub$/i.test(new URL(external).pathname)))bookActions.push(T("<a class=\"soft-btn\" href=\"reader.html\">خواندن EPUB دانلودشده در ریدر</a>","<a class=\"soft-btn\" href=\"reader.html\">EPUB im Reader öffnen</a>"));
-if(bookActions.length)header.insertAdjacentHTML('beforeend',`<div class="hero-actions">${bookActions.join('')}</div>`);
-if(bookFile){
- const button=document.getElementById('downloadBookFile'),status=document.createElement('p');
- status.setAttribute('role','status');button.parentNode.after(status);
- button.addEventListener('click',async ()=>{
-  if(button.disabled)return;button.disabled=true;status.textContent=T("در حال آماده‌کردن فایل…","Datei wird vorbereitet …");
-  try{const u=GL.safeExternalUrl(await GLBackend.signedUrl(bookFile));if(u){status.textContent=T("در حال باز کردن فایل…","Datei wird geöffnet …");window.location.assign(u);}else{status.textContent=T("لینک آماده نشد؛ اتصال یا دسترسی حساب را بررسی کن و دوباره تلاش کن.","Der Link ist nicht verfügbar. Prüfe deine Verbindung oder dein Konto und versuche es noch einmal.");}}
-  catch{status.textContent=T("باز کردن فایل ناموفق بود. دوباره تلاش کن.","Die Datei konnte nicht geöffnet werden. Versuche es noch einmal.");}
-  finally{button.disabled=false;}
- });
-}
-if(course.coverUrl||course.coverStoragePath){header.insertAdjacentHTML('afterbegin',GL.coverMarkup(course));GL.hydrateCovers(header)}
-const groups=[
-  {title:T("کتاب درس · Kursbuch","Kursbuch"),types:['Kursbuch']},
-  {title:T("کتاب کار · Arbeitsbuch","Arbeitsbuch"),types:['Arbeitsbuch']},
-  {title:T("فایل‌های صوتی و پادکست","Audio und Podcasts"),types:['Audio','Podcast']},
-  {title:T("ویدیوهای کتاب","Videos zum Buch"),types:['Video']},
-  {title:T("متن فایل‌های صوتی · Audio Transcripts","Texte zu Audios"),types:['Audio Transcript']},
-  {title:T("متن پادکست‌ها · Podcast Transcripts","Texte zu Podcasts"),types:['Podcast Transcript']},
-  {title:T("متن ویدیوها · Video Transcripts","Texte zu Videos"),types:['Video Transcript']},
-  {title:T("سایر متن‌ها · Transcripts","Weitere Texte"),types:['Transcript']},
-  {title:T("فایل‌ها و لینک‌های دیگر","Weitere Dateien und Links"),types:['Book','Website','Link']}
-];
-const used=new Set();
-const sections=groups.map(group=>{
-  const rows=assets.filter(r=>group.types.includes(r.type));rows.forEach(r=>used.add(r.id));
-  return rows.length?`<section class="course-asset-section"><div class="section-head"><h3 class="course-asset-title">${group.title}</h3><span class="asset-group-count">${rows.length} ${T("مورد","Einträge")}</span></div><div class="resource-grid">${rows.map(r=>GL.resourceCard(r,{preview:staffPreview,content:c})).join('')}</div></section>`:'';
-}).filter(Boolean);
-const other=assets.filter(r=>!used.has(r.id));
-if(other.length)sections.push(`<section class="course-asset-section"><h3 class="course-asset-title">${T("سایر فایل‌های کتاب","Weitere Dateien zum Buch")}</h3><div class="resource-grid">${other.map(r=>GL.resourceCard(r,{preview:staffPreview,content:c})).join('')}</div></section>`);
-grid.innerHTML=sections.length?sections.join(''):T("<div class=\"neo-card empty-state full-width\"><h3>هنوز فایلی ثبت نشده</h3><p>برای این کتاب در حال حاضر فایل قابل دسترسی ثبت نشده است.</p></div>","<div class=\"neo-card empty-state full-width\"><h3>Noch keine Dateien</h3><p>Für dieses Buch sind noch keine Dateien verfügbar.</p></div>")});
+'use strict';
+const t=(fa,de)=>window.LexLocale?.t(fa,de)??fa;
+const byId=id=>document.getElementById(id);
+GL.boot(async()=>{
+ const c=GL.getContent(),course=GL.getCourse(c,GL.qs('id')),header=byId('courseHeader');
+ const crumbs=byId('crumbs'),section=byId('assets'),grid=byId('assetGrid'),links=byId('materialLinks');
+ const esc=GL.esc, shelves=window.LexCatalogShelves;
+ const library='books.html',libraryName=t('کتابخانه','Bibliothek');
+ const separator=`<span aria-hidden="true">${t('←','→')}</span>`;
+ const link=(href,label)=>`<a href="${esc(href)}">${esc(label)}</a>`;
+ let staffPreview=false;
+ if(course&&GL.qs('preview')==='1'){
+   try{staffPreview=(await GLBackend.requireStaff()).allowed===true;}catch{/* Fail closed. */}
+ }
+ if(!course||(course.status!=='published'&&!staffPreview)){
+   crumbs.innerHTML=link('index.html',t('خانه','Start'))+separator+link(library,libraryName);
+   header.innerHTML=`<div class="empty-state"><h1>${t('کتاب یا بسته پیدا نشد','Buch oder Paket nicht gefunden')}</h1><p>${t('ممکن است منتشر نشده باشد یا نشانی تغییر کرده باشد.','Der Titel ist vielleicht noch nicht veröffentlicht. Prüfe auch die Adresse.')}</p><a class="soft-btn" href="${library}">${t('بازگشت به کتابخانه','Zur Bibliothek')}</a></div>`;
+   return;
+ }
+ const files=GL.getCourseResources(c,course.id,{publishedOnly:!staffPreview});
+ const kind=shelves.courseKind(course,files),kindUrl=library+'?kind='+kind;
+ const fileType=shelves.fileType(course),count=new Intl.NumberFormat(t('fa-IR','de-DE')).format;
+ document.title=`${course.title} · Lexipfad`;
+ crumbs.innerHTML=link('index.html',t('خانه','Start'))+separator+link(library,libraryName)+separator+
+   link(kindUrl,shelves.kindLabel(kind))+separator+`<span dir="auto" aria-current="page">${esc(course.title)}</span>`;
+ const external=GL.safeExternalUrl(course.url);
+ const cover=course.coverUrl||course.coverStoragePath?GL.coverMarkup(course):'';
+ header.innerHTML=`<div class="course-catalog-header">${cover}<div>
+  <div class="eyebrow"><span class="eyebrow-dot"></span> ${shelves.kindLabel(kind)}${staffPreview?` · ${t('پیش‌نمایش مدیریت','Verwaltungsvorschau')}`:''}</div>
+  <h1 dir="auto">${esc(course.title)}</h1>${course.description?`<p class="hero-desc" dir="auto">${esc(course.description)}</p>`:''}
+  <div class="meta-row"><span class="meta-pill">${esc(course.level||t('بدون سطح مشخص','Ohne Niveau'))}</span>
+   <span class="meta-pill">${GL.bookCategoryLabel(course.bookType)}</span>
+   ${fileType?`<span class="meta-pill" dir="ltr">${fileType}</span>`:''}
+   ${files.length?`<span class="meta-pill">${count(files.length)} ${t('مورد همراه',files.length===1?'Datei oder Link':'Dateien oder Links')}</span>`:''}</div>
+  </div></div>`;
+ const actions=[];
+ // A stored file is preferred when present; its URL is resolved only on explicit request.
+ if(course.storagePath)actions.push(`<button type="button" class="primary-btn" id="downloadBookFile">${fileType?t(`باز کردن ${fileType}`,`${fileType} öffnen`):t('باز کردن فایل کتاب','Buchdatei öffnen')}</button>`);
+ if(external)actions.push(`<a class="${course.storagePath?'soft-btn':'primary-btn'}" href="${esc(external)}" target="_blank" rel="noopener noreferrer">${t('دیدن در سایت ناشر یا منبع بیرونی ↗','Auf der externen Website öffnen ↗')}</a>`);
+ if(fileType==='EPUB')actions.push(`<a class="soft-btn" href="reader.html">${t('خواندن EPUB دانلودشده در کتابخوان','Heruntergeladenes EPUB im Reader öffnen')}</a>`);
+ if(actions.length)header.insertAdjacentHTML('beforeend',`<div class="hero-actions">${actions.join('')}</div>`);
+ if(course.storagePath){
+   const button=byId('downloadBookFile'),status=document.createElement('p');
+   status.setAttribute('role','status');button.parentNode.after(status);
+   button.addEventListener('click',async ()=>{
+    if(button.disabled)return;button.disabled=true;status.textContent=t('در حال آماده‌کردن فایل…','Datei wird vorbereitet …');
+    try{
+     const u=GL.safeExternalUrl(await GLBackend.signedUrl(course.storagePath));
+     if(u){status.textContent=t('در حال باز کردن فایل…','Datei wird geöffnet …');window.location.assign(u);}
+     else status.textContent=t('لینک آماده نشد؛ اتصال یا دسترسی حساب را بررسی کن و دوباره تلاش کن.','Der Link ist nicht verfügbar. Prüfe deine Verbindung oder dein Konto und versuche es noch einmal.');
+    }catch{status.textContent=t('باز کردن فایل ناموفق بود. دوباره تلاش کن.','Die Datei konnte nicht geöffnet werden. Versuche es noch einmal.');}
+    finally{button.disabled=false;}
+   });
+ }
+ GL.hydrateCovers(header);
+ byId('courseMaterialTitle').textContent=kind==='package'?t('محتوای بستهٔ آموزشی','Inhalt des Lernpakets'):t('منابع همراه کتاب','Material zum Buch');
+ const groups=['books','handouts','media','other'].map(id=>({id,rows:files.filter(row=>shelves.groupOf(row)===id)})).filter(group=>group.rows.length);
+ function fileMarkup(row){
+   const type=shelves.fileType(row),destination=GL.resourceHref(row)+(staffPreview?'&preview=1':'');
+   const label=row.status==='published'?t('دیدن جزئیات و دسترسی','Details und Zugang'):t('پیش‌نمایش فایل','Dateivorschau');
+   return `<li class="neo-card course-file"><div class="meta-row"><span class="meta-pill">${esc(GL.resourceTypeLabel(row.type))}</span>${type?`<span class="meta-pill" dir="ltr">${type}</span>`:''}</div>
+    <h4 dir="auto">${esc(row.title)}</h4>${row.description?`<p dir="auto">${esc(row.description)}</p>`:''}
+    <a class="soft-btn" href="${esc(destination)}" aria-label="${esc(label+': '+row.title)}">${label}</a></li>`;
+ }
+ grid.innerHTML=groups.length?groups.map(group=>`<section class="course-asset-section" id="course-files-${group.id}" aria-labelledby="course-files-${group.id}-title">
+   <div class="section-head"><h3 class="course-asset-title" id="course-files-${group.id}-title">${shelves.groupLabel(group.id)}</h3><span class="asset-group-count">${count(group.rows.length)}</span></div>
+   <ul class="course-files">${group.rows.map(fileMarkup).join('')}</ul></section>`).join(''):
+   `<div class="neo-card empty-state"><h3>${t('هنوز فایل جداگانه‌ای ثبت نشده','Noch keine Begleitdateien')}</h3><p>${t('برای این عنوان فعلاً فایل یا پیوند همراه منتشر نشده است.','Für diesen Titel gibt es noch keine zugehörigen Dateien oder Links.')}</p></div>`;
+ links.innerHTML=groups.map(group=>`<a class="soft-btn" href="#course-files-${group.id}">${shelves.groupLabel(group.id)}</a>`).join('');
+ links.hidden=groups.length<2;section.hidden=false;
+});
 })();

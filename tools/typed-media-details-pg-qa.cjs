@@ -1,0 +1,95 @@
+/* DISPOSABLE empty local PostgreSQL only. Refuses remote servers and nonempty fixtures.
+ * Run with LEXIPFAD_QA_PG_PASSWORD, LEXIPFAD_QA_PG_PORT and optional PG_MODULE.
+ */
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const {Client}=require(process.env.PG_MODULE||'pg');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const read=p=>fs.readFile(path.join(root,p),'utf8');
+const ids=Object.fromEntries(['admin','learner','learner2','editor','learner3'].map((name,i)=>[name,'00000000-0000-4000-8000-00000000000'+(i+1)]));
+(async()=>{
+ const password=process.env.LEXIPFAD_QA_PG_PASSWORD||'';
+ assert(/^lex-media-fixture-[a-f0-9]{32}$/.test(password),'Use a dedicated empty local fixture cluster');
+ const db=new Client({host:'127.0.0.1',port:Number(process.env.LEXIPFAD_QA_PG_PORT||15986),user:'postgres',database:'postgres',password});
+ await db.connect();
+ const run=(s,args=[])=>db.query(s,args);
+ const scalar=async(s,args)=>Object.values((await run(s,args)).rows[0]||{})[0];
+ const as=async (name,fn)=>{
+   await run('begin');
+   try{
+     await run('set local role '+(name==='anon'?'anon':'authenticated'));
+     await run("select set_config('request.jwt.claim.sub',$1,true)",[ids[name]||'']);
+     const value=await fn();await run('commit');return value;
+   }catch(e){await run('rollback');throw e;}
+ };
+ try{
+   assert.equal(await scalar("select count(*)::int from pg_tables where schemaname='public'"),0,'Fixture database must be empty');
+   await run(`
+     create role anon;
+     create role authenticated;
+     create role service_role;
+     create schema auth;
+     create table auth.users(id uuid primary key,email text);
+     create function auth.uid() returns uuid language sql stable as $$
+       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+     $$;
+     grant usage on schema auth to anon,authenticated;
+     create schema storage;
+     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+     create table storage.objects(id uuid primary key,bucket_id text,name text);
+     alter table storage.objects enable row level security;
+     create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;
+     create function storage.allow_any_operation(text[]) returns boolean language sql immutable as $$select true$$;
+   `);
+   await run(await read('backend/supabase-schema.sql'));
+   const latest='20261209_v38_typed_media_details.sql';
+   const migrations=(await fs.readdir(path.join(root,'backend/migrations'))).filter(f=>f.endsWith('.sql')&&f<latest).sort();
+   for(const file of migrations)await run(await read('backend/migrations/'+file));
+   for(const id of Object.values(ids))await run('insert into auth.users(id) values($1)',[id]);
+   await run("update public.profiles set role='author' where id=$1",[ids.learner]);
+   await run("update public.profiles set role='editor' where id=$1",[ids.editor]);
+   await as('editor',()=>run(`insert into public.resources(id,collection,type,title,source_url,status)
+     values('legacy','media','Film','Legacy Example','https://fixture.invalid/film','published')`));
+   const migration=await read('backend/migrations/'+latest);
+   await run(migration);
+   await run(migration);
+   assert.deepEqual(await scalar("select media_details from public.resources where id='legacy'"),{});
+   const ep={season:1,number:1,title:'Erste Folge',url:'https://fixture.invalid:443/episode?q=@1',durationMinutes:0.25,description:'Erster Teil'};
+   const insert=(id,type,details,status='draft',url='',collection='media',level=null)=>run(
+     'insert into public.resources(id,collection,type,title,media_details,status,source_url,level_code) values($1,$2,$3,$1,$4::jsonb,$5,$6,$7)',
+     [id,collection,type,JSON.stringify(details),status,url,level]
+   );
+   await as('learner',()=>insert('series','Series',{episodes:[ep,{...ep,season:2,url:'https://[::1]/example'}]}));
+   assert.equal(await as('anon',()=>scalar("select count(*)::int from public.resources where id='series'")),0);
+   assert.equal(await as('learner2',()=>scalar("select count(*)::int from public.resources where id='series'")),0);
+   assert.equal(await as('learner',()=>scalar("select count(*)::int from public.resources where id='series'")),1);
+   await assert.rejects(as('learner',()=>run("update public.resources set status='published' where id='series'")),{code:'42501'});
+   await as('editor',()=>run("update public.resources set status='published' where id='series'"));
+   assert.equal(await as('anon',()=>scalar("select media_details #>> '{episodes,0,title}' from public.resources where id='series'")),'Erste Folge');
+   await as('editor',()=>insert('cartoon','Cartoon',{episodes:[ep]},'published'));
+   await as('editor',()=>insert('podcast','Podcast',{episodes:[ep]},'published'));
+   await run("insert into public.levels(code,title_fa,title_en) values('A1','Level','Level')");
+   await as('editor',()=>insert('level-legacy-video','Video',{},'published','https://fixture.invalid/resource','level','A1'));
+   await assert.rejects(as('editor',()=>insert('level-metadata','Video',{year:2025},'draft','','level','A1')),{code:'23514'});
+   await as('editor',()=>insert('film','Film',{year:2025,creator:'Filmmacher'},'published','https://fixture.invalid/normal'));
+   await as('editor',()=>insert('music','Music',{year:2025,album:'Testalbum'},'published','https://fixture.invalid/album'));
+   for(const [type,details] of [
+     ['Series',null],['Series',[]],['Series',{episodes:null}],['Podcast',{episodes:[{...ep,season:2}]}],
+     ['Series',{episodes:[ep,ep]}],['Series',{episodes:[{...ep,number:0}]}],['Series',{episodes:[{...ep,season:1.5}]}],
+     ['Series',{episodes:[{...ep,title:' Leer '}]}],['Series',{episodes:[{...ep,description:null}]}],
+     ['Series',{episodes:[{...ep,durationMinutes:1440.1}]}],['Series',{episodes:[{...ep,url:'http://fixture.invalid/normal'}]}],
+     ['Series',{episodes:[{...ep,url:'https://fixture.invalid/space here'}]}],
+     ['Series',{episodes:[{...ep,url:'https://user:password@fixture.invalid/normal'}]}],
+     ['Series',{episodes:[{...ep,status:'draft'}]}],['Series',{episodes:Array.from({length:81},(_,i)=>({...ep,number:i+1}))}],
+     ['Film',{album:'not music'}],['Music',{year:1887}],['Film',{year:2020.5}],['Film',{creator:null}],
+     ['Article',{year:2025}]
+   ])await assert.rejects(as('editor',()=>insert('invalid',type,details)),{code:'23514'});
+   await assert.rejects(as('editor',()=>insert('empty-series','Series',{episodes:[]},'published')),{code:'23514',constraint:'resources_published_access_check'});
+   await assert.rejects(as('editor',()=>insert('empty-film','Film',{year:2025},'published')),{code:'23514',constraint:'resources_published_access_check'});
+   await assert.rejects(as('editor',()=>run("update public.resources set media_details=null where id='legacy'")),{code:'23502'});
+   await as('editor',()=>run("update public.resources set status='archived' where id='series'"));
+   assert.equal(await as('anon',()=>scalar("select count(*)::int from public.resources where id='series'")),0);
+   console.log('Typed media PostgreSQL QA PASS: full chain/reapply, legacy defaults, parent publish gates, scoped draft visibility, typed fields and valid episodic access');
+ }finally{await db.end();}
+})().catch(err=>{console.error(err);process.exit(1);});

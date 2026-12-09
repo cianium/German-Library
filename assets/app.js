@@ -22,7 +22,8 @@
     C2:['برای پالایش زبان و تسلط بر ظرافت‌ها. در این سطح کیفیت و عمق منبع از تعداد منابع مهم‌تر است.','Übe sprachliche Feinheiten mit anspruchsvollen Materialien.'],
   };
   const levelDescription=(code,fa)=>shippedLevelCopy[code]?.[0]===fa?T(fa,shippedLevelCopy[code][1]):fa;
-  const resourceTypeLabel=type=>T(type,({Series:'Serie',Cartoon:'Zeichentrick',Music:'Musik',Article:'Artikel',Book:'Buch',Website:'Webseite',Transcript:'Transkript','Audio Transcript':'Audio-Transkript','Podcast Transcript':'Podcast-Transkript','Video Transcript':'Video-Transkript'})[type]||type);
+  const resourceTypeFa={Film:'فیلم',Series:'سریال',Cartoon:'انیمیشن',Podcast:'پادکست',Music:'آهنگ',Video:'ویدیو',Audio:'صوت',Article:'مقاله',Book:'کتاب',Kursbuch:'کتاب درسی',Arbeitsbuch:'کتاب کار',Website:'وب‌سایت',Link:'پیوند',Transcript:'متن پیاده‌شده','Audio Transcript':'متن صوت','Podcast Transcript':'متن پادکست','Video Transcript':'متن ویدیو'};
+  const resourceTypeLabel=type=>T(resourceTypeFa[type]||type,({Series:'Serie',Cartoon:'Zeichentrick',Music:'Musik',Article:'Artikel',Book:'Buch',Website:'Webseite',Transcript:'Transkript','Audio Transcript':'Audio-Transkript','Podcast Transcript':'Podcast-Transkript','Video Transcript':'Video-Transkript'})[type]||type);
   const skillLabel=skill=>T(skill,({'Extra Practice':'Weitere Übungen',Course:'Material zum Buch'})[skill]||skill);
   const roadmapStepLabel=label=>label==='تمرین مهارت'?T(label,'Weitere Übungen'):label;
 
@@ -51,6 +52,56 @@
     };
   }
 
+  const episodeKinds=new Set(['Series','Cartoon','Podcast']);
+  const typedKinds=new Set([...episodeKinds,'Film','Video','Music','Audio']);
+  const musicKinds=new Set(['Music','Audio']);
+  const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  const own=(value,key)=>Object.hasOwn(value,key);
+  const range=(value,min,max)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max;
+  const integer=(value,min,max)=>Number.isInteger(value)&&range(value,min,max);
+  const shortString=(value,min,max)=>typeof value==='string'&&value.trim().length>=min&&value.trim().length<=max;
+  function episodeUrl(value){
+    if(typeof value!=='string')return '';
+    const raw=value.trim();
+    if(raw.length>2048||!/^https:\/\//i.test(raw)||/[\s\\\u0000-\u001f\u007f]/.test(raw))return '';
+    try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password&&u.href.length<=2048?u.href:'';}catch{return '';}
+  }
+  function mediaDetailsError(kind,value){
+    if(value===undefined)return '';
+    if(!object(value))return 'جزئیات رسانه باید معتبر باشد.';
+    const keys=Object.keys(value);
+    if(!keys.length)return '';
+    if(!typedKinds.has(kind)||keys.some(k=>!['year','creator','album','episodes'].includes(k)))return 'این نوع رسانه چنین جزئیاتی ندارد.';
+    if(own(value,'year')&&!integer(value.year,1888,2100))return 'سال باید بین ۱۸۸۸ و ۲۱۰۰ باشد.';
+    if(own(value,'creator')&&!shortString(value.creator,1,120))return 'نام سازنده باید بین ۱ تا ۱۲۰ نویسه باشد.';
+    if(own(value,'album')&&(!musicKinds.has(kind)||!shortString(value.album,1,120)))return 'نام آلبوم فقط برای صوت و آهنگ و حداکثر ۱۲۰ نویسه است.';
+    if(!own(value,'episodes'))return '';
+    if(!episodeKinds.has(kind)||!Array.isArray(value.episodes)||value.episodes.length>80)return 'فهرست قسمت‌ها برای این نوع معتبر نیست یا بیش از ۸۰ قسمت دارد.';
+    const seen=new Set();
+    for(const [i,row] of value.episodes.entries()){
+      const at='ردیف '+(i+1)+': ';
+      if(!object(row)||Object.keys(row).some(k=>!['season','number','title','url','durationMinutes','description'].includes(k)))return at+'ساختار قسمت معتبر نیست.';
+      if(!integer(row.season,1,100)||!integer(row.number,1,1000)||(kind==='Podcast'&&row.season!==1))return at+'شمارهٔ فصل یا قسمت معتبر نیست.';
+      const position=row.season+':'+row.number;
+      if(seen.has(position))return at+'شمارهٔ تکراری در همان فصل.';
+      seen.add(position);
+      if(!shortString(row.title,1,160)||!episodeUrl(row.url))return at+'عنوان و پیوند امن HTTPS لازم است.';
+      if(own(row,'description')&&!shortString(row.description,0,500))return at+'توضیح قسمت حداکثر ۵۰۰ نویسه است.';
+      if(own(row,'durationMinutes')&&!range(row.durationMinutes,0,1440))return at+'مدت قسمت بین صفر تا ۱۴۴۰ دقیقه است.';
+    }
+    return '';
+  }
+  function normalizeMediaDetails(kind,value){
+    if(!value||mediaDetailsError(kind,value))return {};
+    const out={};
+    if(own(value,'year'))out.year=value.year;
+    if(own(value,'creator'))out.creator=value.creator.trim();
+    if(own(value,'album'))out.album=value.album.trim();
+    if(value.episodes?.length)out.episodes=value.episodes.map(row=>({season:row.season,number:row.number,title:row.title.trim(),url:episodeUrl(row.url),
+      ...(own(row,'durationMinutes')?{durationMinutes:row.durationMinutes}:{}),...(row.description?.trim()?{description:row.description.trim()}:{})})).sort((a,b)=>a.season-b.season||a.number-b.number);
+    return out;
+  }
+
   function normalizeResource(r,i=0){
     const x=Object.assign({},r||{}),legacyLearningScoped=Boolean(x.lessonId||x.unitId||x.scope==='lesson');
     const collection=COLLECTIONS.includes(x.collection)?x.collection:'level';
@@ -62,7 +113,8 @@
       url:String(x.url||x.mediaUrl||'').trim(),storagePath:String(x.storagePath||x.mediaStoragePath||'').trim(),pricing:['free','paid','unknown'].includes(x.pricing)?x.pricing:'unknown',
       featured:Boolean(x.featured),status:legacyLearningScoped?'archived':(['draft','published','archived'].includes(x.status)?x.status:'published'),order:num(x.order,i+1),
       durationMinutes:Math.max(0,num(x.durationMinutes,x.duration||0)),linkStatus:['unknown','ok','broken'].includes(x.linkStatus)?x.linkStatus:'unknown',
-      verifiedAt:x.verifiedAt?String(x.verifiedAt):'',createdBy:x.createdBy?String(x.createdBy):''
+      verifiedAt:x.verifiedAt?String(x.verifiedAt):'',createdBy:x.createdBy?String(x.createdBy):'',
+      mediaDetails:collection==='media'&&!x.courseId?normalizeMediaDetails(String(x.type||''),x.mediaDetails):{}
     };
   }
 
@@ -76,7 +128,7 @@
     const courseMap=new Map(c.courses.map(x=>[x.id,x]));
     c.resources=c.resources.map(r=>{
       const course=courseMap.get(r.courseId);
-      if(course)return {...r,collection:course.collection,level:course.level||''};
+      if(course)return {...r,collection:course.collection,level:course.level||'',mediaDetails:{}};
       return r;
     });
     delete c.units;delete c.lessons;
@@ -144,13 +196,15 @@
   };
   function toast(msg){const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.textContent=msg;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
   function resourceCard(r,{compact=false,preview=false,content=null}={}){
-    const detailHref=resourceHref(r)+(preview?'&preview=1':''),external=!r.storagePath?safeExternalUrl(r.url):'',available=Boolean(r.storagePath||external);
+    const detailHref=resourceHref(r)+(preview?'&preview=1':''),external=!r.storagePath?safeExternalUrl(r.url):'';
+    const media=r.collection==='media'&&!r.courseId,episodeCount=r.mediaDetails?.episodes?.length||0;
     const course=content&&r.courseId?getCourse(content,r.courseId):null;
     const context=r.level?`<span class="meta-pill">${esc(r.level)}</span>`:'';
     const packageContext=course?`<span class="meta-pill">${T('بسته','Buchpaket')}: ${esc(course.title)}</span>`:'';
     const cardSkill=r.skill==='Course'?T('منابع کتاب','Material zum Buch'):esc(skillLabel(r.skill));
     let actions=`<a class="soft-btn" href="${detailHref}">${T('جزئیات','Details')}</a>`;
-    if(external)actions+=`<a class="primary-btn" href="${esc(external)}" target="_blank" rel="noopener noreferrer">${T('باز کردن منبع','Material öffnen')}</a>`;
+    if(media)actions=`<a class="primary-btn" href="${detailHref}">${episodeCount?T('دیدن قسمت‌ها','Folgen ansehen'):T('دیدن جزئیات','Details ansehen')}</a>`;
+    else if(external)actions+=`<a class="primary-btn" href="${esc(external)}" target="_blank" rel="noopener noreferrer">${T('باز کردن منبع','Material öffnen')}</a>`;
     else if(r.storagePath)actions=`<a class="primary-btn" href="${detailHref}">${T('دسترسی به فایل','Datei öffnen')}</a>`;
     else actions+=`<span class="soft-btn btn-disabled" aria-disabled="true">${T('دسترسی ثبت نشده','Kein Zugang')}</span>`;
     return `<article class="neo-card resource-card priority-${esc(r.priority)}${compact?' compact':''}"><span class="resource-icon">${typeIcon(r.type)}</span><div class="resource-main"><h3 dir="auto">${esc(r.title)}</h3><p dir="auto">${esc(r.description||'')}</p><div class="resource-tags"><span class="meta-pill">${cardSkill}</span><span class="meta-pill">${esc(resourceTypeLabel(r.type))}</span><span class="priority-badge">${priorityLabel(r.priority)}</span>${context}${preview&&r.status!=='published'?`<span class="status-badge">${esc(r.status)}</span>`:''}</div><div class="resource-provider">${esc(r.provider)} · ${pricingLabel(r.pricing)}${course?` · <a href="${courseHref(course)}">${esc(course.title)}</a>`:''}</div></div><div class="resource-actions">${actions}</div></article>`;
@@ -186,6 +240,11 @@
   function validateContent(content){
     const c=normalizeContent(content),errors=[],warnings=[];
     const resourceIds=new Set(),courseIds=new Set();
+    for(const raw of Array.isArray(content?.resources)?content.resources:[]){
+      if(raw?.mediaDetails===undefined||(object(raw.mediaDetails)&&!Object.keys(raw.mediaDetails).length))continue;
+      const err=raw.collection==='media'&&!raw.courseId?mediaDetailsError(raw.type,raw.mediaDetails):'جزئیات رسانه برای منبع مستقل است.';
+      if(err)errors.push(`${raw.title||raw.id}: ${err}`);
+    }
     for(const cse of c.courses){
       if(courseIds.has(cse.id))errors.push(`Course ID تکراری: ${cse.id}`);courseIds.add(cse.id);
       if(!cse.title)errors.push(`Course بدون عنوان: ${cse.id}`);
@@ -215,7 +274,7 @@
       if(['special','library'].includes(r.collection)&&!r.courseId)errors.push(`${r.title||r.id}: فایل کتاب باید به کتاب وصل باشد`);
       if(r.collection==='media'&&r.courseId)errors.push(`${r.id}: رسانه مستقل نباید به کتاب متصل باشد`);
       if(r.url&&!safeExternalUrl(r.url))errors.push(`${r.title||r.id}: URL باید http/https معتبر باشد`);
-      if(r.status==='published'&&!r.storagePath&&!safeExternalUrl(r.url))errors.push(`${r.title||r.id}: Published ولی لینک/فایل معتبر ندارد`);
+      if(r.status==='published'&&!r.storagePath&&!safeExternalUrl(r.url)&&!r.mediaDetails?.episodes?.length)errors.push(`${r.title||r.id}: Published ولی لینک/فایل معتبر ندارد`);
       if(r.linkStatus==='broken')warnings.push(`${r.title||r.id}: لینک Broken علامت خورده`);
     }
     for(const code of LEVELS){
@@ -231,5 +290,5 @@
 
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const menu=document.querySelector('.mobile-menu[open]');if(menu){closeMobileMenus();menu.querySelector('summary')?.focus()}}});
   document.addEventListener('click',e=>{if(!e.target.closest('.mobile-menu'))closeMobileMenus()});
-  window.GL={BOOK_CATEGORIES,BOOK_CATEGORY_LABELS,bookCategoryLabel,levelLabel,levelDescription,resourceTypeLabel,skillLabel,roadmapStepLabel,coverMarkup,hydrateCovers,clearCloudContent,isPublicResource,getRoadmap,CONTENT_KEY,LEVELS,SKILLS,COLLECTIONS,MEDIA_TYPES,BOOK_TYPES,getBooks,getMedia,getFeatured,clone,esc,num,byOrder,slug,qs,safeLevel,normalizeContent,getContent,saveContent,resetContent,getCourse,getResource,getCoreCourse,getLevelCourses,getSpecialCourses,getPublishedResources,getLevelResources,getLibraryResources,getCourseResources,getSupplementary,skillCount,activeSkills,safeExternalUrl,resourceHref,courseHref,priorityLabel,pricingLabel,collectionLabel,typeIcon,toast,resourceCard,courseCard,validateContent,boot};
+  window.GL={episodeUrl,mediaDetailsError,normalizeMediaDetails,BOOK_CATEGORIES,BOOK_CATEGORY_LABELS,bookCategoryLabel,levelLabel,levelDescription,resourceTypeLabel,skillLabel,roadmapStepLabel,coverMarkup,hydrateCovers,clearCloudContent,isPublicResource,getRoadmap,CONTENT_KEY,LEVELS,SKILLS,COLLECTIONS,MEDIA_TYPES,BOOK_TYPES,getBooks,getMedia,getFeatured,clone,esc,num,byOrder,slug,qs,safeLevel,normalizeContent,getContent,saveContent,resetContent,getCourse,getResource,getCoreCourse,getLevelCourses,getSpecialCourses,getPublishedResources,getLevelResources,getLibraryResources,getCourseResources,getSupplementary,skillCount,activeSkills,safeExternalUrl,resourceHref,courseHref,priorityLabel,pricingLabel,collectionLabel,typeIcon,toast,resourceCard,courseCard,validateContent,boot};
 })();

@@ -1,0 +1,38 @@
+.resource-page .resource-detail-grid > * { min-inline-size: 0; }
+.resource-page .resource-detail-main,
+.resource-page .resource-detail-info,
+.resource-page .resource-episodes { padding: clamp(16px,3vw,30px); }
+.resource-page .resource-detail-main h1 { margin-block: 9px; text-align: start; }
+.resource-page .resource-detail-main .hero-desc { margin-block: 0 16px; overflow-wrap: anywhere; }
+.resource-page .resource-detail-main .hero-actions > * { min-block-size: 44px; }
+.resource-page .resource-detail-tag { display: flex; align-items: center; gap: 8px; color: var(--text-soft); font-weight: 720; }
+.resource-page .resource-detail-icon { display: grid; place-items: center; inline-size: 42px; block-size: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-strong); }
+.resource-page .resource-detail-icon svg { inline-size: 24px; block-size: 24px; stroke: currentColor; fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.resource-page [data-resource-kind="watch"] .resource-detail-main { background: linear-gradient(135deg,var(--surface) 44%,var(--accent-soft)); }
+.resource-page [data-resource-kind="listen"] .resource-detail-main { background: linear-gradient(135deg,var(--surface) 50%,var(--surface-2)); }
+.resource-page [data-resource-kind="read"] .resource-detail-main { border-inline-start: 4px solid var(--accent-strong); }
+.resource-page .resource-detail-info h2,.resource-page .resource-episodes h2 { margin: 0; font-size: clamp(1.05rem,2.4vw,1.35rem); }
+.resource-page .resource-detail-info dl { margin-block: 3px 0; }
+.resource-page .resource-detail-info .detail-line { align-items: baseline; }
+.resource-page .resource-detail-info .detail-line:last-child { border-block-end: 0; }
+.resource-page .resource-detail-info dd { max-inline-size: 70%; }
+.resource-page .resource-source-note,.resource-page .resource-episodes-note { color: var(--text-soft); font-size: .9rem; }
+.resource-page #resourceLinkStatus:empty { margin: 0; }
+.resource-page .resource-episodes { grid-column: 1/-1; }
+.resource-page .resource-episodes-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.resource-page :is(.resource-episodes-head span,.resource-season small,.resource-episode-kicker) { color: var(--text-soft); font-size: .84rem; }
+.resource-page .resource-season { border-block-start: 1px solid var(--line); }
+.resource-page .resource-season:last-child { border-block-end: 1px solid var(--line); }
+.resource-page .resource-season summary { min-block-size: 48px; padding-block: 10px; cursor: pointer; font-weight: 760; }
+.resource-page .resource-season small { padding-inline-start: 9px; font-weight: 500; }
+.resource-page .resource-episode-list { list-style: none; margin: 0; padding: 0; }
+.resource-page .resource-episode { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 10px; margin-block: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.resource-page .resource-episode :is(p,h3) { margin: 0; overflow-wrap: anywhere; }
+.resource-page .resource-episode h3 { font-size: .98rem; }
+.resource-page .resource-episode-description { color: var(--text-soft); font-size: .9rem; }
+.resource-page .resource-episode a { min-block-size: 44px; gap: 5px; background: var(--surface); }
+.resource-page :is(a,button,summary,h2[tabindex]):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
+@media (max-width: 460px) {
+  .resource-page .resource-episode { grid-template-columns: 1fr; }
+  .resource-page .resource-episode a { justify-self: start; }
+}

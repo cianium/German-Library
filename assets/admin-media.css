@@ -1,0 +1,14 @@
+.media-details-editor{min-inline-size:0;margin-inline:0;margin-block:14px;padding:12px;border:1px solid var(--border);border-radius:14px}
+.media-details-editor>legend,.media-episode-card>legend{font-weight:750;padding-inline:5px}
+.media-details-editor .field-help{margin-block:5px 10px}
+.media-meta-fields,.media-episode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.media-episode-editor{margin-block-start:12px}
+.media-episode-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.media-episode-header h3{margin:0}
+.media-episode-fields{display:grid;gap:10px}
+.media-episode-card{min-inline-size:0;margin:0;padding:10px;border:1px solid var(--border);border-radius:12px}
+.media-episode-card>button{margin-block-start:8px}
+.media-details-editor button{min-block-size:44px}
+.media-details-editor #mediaDetailsError:focus{outline:2px solid var(--accent-strong)}
+.media-type-picker{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+.media-type-picker>.field{flex:1 1 11rem;max-inline-size:22rem}

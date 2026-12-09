@@ -20,9 +20,9 @@ const db={
   profiles:[{id:'u1',role:'admin'}],
   levels:[{code:'A1',title_fa:'A1',title_en:'A1',description:'',sort_order:1}],
   courses:[{id:'c1',collection:'level',level_code:'A1',title:'Course',description:'',is_core:true,order_index:1,status:'published'}],
-  resources:[{id:'r1',collection:'level',level_code:'A1',course_id:'c1',title:'Resource',description:'',type:'Website',skill:'Course',priority:'essential',provider:'P',source_url:'https://example.com',source_storage_path:'',pricing:'free',featured:false,duration_minutes:0,link_status:'ok',verified_at:'2026-10-07',order_index:1,status:'published'}]
+  resources:[{id:'r1',collection:'level',level_code:'A1',course_id:'c1',title:'Resource',description:'',type:'Website',skill:'Course',priority:'essential',provider:'P',source_url:'https://example.com',source_storage_path:'',pricing:'free',featured:false,duration_minutes:0,media_details:{},link_status:'ok',verified_at:'2026-10-07',order_index:1,status:'published'}]
 };
-let failNetwork=false,queryGate=null,currentUserId='u1';const ops=[];
+let authChanged=null,failNetwork=false,queryGate=null,currentUserId='u1';const ops=[];
 class Query{
   constructor(table){this.table=table;this.kind='select';this.filters=[];this.payload=null}
   select(){this.kind='select';return this} order(){return this}
@@ -54,7 +54,7 @@ class Query{
 const client={
   auth:{
     getSession:async()=>({data:{session:{user:{id:currentUserId,email:'admin@example.test'}}},error:null}),
-    onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
+    onAuthStateChange:fn=>{authChanged=fn;return{data:{subscription:{unsubscribe(){}}}}},
     signOut:async()=>({error:null}),
     signInWithPassword:async()=>({data:{user:{id:'u1'}},error:null})
   },
@@ -125,4 +125,14 @@ failNetwork=false;currentUserId='u2';db.profiles.push({id:'u2',role:'admin'});aw
 assert(!GLBackend.getStatus().pending,'pending content leaked across accounts');
 currentUserId='u1';await GLBackend.refreshAuth();await GLBackend.retryPendingSync();
 assert(db.resources[0].title==='User A private pending','owner could not resume pending changes');
+
+failNetwork=false;navigator.onLine=true;
+db.resources.push({id:'s1',collection:'media',level_code:null,course_id:null,title:'Fixture Series',description:'',type:'Series',skill:'Hören',priority:'recommended',provider:'QA',source_url:'',source_storage_path:'',pricing:'free',featured:false,duration_minutes:0,link_status:'unknown',order_index:3,status:'published',media_details:{episodes:[{season:1,number:1,title:'Fixture Episode',url:'https://videos.example.test/1'}]}});
+authChanged('INITIAL_SESSION',null);await GLBackend.hydrate();await sleep(10);
+const episode=localContent.resources.find(r=>r.id==='s1');
+assert(episode?.mediaDetails?.episodes?.[0]?.number===1,'typed episode must survive hydration');
+episode.mediaDetails={};
+episode.url='https://videos.example.test/series-home';
+await GLBackend.syncContentSnapshot(localContent,{touched:{resources:['s1']}});
+assert(Object.keys(db.resources.find(r=>r.id==='s1').media_details).length===0,'clearing metadata must persist as an empty object');
 console.log('Backend sync QA: 0 error(s); archive, offline, concurrent read/write, account isolation passed');

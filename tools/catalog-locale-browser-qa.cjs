@@ -10,10 +10,10 @@ const localeFiles=['learner-i18n.js','learner-shell.css'];
 const mime={'.html':'text/html;charset=utf-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'};
 const routes=[
  ['/index.html','#landing-title','Lerne Deutsch mit Dingen, die du magst.','آلمانی را از چیزی که دوست داری یاد بگیر.'],
- ['/books.html','h1','Bibliothek','کتابخانه کتاب‌ها'],
+ ['/books.html','h1','Bibliothek','کتابخانه'],
  ['/levels.html','h1','Wähle dein Sprachniveau','سطح زبانت را انتخاب کن'],
  ['/level.html','#levelTitle','Deutsch A1 · Anfänger','Deutsch A1 · مبتدی'],
- ['/course.html?id=unknown-book','h1','Buch nicht gefunden','کتاب پیدا نشد'],
+ ['/course.html?id=unknown-book','h1','Buch oder Paket nicht gefunden','کتاب یا بسته پیدا نشد'],
  ['/resources.html','h1','Deutsch üben','تمرین مهارت‌ها'],
  ['/resource.html?id=unknown-material','h1','Material nicht verfügbar','منبع در دسترس نیست'],
  ['/roadmap.html','h1','Dein Deutsch-Lernweg','مسیر یادگیری آلمانی'],

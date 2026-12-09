@@ -76,9 +76,15 @@
   }
   document.querySelectorAll('.mobile-bottom-nav:not(.admin-mobile-nav)').forEach(nav=>{
     nav.classList.add('floating-glass-nav');nav.setAttribute('aria-label',local('ناوبری اصلی موبایل','Hauptmenü'));
-    nav.innerHTML=bottomItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
+    nav.innerHTML=bottomItems.map(([href,icon,label])=>`<a data-section-key="${icon}" href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${svg(icon)}<span>${label}</span></a>`).join('');
   });
-  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.setAttribute('aria-label',local('ناوبری اصلی','Hauptmenü'));nav.innerHTML=navItems.map(([href,icon,label])=>`<a href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
+  document.querySelectorAll('.desktop-nav').forEach(nav=>{if(nav.closest('.admin-page'))return;nav.setAttribute('aria-label',local('ناوبری اصلی','Hauptmenü'));nav.innerHTML=navItems.map(([href,icon,label])=>`<a data-section-key="${icon}" href="${href}" ${mobileKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('')});
+  if(!isWorkspace)window.LexNav=Object.freeze({setSection:key=>{
+    document.querySelectorAll('nav a[data-section-key]').forEach(a=>{
+      const active=a.dataset.sectionKey===key;a.classList.toggle('active',active);
+      if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+    });
+  }});
   document.querySelectorAll('.mobile-menu-panel').forEach(nav=>{
     nav.setAttribute('aria-label',local('منوی موبایل','Weitere Seiten'));
     nav.innerHTML=menuItems.map(([href,icon,label])=>`<a href="${href}" ${menuKey===icon?'class="active" aria-current="page"':''}>${label}</a>`).join('');

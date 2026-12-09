@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 const src=fs.readFileSync(new URL('../assets/page-resource.js',import.meta.url),'utf8');
 const errors=[];
-if(/\$\{contextText\}/.test(src))errors.push('page-resource.js: contextText interpolated without GL.esc');
-if(!/GL\.esc\(contextText\)/.test(src))errors.push('page-resource.js: breadcrumb must escape contextText');
+const crumb=src.split('crumbs').find(s=>s.startsWith("').innerHTML="))?.split('\n')[0]||'';
+if(!crumb.includes('GL.esc(context.label)')||!crumb.includes('GL.esc(r.title)'))errors.push('page-resource.js: escape breadcrumb title and context');
 // behavioural check of the escape helper used by the breadcrumb
 const esc=(v='')=>String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 if(esc('<img src=x onerror=1>').includes('<'))errors.push('esc helper does not neutralise markup');

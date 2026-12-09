@@ -6,6 +6,10 @@ GL.boot(()=>{
     list=byId('booksGrid'),all=byId('allBooksGrid'),count=byId('bookCount'),
     featured=byId('featuredBooks'),shelf=byId('booksShelves'),clear=byId('clearBookFilters');
   const types=GL.BOOK_CATEGORIES,books=GL.getBooks(c),fmt=new Intl.NumberFormat(T('fa','de'));
+  const kind=byId('catalogKind'),shelves=window.LexCatalogShelves;
+  const byBook=new Map(books.map(b=>[b.id,[]]));
+  for(const row of c.resources)if(row.status==='published')byBook.get(row.courseId)?.push(row);
+  const bookKind=new Map(books.map(b=>[b.id,shelves.courseKind(b,byBook.get(b.id))]));
   for(const category of types)type.add(new Option(GL.bookCategoryLabel(category),category));
   const normalize=value=>String(value??'').normalize('NFC').toLocaleLowerCase('fa').replace(/ي/g,'ی').replace(/ك/g,'ک').trim();
   const stringOf=book=>normalize([book.title,book.description,book.provider].join(' '));
@@ -14,7 +18,11 @@ GL.boot(()=>{
   search.value=(query.get('q')||'').slice(0,120);
   level.value=[...level.options].some(o=>o.value===query.get('level'))?query.get('level'):'';
   type.value=types.includes(query.get('category'))?query.get('category'):'';
-  const markup=rows=>rows.map(b=>GL.courseCard(b,c)).join('');
+  kind.value=['book','package'].includes(query.get('kind'))?query.get('kind'):'';
+  const markup=rows=>rows.map(b=>{
+   const value=bookKind.get(b.id);
+   return GL.courseCard(b,c).replace('<div class="meta-row">',`<div class="meta-row"><span class="meta-pill catalog-kind" data-kind="${value}">${shelves.kindLabel(value)}</span>`);
+  }).join('');
   let browseReady=false;
   function browse(){
     if(browseReady)return;
@@ -28,17 +36,17 @@ GL.boot(()=>{
   }
   function remember(){
     const next=new URL(location.href);
-    for(const [key,value] of [['q',search.value.trim()],['level',level.value],['category',type.value]]){
+    for(const [key,value] of [['q',search.value.trim()],['level',level.value],['category',type.value],['kind',kind.value]]){
       if(value)next.searchParams.set(key,value);else next.searchParams.delete(key);
     }
     if(next.href!==location.href)history.replaceState(history.state,'',next);
   }
   function render(){
-    const q=normalize(search.value),active=Boolean(q||level.value||type.value);
+    const q=normalize(search.value),active=Boolean(q||level.value||type.value||kind.value);
     const rows=active?indexed.filter(({book:b,text})=>
-      (!level.value||b.level===level.value)&&(!type.value||b.bookType===type.value)&&(!q||text.includes(q))
+      (!kind.value||bookKind.get(b.id)===kind.value)&&(!level.value||b.level===level.value)&&(!type.value||b.bookType===type.value)&&(!q||text.includes(q))
     ).map(({book})=>book):books;
-    count.textContent=`${fmt.format(rows.length)}${rows.length===1?T(" کتاب"," Buch"):T(" کتاب"," Bücher")}`;
+    count.textContent=`${fmt.format(rows.length)} ${T('عنوان','Titel')}`;
     clear.hidden=!active;
     byId('bookResults').hidden=!active||!rows.length;
     byId('bookEmpty').hidden=rows.length>0;
@@ -54,7 +62,8 @@ GL.boot(()=>{
   search.addEventListener('input',changed);
   level.addEventListener('change',changed);
   type.addEventListener('change',changed);
-  clear.addEventListener('click',()=>{search.value='';level.value='';type.value='';changed();search.focus();});
+  kind.addEventListener('change',changed);
+  clear.addEventListener('click',()=>{search.value='';level.value='';type.value='';kind.value='';changed();search.focus();});
   render();
 });
 })();
