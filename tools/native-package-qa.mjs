@@ -35,6 +35,8 @@ try{
   assert.match(transfer,/Read-only native text transfer PASS/);
   const blog=execFileSync(process.execPath,['tools/native-blog-snapshots-qa.mjs'],{cwd:a,env,encoding:'utf8'});
   assert.match(blog,/Native blog snapshot HTTP PASS/);
+  const coach=execFileSync(process.execPath,['tools/native-coach-allowance-qa.mjs'],{cwd:a,env,encoding:'utf8'});
+  assert.match(coach,/Native coach allowance PASS/);
   console.log('Independent native package PASS: deterministic manifest, no overwrite or legacy artifacts, isolated startup and restore.');
 }finally{
   await rm(tmp,{recursive:true,force:true});
