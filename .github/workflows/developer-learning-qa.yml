@@ -75,6 +75,7 @@ jobs:
           node tools/library-discovery-browser-qa.cjs
           node tools/catalog-locale-browser-qa.cjs
           LEX_FIXTURE_PGLITE_MODULE="$RUNNER_TEMP/lex-browser/node_modules/@electric-sql/pglite" node tools/native-auth-browser-qa.mjs
+          LEX_FIXTURE_PGLITE_MODULE="$RUNNER_TEMP/lex-browser/node_modules/@electric-sql/pglite" node tools/native-learner-recovery-qa.mjs
           node tools/media-browser-qa.cjs
           node tools/learning-lab-browser-qa.cjs
           node tools/reader-context-qa.cjs

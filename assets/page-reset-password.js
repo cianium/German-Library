@@ -1,7 +1,7 @@
 GL.boot(async ()=>{
  const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
   const requestForm=document.getElementById('resetRequestForm'),passwordForm=document.getElementById('newPasswordForm'),message=document.getElementById('resetMessage');
-  const requestButton=requestForm.querySelector('button'),passwordButton=passwordForm.querySelector('button');
+  const requestButton=requestForm.querySelector('button[type=submit]'),passwordButton=passwordForm.querySelector('button[type=submit]');
   const callback=GLBackend.hadRecoveryCallback?.()===true;
   const unavailable=t('بازیابی آنلاین هنوز پیکربندی نشده است.',"Du kannst hier noch kein neues Passwort wählen.");
   if(!GLBackend.configured()){

@@ -1,11 +1,14 @@
 import { nativeLearnerAuth } from './native-learner-auth.mjs';
 import { nativeSignupConfirmation, signupDestination } from './native-signup-confirmation.mjs';
+import { nativeLearnerRecovery } from './native-learner-recovery.mjs';
 import { nativeSessions } from './native-sessions.mjs';
 
 const COOKIE = '__Host-lexipfad_session';
 const actions = new Map([
   ['/api/native-auth/register', ['register', 4]],
   ['/api/native-auth/confirm', ['confirm', 6]],
+  ['/api/native-auth/recovery', ['recovery', 4]],
+  ['/api/native-auth/recovery-complete', ['recovery-complete', 6]],
   ['/api/native-auth/login', ['login', 8]],
   ['/api/native-auth/session', ['session', 60]],
   ['/api/native-auth/logout', ['logout', 15]]
@@ -45,7 +48,7 @@ function sessionToken(request) {
 
 // Internal isolated rehearsal handler, deliberately not imported by the public server.
 // peerKey must come from the trusted listener, never a request header.
-export function createNativeAuthRehearsal({ db, origin, deliverFixture, now = Date.now }) {
+export function createNativeAuthRehearsal({ db, origin, deliverFixture, deliverRecoveryFixture, now = Date.now }) {
   const canonical = new URL(origin);
   if (canonical.origin !== origin || canonical.protocol !== 'https:' || typeof deliverFixture !== 'function') {
     throw new TypeError('Expected an HTTPS origin and a simulated delivery callback.');
@@ -53,6 +56,7 @@ export function createNativeAuthRehearsal({ db, origin, deliverFixture, now = Da
   const register = nativeSignupConfirmation(db);
   const learner = nativeLearnerAuth(db);
   const sessions = nativeSessions(db);
+  const recovery = nativeLearnerRecovery(db);
   const limits = new Map();
   let stamp = -1;
   function allow(peer, operation, limit) {
@@ -90,6 +94,19 @@ export function createNativeAuthRehearsal({ db, origin, deliverFixture, now = Da
       if (operation === 'confirm') {
         const confirmed = await register.complete(input.token, input.password, input.displayName);
         return confirmed ? reply(200, { status: 'confirmed', resume: confirmed.resume_key, next: signupDestination(confirmed.resume_key) }) : reply(400, { status: 'invalid' });
+      }
+      if (operation === 'recovery') {
+        if (typeof deliverRecoveryFixture !== 'function') return issueResponse();
+        const issued = await recovery.issue(input.email);
+        if (issued) {
+          try { await deliverRecoveryFixture(issued); } catch { /* Do not disclose account state. */ }
+        }
+        return issueResponse();
+      }
+      if (operation === 'recovery-complete') {
+        if (typeof deliverRecoveryFixture !== 'function') return reply(404, { status: 'not_found' });
+        return await recovery.complete(input.token, input.password)
+          ? reply(200, { status: 'changed' }) : reply(400, { status: 'invalid' });
       }
       if (operation === 'login') {
         const session = await learner.signIn(input.email, input.password);

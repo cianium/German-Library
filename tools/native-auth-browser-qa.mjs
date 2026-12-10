@@ -11,6 +11,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_DIR || 'playwright');
 const origin = 'https://lexipfad.example.invalid';
 const db = new PGlite('memory://');
 const inbox = new Map();
+const recoveryInbox = new Map();
 const root = path.resolve(import.meta.dirname, '..');
 const adapter = `(() => {
   const post = async (action, data={}) => {
@@ -20,6 +21,7 @@ const adapter = `(() => {
   };
   window.fixtureNativePost = post;
   const resume=() => new URL(location.href).searchParams.get('next')==='author-request.html'?'author-request':'profile';
+  const recoveryToken=new URLSearchParams(location.hash.slice(1)).get('recovery');
   let user=null,role=null;
   const refreshAuth=async () => {
     const value=(await post('session'))?.account;
@@ -32,6 +34,10 @@ const adapter = `(() => {
     getStatus:()=>({status:'ready'}), currentUser:()=>user,currentRole:()=>role,refreshAuth,
     signUp:async email=>{if(!await post('register',{email,resume:resume()}))throw Error('register'); return {};},
     signIn:async (email,password)=>{if(!await post('login',{email,password,resume:resume()}))throw Error('login'); return refreshAuth();},
+    requestPasswordReset:async email=>{if(!await post('recovery',{email}))throw Error('recovery');},
+    hadRecoveryCallback:()=>Boolean(recoveryToken),
+    hasRecoverySession:async()=>/^[A-Za-z0-9_-]{43}$/.test(recoveryToken||''),
+    updatePassword:async password=>{if(!await post('recovery-complete',{token:recoveryToken,password}))throw Error('recovery');},
     signOut:async()=>{if(!await post('logout'))throw Error('logout');user=null;role=null;},
     getClient:()=>({from:table=>({select(){return this},eq(){return this},order(){return this},limit(){return this},
       maybeSingle(){return this},then(done){return Promise.resolve({error:null,data:table==='profiles'&&user?
@@ -61,10 +67,11 @@ globalThis.fetch = async (value) => {
 };
 const browser = await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM,args:['--no-sandbox']});
 try {
-  for (const migration of ['0001_identity','0002_learner_credentials','0003_signup_confirmation','0004_signup_context']) {
+  for (const migration of ['0001_identity','0002_learner_credentials','0003_signup_confirmation','0004_signup_context','0005_password_recovery']) {
     await db.exec(await readFile(path.join(root,'backend','native',migration+'.sql'),'utf8'));
   }
-  const api = createNativeAuthRehearsal({ db, origin, deliverFixture: (mail) => inbox.set(mail.email,mail) });
+  const api = createNativeAuthRehearsal({ db, origin, deliverFixture: (mail) => inbox.set(mail.email,mail),
+    deliverRecoveryFixture: (mail) => recoveryInbox.set(mail.email,mail) });
   const fixtures = [
     { lang:'de', width:320, name:'Testname De', writer:true },
     { lang:'fa', width:390, name:'نگار آزمایشی', writer:true },
@@ -74,10 +81,13 @@ try {
     const email = 'learner'+i+'@example.invalid', password='synthetic local test passphrase';
     const context = await browser.newContext({ viewport:{width,height:844}, reducedMotion:'reduce' });
     if(lang==='fa')await context.addCookies([{name:'lexipfad_language',value:'fa',url:origin}]);
+    let releaseRecovery;
+    const recoveryReady = new Promise(resolve=>{ releaseRecovery=resolve; });
     await context.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url());
       if(url.origin!==origin)return route.abort();
       if(url.pathname.startsWith('/api/native-auth/')){
+        if(url.pathname==='/api/native-auth/recovery-complete') await recoveryReady;
         const response=await api(new Request(url.href,{method:req.method(),headers:await req.allHeaders(),body:req.postData()??undefined}),'peer-'+i);
         return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
       }
@@ -131,6 +141,39 @@ try {
     await fits();
     const cookie=(await context.cookies()).find(c=>c.name==='__Host-lexipfad_session');
     assert.ok(cookie?.httpOnly&&cookie.secure);
+    if (!writer) {
+      await page.goto(origin+'/reset-password.html');
+      await fits();
+      await page.locator('#resetEmail').fill(email);
+      await page.locator('#resetRequestForm button').click();
+      await page.waitForFunction(()=>document.getElementById('resetMessage').textContent.includes('Wenn du ein Konto hast'));
+      const resetMail=recoveryInbox.get(email);
+      assert.ok(resetMail?.token);
+      await page.goto(origin+'/reset-password.html#recovery='+resetMail.token);
+      await page.reload();
+      await page.locator('#newPasswordForm').waitFor();
+      assert.equal(new URL(page.url()).hash,'');
+      await fits();
+      const replacement='another synthetic test passphrase';
+      await page.locator('#newPassword').fill(replacement);
+      await page.locator('#confirmPassword').fill(replacement);
+      const submit = page.locator('#newPasswordForm button[type=submit]');
+      await submit.click();
+      try {
+        assert.equal(await submit.isDisabled(),true);
+        assert.equal(await page.locator('#newPasswordForm button[aria-controls="newPassword"]').isEnabled(),true);
+      } finally { releaseRecovery(); }
+      await page.locator('#resetMessage a').waitFor();
+      assert.equal(await page.evaluate(()=>window.fixtureNativePost('session')),null);
+      await page.locator('#resetMessage a').click();
+      await page.locator('#email').fill(email);
+      await page.locator('#password').fill(replacement);
+      await page.locator('#loginForm button[type=submit]').click();
+      await page.waitForURL(/\/profile.html/);
+      await page.locator('#profileDisplayName').waitFor();
+      assert.equal(await page.locator('#profileDisplayName').inputValue(),name);
+      console.log('Native browser recovery PASS:',lang,width);
+    }
     assert.deepEqual(errors,[]);
     await context.close();
     console.log('Native browser handoff PASS:',lang,width,writer?'author request':'ordinary profile');
