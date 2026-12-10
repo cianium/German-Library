@@ -3,6 +3,7 @@ import {copyFile,mkdir,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/prom
 import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import {nativeSessions} from '../server/native-sessions.mjs';
 import {startNativeVpsRehearsal} from '../server/native-vps-rehearsal.mjs';
 const require=createRequire(import.meta.url);
 const {PGlite}=require(process.env.LEX_FIXTURE_PGLITE_MODULE||'@electric-sql/pglite');
@@ -50,6 +51,42 @@ try{
   await call('/admin.html',404);
   await call('/api/coach',404);
   await db.query("INSERT INTO lex_catalog.readings(slug,publication,title,body) VALUES ('fictional-text','published','Fixture','A synthetic paragraph')");
+  const managerRows=(await db.query("INSERT INTO lex_identity.accounts(role) VALUES ('admin'),('author'),('editor') RETURNING id,role,session_epoch")).rows;
+  const sessionService=nativeSessions(db);
+  const adminPath='/api/native/admin/readings/staff-fixture',publicPath='/api/native/readings/staff-fixture';
+  const draft={operation:'draft',title:'Draft fixture',body:'Synthetic staff only',visibility:'public'};
+  async function actAs(role){
+    const row=managerRows.find(x=>x.role===role);
+    const token=await sessionService.issueAfterVerification(row.id,row.session_epoch);
+    cookie='__Host-lexipfad_session='+token.token;
+  }
+  await call(adminPath,404,{data:draft});
+  for(const role of ['author','editor']){
+    await actAs(role);
+    await call(adminPath,404,{data:draft});
+  }
+  await actAs('admin');
+  assert.equal((await call(adminPath,201,{data:draft})).reading.publication,'draft');
+  assert.equal((await call(adminPath,200)).reading.body,draft.body);
+  await call(publicPath,404,{auth:false});
+  await call(adminPath,409,{data:draft});
+  const edited={...draft,operation:'edit',revision:1,title:'New title'};
+  assert.equal((await call(adminPath,200,{data:edited})).reading.revision,2);
+  await call(adminPath,409,{data:{operation:'publish',revision:1}});
+  await call(adminPath,403,{data:{operation:'publish',revision:2},origin:'https://elsewhere.example.invalid'});
+  const publication=await Promise.all([0,1].map(async()=>await fetch(app.url+adminPath,{method:'POST',
+    headers:{origin:app.origin,'content-type':'application/json',cookie},body:JSON.stringify({operation:'publish',revision:2})})));
+  assert.deepEqual(publication.map(response=>response.status).sort(),[200,409]);
+  assert.equal((await publication.find(response=>response.ok).json()).reading.publication,'published');
+  await publication.find(response=>!response.ok).json();
+  assert.equal((await call(publicPath,200,{auth:false})).reading.title,'New title');
+  assert.equal((await call(adminPath,200,{data:{operation:'archive',revision:3}})).reading.publication,'archived');
+  await call(publicPath,404,{auth:false});
+  assert.deepEqual((await db.query("SELECT revision,operation FROM lex_catalog.reading_history WHERE reading_slug='staff-fixture' ORDER BY revision")).rows,
+    [{revision:1,operation:'draft'},{revision:2,operation:'edit'},{revision:3,operation:'publish'},{revision:4,operation:'archive'}]);
+  await db.query("UPDATE lex_identity.accounts SET role='learner' WHERE role='admin'");
+  await call(adminPath,404);
+  cookie='';
   const email='local-learner@example.invalid',password='native-only test phrase';
   const base='/api/native-auth/',member='/api/native/membership',reading='/api/native/readings/fictional-text';
   const bytes=Buffer.from('%PDF-1.4\nSynthetic local download fixture\n%%EOF\n');
@@ -64,6 +101,7 @@ try{
   await call(base+'confirm',200,{data:{token:deliveries[0].token,password,displayName:'Fixture Learner'}});
   await call(base+'login',200,{data:{email,password}});
   assert.equal((await call(base+'session',200,{data:{}})).account.display_name,'Fixture Learner');
+  await call(adminPath,404,{data:{operation:'archive',revision:4}});
   assert.equal((await call(member,200)).tier,'free');
   await call(reading,404);
   await download(file,404);
@@ -109,7 +147,7 @@ try{
   await call(reading,404);
   await download(file,404);
   await download(file,404);
-  console.log('Native VPS HTTP rehearsal PASS: schema readiness, registration, recovery, trial, protected reading/download, logout and PGlite restore. No cloud services.');
+  console.log('Native VPS HTTP rehearsal PASS: schema readiness, registration, recovery, trial, staff publication/audit, protected reading/download, logout and PGlite restore. No cloud services.');
 }finally{
   await app?.close();
   await db.close();
