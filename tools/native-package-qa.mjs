@@ -15,6 +15,10 @@ try{
   const manifest=await buildNativeRehearsal(b);
   assert.deepEqual(JSON.parse(await readFile(path.join(a,'native-release.json'),'utf8')),manifest);
   assert.equal(manifest.productionReady,false);
+  assert.ok(manifest.migrations.length>=10);
+  for(const {filename,sha256} of manifest.migrations){
+    assert.equal(manifest.files.find(record=>record.path==='backend/native/'+filename)?.sha256,sha256);
+  }
   await assert.rejects(buildNativeRehearsal(a),{code:'EEXIST'});
   assert.deepEqual((await readdir(a)).sort(),['backend','docs','native-release.json','server','tools']);
   for(const item of manifest.files){

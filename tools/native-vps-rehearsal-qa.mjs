@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import {copyFile,mkdir,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
+import {copyFile,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import {nativeMigrationManifest,nativeMigrationPreflight} from '../server/native-migration-preflight.mjs';
 import {nativeSessions} from '../server/native-sessions.mjs';
 import {startNativeVpsRehearsal} from '../server/native-vps-rehearsal.mjs';
 const require=createRequire(import.meta.url);
@@ -44,9 +45,27 @@ try{
   await start();
   await call('/health',503);
   const migrations=new URL('../backend/native/',import.meta.url);
-  for(const name of (await readdir(migrations)).filter(file=>/^\d{4}_.+\.sql$/.test(file)).sort()){
-    await db.exec(await readFile(new URL(name,migrations),'utf8'));
+  const manifest=await nativeMigrationManifest(),recorded=[];
+  const onlyRead={query:(sql,values)=>{
+    assert.match(sql,/^WITH ns AS/);
+    assert.doesNotMatch(sql,/\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE)\b/i);
+    return db.query(sql,values);
+  }};
+  let plan=await nativeMigrationPreflight(onlyRead,recorded);
+  assert.deepEqual(plan,{status:'pending_migrations',productionReady:false,pending:manifest});
+  for(const entry of manifest){
+    assert.deepEqual(plan.pending[0],entry);
+    await db.exec(await readFile(new URL(entry.filename,migrations),'utf8'));
+    assert.equal((await nativeMigrationPreflight(onlyRead,recorded)).reason,'schema_history_disagree');
+    recorded.push(entry);
+    plan=await nativeMigrationPreflight(onlyRead,recorded);
   }
+  assert.deepEqual(plan,{status:'schema_matches',productionReady:false,pending:[]});
+  assert.equal((await nativeMigrationPreflight(onlyRead,[])).reason,'schema_history_disagree');
+  const incorrect=[{...manifest[0],sha256:'0'.repeat(64)}];
+  assert.equal((await nativeMigrationPreflight(onlyRead,incorrect)).reason,'migration_history_mismatch');
+  assert.equal((await nativeMigrationPreflight(onlyRead,[manifest[1]])).reason,'migration_history_mismatch');
+  assert.equal((await nativeMigrationPreflight({query(){throw Error('unavailable');}},recorded)).reason,'preflight_unavailable');
   assert.deepEqual(await call('/health',200),{status:'rehearsal_ready',productionReady:false});
   await call('/admin.html',404);
   await call('/api/coach',404);
@@ -124,6 +143,7 @@ try{
   storageRoot=path.join(tmp,'restored');
   await mkdir(storageRoot,{mode:0o700});
   db=new PGlite({loadDataDir:backup});await start();
+  assert.deepEqual(await nativeMigrationPreflight(onlyRead,recorded),plan);
   await download(file,404);
   await copyFile(backupFile,path.join(storageRoot,file));
   assert.deepEqual(await download(file,200),bytes);
