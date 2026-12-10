@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { nativeSubscriptions } from '../server/native-subscriptions.mjs';
 import { nativeMembership } from '../server/native-membership.mjs';
+import { nativeProtectedReadings } from '../server/native-protected-readings.mjs';
 import { nativeSessions } from '../server/native-sessions.mjs';
 
 const require=createRequire(import.meta.url);
@@ -22,13 +23,17 @@ const shop=nativeSubscriptions(db,{
   },
   async verify({authority}){return bank.get(authority);}
 });
-const session=nativeSessions(db),membership=nativeMembership(db);
+const session=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM,args:['--no-sandbox']});
 async function handle(route) {
   const request=route.request(),url=new URL(request.url());
   if(url.origin!==origin)return route.abort();
   const reply=(status,data)=>route.fulfill({status,headers:{'cache-control':'no-store','content-type':'application/json'},body:JSON.stringify(data)});
+  if(url.pathname.startsWith('/api/native/readings/')){
+    const response=await readings(new Request(url,{method:request.method(),headers:await request.allHeaders()}));
+    return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+  }
   if(url.pathname.startsWith('/fixture-api/')){
     const headers=await request.allHeaders();
     if(request.method()!=='POST'||headers.origin!==origin)return reply(403,{status:'forbidden'});
@@ -42,7 +47,6 @@ async function handle(route) {
     if(action==='plans')return reply(200,{account:Boolean(account),plans:await shop.listPlans(),expiresAt:access?.expires_at??null,membership:await membership.status(account?.id)});
     if(!account)return reply(401,{status:'login_required'});
     if(action==='trial')return reply(200,await membership.startTrial(account.id));
-    if(action==='free')return await membership.canRead(account.id,'free') ? reply(200,{text:'Free synthetic sample.'}) : reply(403,{status:'no_access'});
     if(action==='private')return await membership.canRead(account.id,'premium') ? reply(200,{text:'Private synthetic reading sample.'}) : reply(403,{status:'no_access'});
     if(action==='begin'){
       const order=await shop.begin(account.id,data.plan);
@@ -67,9 +71,10 @@ async function handle(route) {
   catch{return route.fulfill({status:404});}
 }
 try {
-  for(const name of ['0001_identity','0002_learner_credentials','0006_subscription_checkout','0007_membership_trial']){
+  for(const name of ['0001_identity','0002_learner_credentials','0006_subscription_checkout','0007_membership_trial','0008_protected_readings']){
     await db.exec(await readFile(path.join(root,'backend','native',name+'.sql'),'utf8'));
   }
+  await db.query("INSERT INTO lex_catalog.readings (slug,visibility,publication,title,body) VALUES ('public-demo','public','published','Öffentlich','Test A'),('free-demo','free','published','Kostenlos','Test B'),('premium-demo','premium','published','Premium','Test C'),('draft-demo','public','draft','Entwurf','Test D'),('archive-demo','public','archived','Archiv','Test E')");
   const accounts=(await db.query("INSERT INTO lex_identity.accounts(role,verified_email,password_digest) VALUES ('learner','one@example.invalid','fixture'),('learner','two@example.invalid','fixture'),('learner','three@example.invalid','fixture') RETURNING id,session_epoch")).rows;
   for(const [i,[lang,width]] of [['fa',320],['de',1440],['fa',320]].entries()){
     const account=accounts[i];
@@ -88,10 +93,17 @@ try {
     const call=(action,body={})=>page.evaluate(async({action,body})=>await (await fetch('/fixture-api/'+action,{
       method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)
     })).status,{action,body});
+    const read=(id,mode='GET')=>page.evaluate(async({id,mode})=>{
+      const response=await fetch('/api/native/readings/'+id,{method:mode});
+      return {status:response.status,cache:response.headers.get('cache-control'),body:await response.json()};
+    },{id,mode});
     await visit();
+    assert.equal((await read('public-demo')).status,200);
+    for(const id of ['free-demo','premium-demo','draft-demo','archive-demo','unknown'])
+      assert.deepEqual(await read(id),{status:404,cache:'private, no-store',body:{status:'not_found'}});
+    assert.equal((await read('public-demo','POST')).status,405);
     assert.equal(await page.locator('#plans button:enabled').count(),0);
     assert.equal(await call('private'),401);
-    assert.equal(await call('free'),401);
     assert.equal(await call('trial'),401);
     if(i>0){
       assert.equal(await call('begin',{plan:'quarterly'}),401);
@@ -106,6 +118,8 @@ try {
     await visit();
     assert.equal(await page.locator('#plans button:enabled').count(),4);
     assert.equal(await call('private'),403);
+    assert.equal((await read('free-demo')).status,200);
+    assert.equal((await read('premium-demo')).status,404);
     if(i===0){
       const choice=page.locator('#plans button').nth(1);
       await choice.focus();await page.keyboard.press('Enter');
@@ -119,6 +133,8 @@ try {
       await page.locator('#check-payment').click();
       await page.waitForFunction(()=>document.querySelector('#message').textContent.startsWith('دسترسی تا '));
       assert.equal(await call('private'),200);
+      assert.deepEqual(await read('premium-demo'),{status:200,cache:'private, no-store',body:{reading:{slug:'premium-demo',title:'Premium',body:'Test C'}}});
+      assert.equal((await read('draft-demo')).status,404);
       const other=await session.issueAfterVerification(accounts[1].id,accounts[1].session_epoch);
       const row=(await db.query('SELECT id FROM lex_billing.orders WHERE account_id=$1',[account.id])).rows[0];
       await context.addCookies([{name:'__Host-lexipfad_session',value:other.token,url:origin,secure:true,httpOnly:true}]);
@@ -129,13 +145,15 @@ try {
       assert.equal(await call('private'),403);
     }
     if(i>0){
-      assert.equal(await call('free'),200);
+      assert.equal((await read('free-demo')).status,200);
       const button=page.locator('#start-trial');
       await button.focus();assert.notEqual(await button.evaluate(el=>getComputedStyle(el).outlineStyle),'none');
       await page.keyboard.press('Enter');
       await page.waitForFunction(label=>document.querySelector('#membership-status').textContent.startsWith(label),lang==='fa'?'هدیه فعال تا':'Geschenk aktiv');
       assert.equal(await page.locator('#membership-title').evaluate(el=>el===document.activeElement),true);
       assert.equal(await call('private'),200);
+      assert.deepEqual(await read('premium-demo'),{status:200,cache:'private, no-store',body:{reading:{slug:'premium-demo',title:'Premium',body:'Test C'}}});
+      assert.equal((await read('draft-demo')).status,404);
       assert.equal((await db.query('SELECT count(*)::int AS n FROM lex_billing.orders WHERE account_id=$1',[account.id])).rows[0].n,0);
       await db.query("UPDATE lex_billing.access SET trial_started_at=statement_timestamp()-interval '337 hours',trial_expires_at=statement_timestamp()-interval '1 hour' WHERE account_id=$1",[account.id]);
       await visit();
@@ -143,9 +161,12 @@ try {
       assert.equal(await button.isVisible(),false);
       assert.equal(await call('trial'),200);
       assert.equal(await call('private'),403);
+      assert.equal((await read('premium-demo')).status,404);
       await page.locator('#open-free').click();
       await page.waitForFunction(label=>document.querySelector('#message').textContent===label,lang==='fa'?'نمونهٔ رایگان باز شد.':'Kostenloses Beispiel geöffnet.');
     }
+    await session.revoke(token);
+    assert.equal((await read('free-demo')).status,404);
     assert.deepEqual(errors,[]);
     await context.close();
     console.log('Isolated checkout browser PASS:',lang,width);

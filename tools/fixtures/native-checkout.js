@@ -31,7 +31,7 @@
   };
   $('open-free').onclick=async()=>{
     try{
-      if(!(await request('free')).ok){notice('Bitte zuerst anmelden.','ابتدا وارد حساب شوید.');return;}
+      if(!(await fetch('/api/native/readings/free-demo')).ok){notice('Bitte zuerst anmelden.','ابتدا وارد حساب شوید.');return;}
       notice('Kostenloses Beispiel geöffnet.','نمونهٔ رایگان باز شد.');
     }catch{notice('Das Beispiel ist gerade nicht da.','نمونه فعلاً در دسترس نیست.');}
   };

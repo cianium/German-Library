@@ -7,6 +7,9 @@ const tokenShape = (value) => typeof value === 'string' && TOKEN.test(value) &&
   Buffer.from(value, 'base64url').toString('base64url') === value;
 const digest = (token) => createHash('sha256').update(token, 'ascii').digest();
 
+// Used by native protected resources to check session and entitlement together.
+export const nativeSessionDigest = token => tokenShape(token) ? digest(token) : null;
+
 // Unwired server-only repository. The caller must pass the epoch obtained during
 // trusted credential verification, never an id/epoch from a client payload.
 export function nativeSessions(db) {
