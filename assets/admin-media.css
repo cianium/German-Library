@@ -12,3 +12,13 @@
 .media-details-editor #mediaDetailsError:focus{outline:2px solid var(--accent-strong)}
 .media-type-picker{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
 .media-type-picker>.field{flex:1 1 11rem;max-inline-size:22rem}
+
+/* Independent media filters; the media creation control keeps its own type. */
+.admin-media-search{border:1px solid var(--line);border-radius:1rem;background:var(--surface);padding:clamp(.75rem,3vw,1.15rem);margin-block:1rem}
+.admin-media-search h2{margin:0 0 .65rem;font-size:1.04rem}
+.admin-media-search-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}
+.admin-media-search-fields .field{min-inline-size:0;margin:0}
+.admin-media-search-fields :is(input,select),.admin-media-search-summary button{min-block-size:44px}
+.admin-media-search-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.45rem;margin-block-start:.7rem}
+#mediaResultCount{margin:0;color:var(--text);font-variant-numeric:tabular-nums;scroll-margin-block:8rem}
+#clearMediaFilters:disabled{opacity:.62;cursor:default}

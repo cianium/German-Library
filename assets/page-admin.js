@@ -139,7 +139,44 @@ GL.boot(async()=>{
     }).join(''):'<div class="neo-card empty-state"><h3>کتابی پیدا نشد</h3></div>';
   }
 
-  function renderMedia(){const list=$('mediaAdminList'),rows=content.resources.filter(r=>r.collection==='media'&&!r.courseId).sort(GL.byOrder);list.innerHTML=rows.length?rows.map(r=>`<article class="neo-card admin-card"><h3>${GL.esc(r.title)}</h3><p>${GL.esc(word(r.type))} · ${GL.esc(r.level||'بدون سطح')} · ${GL.esc(word(r.status))} ${r.featured?'· ★ ویژه':''}</p>${episodeCount(r)?`<p>${new Intl.NumberFormat('fa-IR').format(episodeCount(r))} قسمت</p>`:''}<div class="admin-actions"><button class="small-btn" data-action="edit-resource" data-id="${GL.esc(r.id)}">ویرایش</button><a class="small-btn" href="resource.html?id=${encodeURIComponent(r.id)}&preview=1" target="_blank" rel="noopener">پیش‌نمایش</a></div></article>`).join(''):'<div class="neo-card empty-state"><p>هنوز فیلم، سریال، پادکست یا مقاله‌ای اضافه نشده است.</p></div>'}
+  const mediaSearch=$('mediaSearch'),mediaTypeFilter=$('mediaTypeFilter'),
+    mediaStatusFilter=$('mediaStatusFilter'),mediaResultCount=$('mediaResultCount'),
+    clearMediaFilters=$('clearMediaFilters');
+  const mediaSearchKey=value=>String(value??'').normalize('NFKD').toLowerCase()
+    .replace(/ی|ى/g,'ي').replace(/ک/g,'ك').replace(/ß/g,'ss').replace(/\p{M}/gu,'')
+    .replace(/[\s\u200c\u200d]+/g,' ').trim();
+  const faCount=new Intl.NumberFormat('fa-IR');
+  function renderMedia(){
+    const list=$('mediaAdminList'),type=mediaTypeFilter.value,status=mediaStatusFilter.value;
+    const search=mediaSearchKey(mediaSearch.value),tokens=search?search.split(' '):[];
+    const media=content.resources.filter(r=>r.collection==='media'&&!r.courseId);
+    const rows=media.filter(r=>{
+      if(type&&r.type!==type||status&&r.status!==status)return false;
+      const key=mediaSearchKey([r.title,r.id,r.provider,r.mediaDetails?.creator,word(r.type),r.level].join(' '));
+      return tokens.every(token=>key.includes(token));
+    }).sort(GL.byOrder);
+    const filtered=Boolean(type||status||search);
+    const summary=filtered?`${faCount.format(rows.length)} از ${faCount.format(media.length)} رسانه`:`${faCount.format(rows.length)} رسانه`;
+    if(mediaResultCount.textContent!==summary)mediaResultCount.textContent=summary;
+    clearMediaFilters.disabled=!filtered&&mediaSearch.value==='';
+    const previous=list.contains(document.activeElement)?document.activeElement:null;
+    const previousId=previous?.dataset.id||previous?.closest('.admin-card')?.querySelector('[data-id]')?.dataset.id;
+    list.innerHTML=rows.length?rows.map(r=>`<article class="neo-card admin-card"><h3 dir="auto">${GL.esc(r.title)}</h3><p>${GL.esc(word(r.type))} · ${GL.esc(r.level||'بدون سطح')} · ${GL.esc(word(r.status))} ${r.featured?'· ★ ویژه':''}</p>${episodeCount(r)?`<p>${new Intl.NumberFormat('fa-IR').format(episodeCount(r))} قسمت</p>`:''}<div class="admin-actions"><button class="small-btn" data-action="edit-resource" data-id="${GL.esc(r.id)}">ویرایش</button><a class="small-btn" href="resource.html?id=${encodeURIComponent(r.id)}&preview=1" target="_blank" rel="noopener">پیش‌نمایش</a></div></article>`).join(''):'<div class="neo-card empty-state"><h3>رسانه‌ای پیدا نشد</h3><p>'+ (filtered?'عنوان دیگری وارد کن یا فیلترها را پاک کن.':'هنوز رسانهٔ مستقلی اضافه نشده است.') +'</p></div>';
+    // Edits and data synchronization replace list nodes; keep the keyboard
+    // on the same action, or stop at the result count if the row no longer matches.
+    if(previous){
+      const matches=[...list.querySelectorAll('button[data-action]')].find(button=>button.dataset.id===previousId);
+      const target=previous.matches('a')?matches?.closest('.admin-card')?.querySelector('a[href]'):matches;
+      (target||mediaResultCount).focus({preventScroll:true});
+    }
+  }
+  mediaTypeFilter.append(...GL.MEDIA_TYPES.map(type=>new Option(word(type),type)));
+  mediaSearch.addEventListener('input',renderMedia);
+  for(const filter of [mediaTypeFilter,mediaStatusFilter])filter.addEventListener('change',renderMedia);
+  clearMediaFilters.addEventListener('click',()=>{
+    mediaSearch.value=mediaTypeFilter.value=mediaStatusFilter.value='';
+    renderMedia();mediaSearch.focus();
+  });
   function renderLevels(){$('levelsAdminList').innerHTML=GL.LEVELS.map(code=>{const l=content.levels[code];const core=l.coreCourseId?GL.getCourse(content,l.coreCourseId):null;return `<article class="neo-card admin-card"><h3>${code} · ${GL.esc(l.titleFa)}</h3><p>${GL.esc(l.description||'')}</p><p>کتاب اصلی: ${GL.esc(core?.title||'تعیین نشده')}</p><div class="admin-actions"><button class="small-btn" data-action="edit-level" data-id="${code}">ویرایش سطح</button><button class="small-btn" data-action="add-level-book" data-id="${code}">+ کتاب</button><button class="small-btn" data-action="add-level-resource" data-id="${code}">+ تمرین مهارت</button><button class="small-btn" data-action="add-level-media" data-id="${code}">+ رسانه</button></div></article>`}).join('')}
   function levelForm(code){const l=content.levels[code],core=content.courses.filter(c=>c.level===code&&c.status==='published');openEditor(`ویرایش سطح ${code}`,`<form id="levelForm"><div class="form-grid"><div class="field"><label>سطح</label><input class="input" value="${code}" readonly></div><div class="field"><label>عنوان فارسی</label><input class="input" name="titleFa" value="${GL.esc(l.titleFa)}" required></div><div class="field"><label>عنوان انگلیسی</label><input class="input" name="titleEn" value="${GL.esc(l.titleEn)}" required></div><div class="field span-2"><label>توضیح سطح</label><textarea class="textarea" name="description">${GL.esc(l.description||'')}</textarea></div><div class="field span-2"><label>کتاب اصلی</label><select class="select" name="coreCourseId"><option value="">هنوز انتخاب نشده</option>${core.map(b=>`<option value="${GL.esc(b.id)}" ${b.id===l.coreCourseId?'selected':''}>${GL.esc(b.title)}</option>`).join('')}</select></div></div><div class="editor-actions"><button class="primary-btn" type="submit">ذخیره سطح</button><button class="soft-btn" type="button" id="cancelEdit">انصراف</button></div></form>`);$('cancelEdit').onclick=()=>closeEditor();$('levelForm').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);l.titleFa=String(fd.get('titleFa')).trim();l.titleEn=String(fd.get('titleEn')).trim();l.description=String(fd.get('description')).trim();l.coreCourseId=String(fd.get('coreCourseId'))||null;if(!l.titleFa||!l.titleEn){GL.toast('عنوان سطح الزامی است.');return}closeEditor(true);save('سطح به‌روز شد.')}}
 

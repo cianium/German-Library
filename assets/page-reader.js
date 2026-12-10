@@ -7,13 +7,13 @@ const sample={id:'sample-v1',title:tr('Ein kurzer Besuch · نمونهٔ A1',"Ei
   'Die Bibliothek hat heute bis sechs Uhr geöffnet.'
 ]};
 const glossary=new Map([
-  ['bibliothek',['die Bibliothek · جمع: die Bibliotheken','کتابخانه','Die Bibliothek ist heute geöffnet.']],
-  ['ruhig',['ruhig · صفت','آرام، ساکت','Hier ist es sehr ruhig.']],
-  ['besuche',['besuchen · فعل','دیدن یا سر زدن به جایی','Ich besuche meine Freundin.']],
-  ['lese',['lesen · فعل','خواندن','Ich lese jeden Abend ein Buch.']],
-  ['buch',['das Buch · جمع: die Bücher','کتاب','Das Buch ist interessant.']],
-  ['wort',['das Wort · جمع در این معنی: die Wörter','واژه','Dieses Wort ist neu für mich.']],
-  ['geöffnet',['öffnen · صفت مفعولی: geöffnet','باز، دایر','Das Geschäft ist bis sechs Uhr geöffnet.']]
+  ['bibliothek',['die Bibliothek',['جمع: die Bibliotheken','Plural: die Bibliotheken'],'کتابخانه','Die Bibliothek ist heute geöffnet.']],
+  ['ruhig',['ruhig',['صفت','Adjektiv'],'آرام، ساکت','Hier ist es sehr ruhig.']],
+  ['besuche',['besuchen',['فعل','Verb'],'دیدن یا سر زدن به جایی','Ich besuche meine Freundin.']],
+  ['lese',['lesen',['فعل','Verb'],'خواندن','Ich lese jeden Abend ein Buch.']],
+  ['buch',['das Buch',['جمع: die Bücher','Plural: die Bücher'],'کتاب','Das Buch ist interessant.']],
+  ['wort',['das Wort',['جمع در این معنی: die Wörter','Plural in dieser Bedeutung: die Wörter'],'واژه','Dieses Wort ist neu für mich.']],
+  ['geöffnet',['öffnen',['صفت مفعولی: geöffnet','Partizip II: geöffnet'],'باز، دایر','Das Geschäft ist bis sechs Uhr geöffnet.']]
 ]);
 const storeKey='lexipfad.reader.words.v1';
 const term=v=>String(v||'').trim().match(/^\p{L}[\p{L}\p{M}'’-]{0,59}$/u)?.[0]||'';
@@ -41,13 +41,12 @@ function updateWord(v){
 function paintDefinition(result,entry){
   result.replaceChildren();
   if(entry){
-    const [head, grammar]=entry[0].split(' · ', 2);
-    const definition=document.createElement('strong');definition.className='reader-definition-meaning';definition.textContent=entry[1];definition.lang='fa';definition.dir='rtl';
+    const [head,grammar,meaning,sentence]=entry;
+    const definition=document.createElement('strong');definition.className='reader-definition-meaning';definition.textContent=meaning;definition.lang='fa';definition.dir='rtl';
     const headword=document.createElement('bdi');headword.className='reader-definition-head';headword.lang='de';headword.dir='ltr';headword.textContent=head;
-    const example=document.createElement('bdi');example.className='reader-definition-example';example.lang='de';example.dir='ltr';example.textContent=entry[2];
-    result.append(definition,headword);
-    if(grammar){const note=document.createElement('span');note.className='reader-definition-grammar';note.dir=tr('auto','ltr');note.textContent=tr(grammar,grammar.replace(/^جمع(?: در این معنی)?:\s*/, 'Plural: '));note.lang=tr('fa','de');result.append(note);}
-    result.append(example);
+    const note=document.createElement('span');note.className='reader-definition-grammar';note.lang=tr('fa','de');note.dir=tr('rtl','ltr');note.textContent=tr(...grammar);
+    const example=document.createElement('bdi');example.className='reader-definition-example';example.lang='de';example.dir='ltr';example.textContent=sentence;
+    result.append(definition,headword,note,example);
   }else result.textContent=tr('برای این واژه هنوز مدخل آفلاین نداریم. می‌توانی آن را برای مرور ذخیره کنی.',"Dieses Wort ist nicht im Offline-Wörterbuch. Du kannst es trotzdem zum Wiederholen merken.");
 }
 function contextFor(origin){
@@ -125,7 +124,12 @@ function score(remembered){
   if(!reviewing||$('reviewGot').disabled)return;
   const next=new Map(reviews), stage=remembered?Math.min(4,(next.get(reviewing)?.stage??-1)+1):-1;
   next.set(reviewing,{stage,due:Date.now()+(remembered?intervals[stage]*86400000:600000)});
-  try{localStorage.setItem(reviewKey,JSON.stringify([...next].filter(([w])=>words.includes(w))));reviews=next;resetReview();renderDue();}
+  try{
+    localStorage.setItem(reviewKey,JSON.stringify([...next].filter(([w])=>words.includes(w))));
+    reviews=next;resetReview();renderDue();
+    // Grading hides the card. Keep the next keyboard stop in the review section.
+    ($('reviewStart').disabled?$('review-title'):$('reviewStart')).focus();
+  }
   catch{notice.textContent=tr('زمان مرور ذخیره نشد.',"Der nächste Termin konnte nicht gespeichert werden.");}
 }
 function renderWords(){

@@ -82,6 +82,36 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
       const targets=await page.locator('.reader-topbar-inner a, .reader-topbar-inner button, .reader-chapter-tools button, .reader-file-cta').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
       assert.ok(targets.every(height=>height>=44),`44px controls in ${locale} at ${width}px: ${targets}`);
     }
+    await page.setViewportSize({width:320,height:844});
+    const saveSampleWord=async (word,note)=>{
+      const trigger=page.locator(`[data-word=${word}]`).first();
+      await trigger.focus();await page.keyboard.press('Enter');
+      const grammar=page.locator('#dialogDefinition .reader-definition-grammar');
+      assert.equal(await grammar.textContent(),note);
+      assert.equal(await grammar.getAttribute('lang'),locale);
+      await page.locator('#dialogSave').focus();await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+    };
+    await saveSampleWord('ruhig',locale==='de'?'Adjektiv':'صفت');
+    await saveSampleWord('geöffnet',locale==='de'?'Partizip II: geöffnet':'صفت مفعولی: geöffnet');
+    const reviewStart=page.locator('#reviewStart');
+    const reviewDue=page.locator('#reviewDue');
+    const reviewAnswer=page.locator('#reviewAnswer .reader-definition-grammar');
+    await reviewStart.focus();await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'reviewReveal');
+    await page.keyboard.press('Enter');
+    assert.equal(await reviewAnswer.textContent(),locale==='de'?'Adjektiv':'صفت');
+    await page.locator('#reviewGot').focus();await page.keyboard.press('Enter');
+    assert.equal(await reviewStart.evaluate(el=>document.activeElement===el),true,'Continue with the next due word');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.locator('#reviewAgain').focus();await page.keyboard.press('Enter');
+    assert.equal(await reviewStart.isDisabled(),true);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'review-title','No due words: focus the review heading');
+    assert.match(await reviewDue.textContent(),locale==='de'?/keine Wörter fällig/:/واژه‌ای برای مرور موعددار نیست/);
+    await page.evaluate(()=>{localStorage.removeItem('lexipfad.reader.words.v1');localStorage.removeItem('lexipfad.reader.review.v1');});
+    await page.reload();await page.locator('#readerText p').first().waitFor();
   }
   await page.setViewportSize({width:390,height:844});
   await page.locator('[data-word=Bibliothek]').first().tap();
