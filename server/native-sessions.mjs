@@ -30,6 +30,15 @@ export function nativeSessions(db) {
         [digest(token)]);
       return rows[0] ?? null;
     },
+    async resolveLearnerProfile(token) {
+      if (!tokenShape(token)) return null;
+      const { rows } = await db.query(
+        `SELECT a.id, a.role, a.display_name FROM lex_identity.sessions AS s
+         JOIN lex_identity.accounts AS a ON a.id = s.account_id AND a.session_epoch = s.account_epoch
+         WHERE s.token_digest = $1::bytea AND s.expires_at > statement_timestamp() AND a.enabled AND a.role = 'learner'`,
+        [digest(token)]);
+      return rows[0] ?? null;
+    },
     async revoke(token) {
       if (!tokenShape(token)) return;
       await db.query('DELETE FROM lex_identity.sessions WHERE token_digest = $1::bytea', [digest(token)]);

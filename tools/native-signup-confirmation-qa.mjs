@@ -8,7 +8,7 @@ import { nativeSessions } from '../server/native-sessions.mjs';
 const { PGlite } = createRequire(import.meta.url)(process.env.LEX_FIXTURE_PGLITE_MODULE || '@electric-sql/pglite');
 const db = new PGlite('memory://');
 try {
-  for (const migration of ['0001_identity', '0002_learner_credentials', '0003_signup_confirmation']) {
+  for (const migration of ['0001_identity', '0002_learner_credentials', '0003_signup_confirmation', '0004_signup_context']) {
     await db.exec(await readFile(new URL(`../backend/native/${migration}.sql`, import.meta.url), 'utf8'));
   }
   const signup = nativeSignupConfirmation(db);

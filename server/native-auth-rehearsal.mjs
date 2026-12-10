@@ -1,5 +1,5 @@
 import { nativeLearnerAuth } from './native-learner-auth.mjs';
-import { nativeSignupConfirmation } from './native-signup-confirmation.mjs';
+import { nativeSignupConfirmation, signupDestination } from './native-signup-confirmation.mjs';
 import { nativeSessions } from './native-sessions.mjs';
 
 const COOKIE = '__Host-lexipfad_session';
@@ -81,26 +81,26 @@ export function createNativeAuthRehearsal({ db, origin, deliverFixture, now = Da
     if (!input) return reply(400, { status: 'invalid' });
     try {
       if (operation === 'register') {
-        const issued = await register.issue(input.email);
+        const issued = await register.issue(input.email, input.resume);
         if (issued) {
           try { await deliverFixture(issued); } catch { /* Do not disclose delivery or account state. */ }
         }
         return issueResponse();
       }
       if (operation === 'confirm') {
-        const confirmed = await register.complete(input.token, input.password);
-        return confirmed ? reply(200, { status: 'confirmed' }) : reply(400, { status: 'invalid' });
+        const confirmed = await register.complete(input.token, input.password, input.displayName);
+        return confirmed ? reply(200, { status: 'confirmed', resume: confirmed.resume_key, next: signupDestination(confirmed.resume_key) }) : reply(400, { status: 'invalid' });
       }
       if (operation === 'login') {
         const session = await learner.signIn(input.email, input.password);
-        return session ? reply(200, { status: 'signed_in' }, { 'Set-Cookie': cookie(session.token, 43_200) })
+        return session ? reply(200, { status: 'signed_in', next: signupDestination(input.resume) }, { 'Set-Cookie': cookie(session.token, 43_200) })
           : reply(401, { status: 'unauthenticated' });
       }
       if (operation === 'logout') {
         await sessions.revoke(sessionToken(request));
         return reply(200, { status: 'signed_out' }, { 'Set-Cookie': cookie('', 0) });
       }
-      const account = await sessions.resolve(sessionToken(request));
+      const account = await sessions.resolveLearnerProfile(sessionToken(request));
       return account ? reply(200, { status: 'signed_in', account }) : reply(401, { status: 'unauthenticated' });
     } catch (error) {
       if (error?.code === 'LEX_AUTH_BUSY') return reply(503, { status: 'retry_later' });

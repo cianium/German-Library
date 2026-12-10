@@ -11,7 +11,7 @@ const password = 'an invented passphrase for rehearsal only';
 const inbox = [];
 let now = 0;
 try {
-  for (const migration of ['0001_identity', '0002_learner_credentials', '0003_signup_confirmation']) {
+  for (const migration of ['0001_identity', '0002_learner_credentials', '0003_signup_confirmation', '0004_signup_context']) {
     await db.exec(await readFile(new URL(`../backend/native/${migration}.sql`, import.meta.url), 'utf8'));
   }
   const route = createNativeAuthRehearsal({ db, origin, now: () => now, deliverFixture: (mail) => inbox.push(mail) });
@@ -43,7 +43,7 @@ try {
   assert.equal(inbox.length, 1);
   const signedIn = await call('login', { email, password });
   assert.equal(signedIn.status, 200);
-  assert.deepEqual(await signedIn.json(), { status: 'signed_in' });
+  assert.deepEqual(await signedIn.json(), { status: 'signed_in', next: '/profile.html' });
   const sessionCookie = signedIn.headers.get('set-cookie');
   assert.match(sessionCookie, /^__Host-lexipfad_session=[A-Za-z0-9_-]+; Path=\/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax$/);
   const jar = sessionCookie.split(';')[0];
@@ -57,5 +57,23 @@ try {
   assert.equal((await call('register', { email }, {}, 'limit-fixture')).status, 429);
   now = 600_000;
   assert.equal((await call('register', { email }, {}, 'limit-fixture')).status, 202);
+  const writerEmail = 'writer@example.invalid';
+  const displayName = 'نگار مثال';
+  const writerPeer = 'writer-fixture';
+  assert.equal((await call('register', { email: writerEmail, resume: 'author-request' }, {}, writerPeer)).status, 202);
+  const writerToken = inbox[1].token;
+  const writerVerified = await call('confirm', { token: writerToken, password, displayName }, {}, writerPeer);
+  assert.deepEqual(await writerVerified.json(), { status: 'confirmed', resume: 'author-request', next: '/author-request.html' });
+  const writerLogin = await call('login', { email: writerEmail, password, resume: 'author-request' }, {}, writerPeer);
+  assert.deepEqual(await writerLogin.json(), { status: 'signed_in', next: '/author-request.html' });
+  const writerJar = writerLogin.headers.get('set-cookie').split(';')[0];
+  const writer = await (await call('session', {}, { cookie: writerJar }, writerPeer)).json();
+  assert.equal(writer.account.role, 'learner');
+  assert.equal(writer.account.display_name, displayName);
+  assert.notEqual(writer.account.id, account.account.id);
+  const normal = await call('login', { email, password, resume: 'unrecognized' }, {}, writerPeer);
+  assert.deepEqual(await normal.json(), { status: 'signed_in', next: '/profile.html' });
+  const normalJar = normal.headers.get('set-cookie').split(';')[0];
+  assert.equal((await (await call('session', {}, { cookie: normalJar })).json()).account.display_name, null);
   console.log('Isolated auth request rehearsal passed: registration, confirmation, sign in/out, secure cookie flags, origin, bounds, and throttling.');
 } finally { await db.close(); }
