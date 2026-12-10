@@ -82,6 +82,7 @@
   sendText.disabled=!allowed||busy||phase!=='idle'||!textConsent.checked||!message.value.trim()||message.value.length>700||context.value.length>480;
   sendVoice.disabled=!allowed||!caps?.voice||busy||phase!=='idle'||!voiceConsent.checked||!blob;
   record.disabled=!allowed||!caps?.voice||busy||phase!=='idle'||!voiceConsent.checked||!canRecord;
+  stop.dataset.capture=phase;
   stop.disabled=!['pending','recording'].includes(phase);
   stop.textContent=phase==='pending'?t('لغو درخواست میکروفون','Mikrofonanfrage abbrechen'):t('پایان ضبط','Aufnahme beenden');
   level.disabled=busy;
@@ -205,17 +206,26 @@
   for(let i=0;i<bytes.length;i+=0x2000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x2000));
   return btoa(binary);
  }
+ function captureHasFocus(){
+  return document.activeElement===stop||document.activeElement===document.body;
+ }
+ function recoverCapture(){
+  const restoreFocus=captureHasFocus();
+  discardCapture();sync();
+  if(restoreFocus&&!record.disabled)record.focus();
+ }
  function endCapture(){
   if(phase!=='recording')return;
   phase='ending';clearTimeout(timer);sync();
-  try{recorder.stop();}catch{discardCapture();sync();}
+  try{recorder.stop();}catch{recoverCapture();say('ضبط صدا انجام نشد.','Aufnahme fehlgeschlagen.');}
   stopTracks();
  }
  async function startCapture(){
   if(record.disabled)return;
   discardCapture();stopReading();
   const generation=++captureId,owner=account;
-  phase='pending';sync();say('در انتظار اجازهٔ میکروفون…','Warte auf Mikrofonfreigabe …');
+  const moveFocus=document.activeElement===record||document.activeElement===document.body;
+  phase='pending';sync();if(moveFocus)stop.focus();say('در انتظار اجازهٔ میکروفون…','Warte auf Mikrofonfreigabe …');
   try{
    const pending=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:true},video:false});
    if(generation!==captureId||owner!==userId()||!voiceConsent.checked||document.hidden){stopTracks(pending);return;}
@@ -228,7 +238,7 @@
    recorder.ondataavailable=event=>{
     if(!current())return;
     if(event.data.size){chunks.push(event.data);size+=event.data.size;}
-    if(size>maxBytes){discardCapture();sync();say('فایل ضبط بزرگ شد و نگه‌داری نشد. کوتاه‌تر ضبط کن.','Die Aufnahme war zu groß und wurde gelöscht. Nimm kürzer auf.');}
+    if(size>maxBytes){recoverCapture();say('فایل ضبط بزرگ شد و نگه‌داری نشد. کوتاه‌تر ضبط کن.','Die Aufnahme war zu groß und wurde gelöscht. Nimm kürzer auf.');}
    };
    recorder.onstop=()=>{
     if(!current())return;
@@ -237,15 +247,16 @@
      revokeAudio();blob=new Blob(chunks,{type:cleanMime});url=URL.createObjectURL(blob);audio.src=url;
      say('ضبط محلی آماده است. هنوز چیزی ارسال نشده است.','Die lokale Aufnahme ist bereit. Es wurde nichts gesendet.');
     }else say('صدایی ثبت نشد. دوباره امتحان کن.','Kein Ton aufgenommen. Versuche es erneut.');
+    const restoreFocus=captureHasFocus();
     chunks=[];size=0;phase='idle';recorder=null;sync();
-    if(blob)audio.focus();
+    if(restoreFocus)(blob?audio:record).focus();
    };
-   recorder.onerror=()=>{if(current()){discardCapture();sync();say('ضبط صدا انجام نشد.','Aufnahme fehlgeschlagen.');}};
+   recorder.onerror=()=>{if(current()){recoverCapture();say('ضبط صدا انجام نشد.','Aufnahme fehlgeschlagen.');}};
    recorder.start(250);phase='recording';sync();
    timer=setTimeout(endCapture,8000);say('میکروفون فعال است و حداکثر تا ۸ ثانیه خاموش می‌شود.','Das Mikrofon ist an. Die Aufnahme endet nach spätestens 8 Sekunden.');
   }catch{
    if(generation!==captureId)return;
-   discardCapture();sync();say('میکروفون در دسترس نیست. می‌توانی سؤال متنی بپرسی.','Das Mikrofon ist nicht verfügbar. Du kannst schriftlich fragen.');
+   recoverCapture();say('میکروفون در دسترس نیست. می‌توانی سؤال متنی بپرسی.','Das Mikrofon ist nicht verfügbar. Du kannst schriftlich fragen.');
   }
  }
  $('coachTextForm').addEventListener('submit',e=>{

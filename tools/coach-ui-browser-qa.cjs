@@ -24,7 +24,7 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:"ready"}),currentUs
   args:['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
  try{
  for(const lang of ['de','fa']){
-  const c=await browser.newContext({viewport:{width:320,height:844},reducedMotion:'reduce'}),p=await c.newPage(),error=[],outbound=[],sent=[];
+  const c=await browser.newContext({viewport:{width:320,height:844},reducedMotion:lang==='fa'?'reduce':'no-preference'}),p=await c.newPage(),error=[],outbound=[],sent=[];
   if(lang==='fa')await c.addCookies([{name:'lexipfad_language',value:'fa',url:origin}]);
   let capabilities={available:true,voice:true,provider:'openai'},slow=false,release;
   await c.addInitScript(()=>{
@@ -89,11 +89,29 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:"ready"}),currentUs
   assert.equal(sent.length,1,'mismatched bearer owner cannot POST');
   await p.evaluate(()=>{delete window.qaSession;});
   await p.locator('#coachVoiceConsent').check();
+  await p.evaluate(()=>{
+   const device=navigator.mediaDevices;
+   window.qaRealMic=device.getUserMedia.bind(device);
+   device.getUserMedia=()=>new Promise((resolve,reject)=>{window.qaDenyMic=()=>reject(new DOMException('Denied','NotAllowedError'));});
+  });
+  await p.locator('#coachRecord').click();
+  await p.waitForFunction(()=>typeof window.qaDenyMic==='function');
+  assert.equal(await p.evaluate(()=>document.activeElement?.id),'coachRecordStop','keyboard focus moves to the pending microphone cancel action');
+  await p.evaluate(()=>window.qaDenyMic());
+  await p.waitForFunction(()=>!document.getElementById('coachRecord').disabled);
+  assert.match(await p.locator('#coachStatus').textContent(),lang==='de'?/nicht verfügbar/:/در دسترس نیست/);
+  assert.equal(await p.evaluate(()=>document.activeElement?.id),'coachRecord','denied microphone returns focus to retry');
+  assert.equal(sent.length,1,'denied microphone sends no request');
+  await p.evaluate(()=>{navigator.mediaDevices.getUserMedia=window.qaRealMic;});
   await p.locator('#coachRecord').click();
   await p.waitForFunction(()=>!document.getElementById('coachRecordStop').disabled&&document.getElementById('coachStatus').textContent.includes('8')||document.getElementById('coachStatus').textContent.includes('۸'));
+  assert.equal(await p.locator('#coachRecordStop').getAttribute('data-capture'),'recording');
+  assert.equal(await p.locator('#coachRecordStop').evaluate(el=>getComputedStyle(el,'::before').animationName),lang==='fa'?'none':'lex-coach-stop-in');
   await p.waitForTimeout(500);
   await p.locator('#coachRecordStop').click();
   await p.locator('#coachLocalPreview').waitFor();
+  assert.equal(await p.evaluate(()=>document.activeElement?.id),'coachAudio');
+  assert.equal(await p.locator('#coachLocalPreview').evaluate(el=>getComputedStyle(el).animationName),lang==='fa'?'none':'lex-coach-result-in');
   const old=await p.locator('#coachAudio').getAttribute('src');assert.ok(old.startsWith('blob:'));
   assert.equal(sent.length,1,'local recording never sends itself');
   await p.locator('#coachVoiceSend').click();
