@@ -55,10 +55,27 @@ GL.boot(async()=>{
  function studioView(next){view=next;for(const b of document.querySelectorAll('[data-studio-view]'))b.setAttribute('aria-pressed',String(b.dataset.studioView===view));$('studioPerformance').hidden=view!=='performance';$('studioWorkSummary').hidden=view!=='dashboard'||!articlesLoaded;list.hidden=view==='performance';document.querySelector('.studio-filters').hidden=view==='performance';if(view==='performance')void loadWriterStats();else clearWriterStats();}
  document.querySelectorAll('[data-studio-view]').forEach(b=>b.addEventListener('click',()=>studioView(b.dataset.studioView)));
  studioView(view);
- function setEditorMode(open){document.body.classList.toggle('studio-editor-open',open);studioNav.hidden=open}
+ const focusToggle=$('studioFocusMode');
+ function setWritingFocus(on){
+   document.body.classList.toggle('studio-focus-mode',on);
+   focusToggle.setAttribute('aria-pressed',String(on));
+ }
+ focusToggle.onclick=()=>setWritingFocus(focusToggle.getAttribute('aria-pressed')!=='true');
+ document.addEventListener('keydown',event=>{
+   if(event.key!=='Escape'||event.defaultPrevented||!document.body.classList.contains('studio-focus-mode')||document.querySelector('dialog[open]'))return;
+   event.preventDefault();setWritingFocus(false);focusToggle.focus({preventScroll:true});
+ });
+ function setEditorMode(open){setWritingFocus(false);document.body.classList.toggle('studio-editor-open',open);studioNav.hidden=open}
+ function syncWritingLanguage(){
+   const value=$('articleLocale').value,lang=['de','fa','en'].includes(value)?value:'de';
+   $('articleBody').lang=lang;$('articleBody').dir=lang==='fa'?'rtl':'ltr';
+   for(const id of ['articleTitle','articleExcerpt'])$(id).lang=lang;
+ }
+ $('articleLocale').addEventListener('change',syncWritingLanguage);
  function showList(){clearCoverPreviews();window.LexQuizEditor?.setArticle(null);clearTimeout(timer);setEditorMode(false);editPanel.classList.add('hidden');listPanel.classList.remove('hidden');loadList().catch(e=>say(e.message,true));scrollTo({top:0,behavior:'smooth'})}
  // Keep the full editorial workflow on desktop, but expose one meaningful section per mobile view.
  function setStudioTab(name,focus=false){
+   if(name!=='write')setWritingFocus(false);
    for(const button of document.querySelectorAll('[data-studio-tab]')){
      const selected=button.dataset.studioTab===name;
      button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
@@ -214,7 +231,7 @@ GL.boot(async()=>{
      if(Array.isArray(v[key]))for(const option of $(id).options)option.selected=v[key].includes(option.value);
    }
    if(reviewer)$('articleFeatured').checked=v.featured===true;
-   $('articleBody').innerHTML=sanitize(typeof v.body_html==='string'?v.body_html:'');clearCoverPreviews();
+   $('articleBody').innerHTML=sanitize(typeof v.body_html==='string'?v.body_html:'');clearCoverPreviews();syncWritingLanguage();
    recovery=null;manualSlug=Boolean($('articleSlug').value);$('draftRecoveryPanel').hidden=true;dirty=true;keepRecovery();
    $('saveState').textContent='نوشته بازگردانی شد؛ پس از بازبینی، دستی ذخیره کن.';
    setStudioTab('write');$('articleTitle').focus();seo();
@@ -242,7 +259,7 @@ GL.boot(async()=>{
    return null;
  }
  async function save(status,automatic=false){if(saving||!sameStudioAccount())return false;if(recovery){if(!automatic){say('اول نسخهٔ موقت را بازگردانی یا حذف کن.',true);$('restoreDraftCopy').focus()}return false}const v=values(),savedVersion=JSON.stringify(v);const issue=validationIssue(v,status);if(issue){if(!automatic){say(issue[0],true);focusIssue(issue[1])}return false}const priorKey=recoveryKey();clearTimeout(timer);saving=true;syncReviewActions();$('saveState').textContent=automatic?'در حال ذخیرهٔ خودکار…':'در حال ذخیره…';const payload={slug:v.slug,title:v.title,excerpt:v.excerpt,body_html:v.body_html,category:v.category,tags:v.tags,locale:v.locale,levels:v.levels,skills:v.skills,related_resource_ids:v.related_resource_ids,author_name:v.author_name,seo_title:v.seo_title,focus_query:v.focus_query,meta_description:v.meta_description,canonical_url:v.canonical_url,og_image_url:v.og_image_url,cover_url:v.cover_url,mobile_cover_url:v.mobile_cover_url,cover_alt:v.cover_alt,reviewer_feedback:v.reviewer_feedback,status,author_id:v.author_id};if(reviewer)payload.featured=v.featured;try{let result;if(current){let q=client.from('articles').update(payload).eq('id',current.id).eq('revision',baseRevision).select('*').maybeSingle();const {data,error}=await q;if(error)throw error;if(!data)throw Error('این مقاله در دستگاه دیگری تغییر کرده است. نسخهٔ تازه را بارگیری کن تا نوشته‌ای بازنویسی نشود.');result=data}else{const {data,error}=await client.from('articles').insert({...payload,featured:false}).select('*').single();if(error)throw error;result=data;current=result}baseRevision=result.revision;$('articleForm').elements.id.value=result.id;$('articleForm').elements.revision.value=result.revision;$('revisionHistory').disabled=false;$('previewArticle').disabled=false;current={...result};syncQuiz();scheduleControls();seo();const afterSave=values();afterSave.status=v.status;afterSave.revision=v.revision;afterSave.id=v.id;dirty=JSON.stringify(afterSave)!==savedVersion;syncReviewActions();$('saveState').textContent=dirty?`نسخهٔ ${result.revision} ذخیره شد؛ تغییرات تازه مانده‌اند`:`ذخیره شد · نسخهٔ ${result.revision}`;removeRecovery(priorKey);pauseAutosave=false;if(dirty)scheduleAutosave();else removeRecovery(recoveryKey());say(status==='in_review'?'مقاله برای بررسی ارسال شد.':status==='published'?'مقاله منتشر شد.':'پیش‌نویس ذخیره شد.');loadList().catch(()=>{});return true}catch(e){$('saveState').textContent=keepRecovery()?'ذخیره ناموفق؛ نوشته در همین نشست حفظ می‌شود':'ذخیره ناموفق؛ پیش از خروج متنت را کپی کن';say(e.message||'ذخیره انجام نشد؛ اتصال و مجوز را بررسی کن.',true);return false}finally{saving=false;syncReviewActions()}}
- function openEditor(row){if(saving||!sameStudioAccount()||(!reviewer&&row&&row.author_id!==user.id))return;clearTimeout(timer);current=row?{...row}:null;manualSlug=Boolean(row);outlineSignature='';baseRevision=row?.revision||0;form.reset();form.elements.id.value=row?.id||'';form.elements.revision.value=row?.revision||'';for(const [key,id] of Object.entries({title:'articleTitle',excerpt:'articleExcerpt',slug:'articleSlug',category:'articleCategory',tags:'articleTags',locale:'articleLocale',skills:'articleSkills',author_name:'authorName',seo_title:'seoTitle',focus_query:'focusQuery',meta_description:'metaDescription',canonical_url:'canonicalUrl',og_image_url:'ogImageUrl',cover_url:'coverUrl',mobile_cover_url:'mobileCoverUrl',cover_alt:'coverAlt',reviewer_feedback:'reviewerFeedback'}))$(id).value=row?.[key]|| (key==='author_name'?(user.user_metadata?.full_name||user.email?.split('@')[0]||''):key==='category'?'Grammatik':'');for(const o of $('articleLevels').options)o.selected=(row?.levels||[]).includes(o.value);for(const o of $('articleRelations').options)o.selected=(row?.related_resource_ids||[]).includes(o.value);$('articleBody').innerHTML=sanitize(row?.body_html||'');selectionRange=null;activeImage=null;activeLink=null;$('editArticleImage').hidden=true;$('articleFeatured').checked=Boolean(row?.featured);$('featuredControl').classList.toggle('hidden',!reviewer);const canEdit=reviewer||!row||row?.author_id===user.id;form.querySelectorAll('input,textarea,select,[contenteditable]').forEach(x=>{if(x.id!=='reviewerFeedback')x.disabled=!canEdit});$('articleBody').contentEditable=String(canEdit);document.querySelectorAll('.rich-toolbar button').forEach(b=>b.disabled=!canEdit);setStudioTab('write');$('publishArticle').classList.toggle('hidden',!reviewer);$('requestChanges').classList.toggle('hidden',!reviewer||!row);$('archiveArticle').classList.toggle('hidden',!reviewer||!row);syncReviewActions();clearCoverPreviews();$('saveArticle').disabled=!canEdit;$('revisionHistory').disabled=!row;$('previewArticle').disabled=!row;listPanel.classList.add('hidden');editPanel.classList.remove('hidden');setEditorMode(true);dirty=false;updateRecovery(canEdit);syncQuiz();scheduleControls();$('saveState').textContent=row?`وضعیت: ${row.status} · نسخهٔ ${row.revision}`:'مقالهٔ جدید';seo();scrollTo({top:0,behavior:'smooth'})}
+ function openEditor(row){if(saving||!sameStudioAccount()||(!reviewer&&row&&row.author_id!==user.id))return;clearTimeout(timer);current=row?{...row}:null;manualSlug=Boolean(row);outlineSignature='';baseRevision=row?.revision||0;form.reset();form.elements.id.value=row?.id||'';form.elements.revision.value=row?.revision||'';for(const [key,id] of Object.entries({title:'articleTitle',excerpt:'articleExcerpt',slug:'articleSlug',category:'articleCategory',tags:'articleTags',locale:'articleLocale',skills:'articleSkills',author_name:'authorName',seo_title:'seoTitle',focus_query:'focusQuery',meta_description:'metaDescription',canonical_url:'canonicalUrl',og_image_url:'ogImageUrl',cover_url:'coverUrl',mobile_cover_url:'mobileCoverUrl',cover_alt:'coverAlt',reviewer_feedback:'reviewerFeedback'}))$(id).value=row?.[key]|| (key==='author_name'?(user.user_metadata?.full_name||user.email?.split('@')[0]||''):key==='category'?'Grammatik':'');for(const o of $('articleLevels').options)o.selected=(row?.levels||[]).includes(o.value);for(const o of $('articleRelations').options)o.selected=(row?.related_resource_ids||[]).includes(o.value);$('articleBody').innerHTML=sanitize(row?.body_html||'');selectionRange=null;activeImage=null;activeLink=null;$('editArticleImage').hidden=true;$('articleFeatured').checked=Boolean(row?.featured);$('featuredControl').classList.toggle('hidden',!reviewer);const canEdit=reviewer||!row||row?.author_id===user.id;form.querySelectorAll('input,textarea,select,[contenteditable]').forEach(x=>{if(x.id!=='reviewerFeedback')x.disabled=!canEdit});$('articleBody').contentEditable=String(canEdit);document.querySelectorAll('.rich-toolbar button').forEach(b=>b.disabled=!canEdit);setStudioTab('write');$('publishArticle').classList.toggle('hidden',!reviewer);$('requestChanges').classList.toggle('hidden',!reviewer||!row);$('archiveArticle').classList.toggle('hidden',!reviewer||!row);syncReviewActions();clearCoverPreviews();syncWritingLanguage();$('saveArticle').disabled=!canEdit;$('revisionHistory').disabled=!row;$('previewArticle').disabled=!row;listPanel.classList.add('hidden');editPanel.classList.remove('hidden');setEditorMode(true);dirty=false;updateRecovery(canEdit);syncQuiz();scheduleControls();$('saveState').textContent=row?`وضعیت: ${row.status} · نسخهٔ ${row.revision}`:'مقالهٔ جدید';seo();scrollTo({top:0,behavior:'smooth'})}
  function syncQuiz(){window.LexQuizEditor?.setArticle(current,{client,reviewer,allowed:sameStudioAccount,readyToApprove:()=>!dirty&&!saving&&!recovery});}
  function isScheduled(row){return Boolean(row?.scheduled_publish_at&&Date.parse(row.scheduled_publish_at)>Date.now()&&row.status!=='archived');}
  function visibleStatus(row){return isScheduled(row)?'scheduled':row.status;}
@@ -283,6 +300,25 @@ GL.boot(async()=>{
  // Mobile-first article interactions; all inserted content passes through the existing allow-list on save.
  let selectionRange=null,mediaMode='link',activeImage=null,activeLink=null,linkMode='external';
  const editor=$('articleBody'),toolbar=document.querySelector('.rich-toolbar'),dialog=$('editorMediaDialog'),tableDialog=$('editorTableDialog'),studyDialog=$('studyBlockDialog');
+ const tools=[...toolbar.querySelectorAll('button')],availableTools=()=>tools.filter(button=>!button.disabled&&!button.hidden);
+ function toolbarFocus(preferred){
+   const available=availableTools(),target=available.includes(preferred)?preferred:available[0];
+   for(const button of tools)button.tabIndex=button===target?0:-1;
+ }
+ toolbarFocus();
+ toolbar.addEventListener('focusin',event=>toolbarFocus(event.target));
+ toolbar.addEventListener('keydown',event=>{
+   if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+   const available=availableTools(),index=available.indexOf(event.target);
+   if(index<0)return;
+   event.preventDefault();
+   const rtl=getComputedStyle(toolbar).direction==='rtl';
+   const step=(event.key==='ArrowLeft'?1:-1)*(rtl?1:-1);
+   const target=event.key==='Home'?available[0]:event.key==='End'?available.at(-1):available[(index+step+available.length)%available.length];
+   target.focus();
+ });
+ const buttonsChanged=new MutationObserver(()=>toolbarFocus(tools.find(button=>button.tabIndex===0)));
+ for(const button of tools)buttonsChanged.observe(button,{attributes:true,attributeFilter:['hidden','disabled']});
  const rememberSelection=()=>{
    const selection=window.getSelection();
    if(selection?.rangeCount&&editor.contains(selection.anchorNode))selectionRange=selection.getRangeAt(0).cloneRange();

@@ -43,6 +43,29 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     page.locator('#newArticle').click()
     assert page.locator('body').evaluate("el=>el.classList.contains('studio-editor-open')")
     assert page.locator('#studioMobileNav').is_hidden()
+    assert page.locator('#articleBody').get_attribute('dir')=='ltr'
+    assert page.locator('#articleBody').get_attribute('lang')=='de'
+    toolbar=page.locator('.rich-toolbar')
+    toolbar.locator('[data-block=p]').focus()
+    page.keyboard.press('ArrowLeft')
+    assert page.evaluate("document.activeElement.dataset.command==='bold'")
+    page.keyboard.press('End')
+    assert page.evaluate("document.activeElement.dataset.command==='redo'")
+    assert toolbar.locator('button[tabindex="0"]').count()==1
+    page.keyboard.press('Tab')
+    assert page.evaluate("document.activeElement.id==='articleBody'")
+    focus=page.locator('#studioFocusMode')
+    focus.click()
+    assert focus.get_attribute('aria-pressed')=='true'
+    assert page.locator('body').evaluate("el=>el.classList.contains('studio-focus-mode')")
+    page.keyboard.press('Escape')
+    assert focus.get_attribute('aria-pressed')=='false'
+    assert focus.evaluate('el=>el===document.activeElement')
+    page.locator('#studioTabPublish').click()
+    page.locator('#articleLocale').select_option('fa')
+    assert page.locator('#articleBody').get_attribute('dir')=='rtl'
+    page.locator('#articleLocale').select_option('de')
+    page.locator('#studioTabWrite').click()
     page.locator('#articleTitle').fill('Deutsche Grammatik B1 für Lernende')
     page.locator('#studioTabPublish').click()
     assert page.locator('#articleSlug').input_value()=='deutsche-grammatik-b1-fur-lernende'
@@ -56,6 +79,12 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     page.locator('#studioTabWrite').click()
     body=page.locator('#articleBody')
     body.fill('Ein Einführungstext zur deutschen Grammatik.')
+    body.evaluate("(el)=>{const r=document.createRange();r.setStart(el.firstChild,0);r.setEnd(el.firstChild,3);const s=getSelection();s.removeAllRanges();s.addRange(r);}")
+    page.wait_for_timeout(35)
+    toolbar.locator('[data-command=bold]').focus()
+    page.keyboard.press('Enter')
+    assert body.locator('strong,b').inner_text()=='Ein'
+    assert body.evaluate('el=>el===document.activeElement')
     page.locator('#addArticleTable').click()
     assert page.locator('#editorTableDialog').is_visible()
     page.locator('#tableColumns').select_option('3')
@@ -130,6 +159,12 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
         if page.evaluate('document.documentElement.scrollWidth > innerWidth + 1'):
             print('OVERFLOW',width, page.evaluate('document.documentElement.scrollWidth'), page.evaluate('''[...document.querySelectorAll('body *')].filter(x=>x.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(x=>[x.tagName,x.className,x.getBoundingClientRect().right])'''),flush=True)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),f'horizontal overflow in editor at {width}'
+    page.set_viewport_size({'width':1024,'height':844})
+    focus.click()
+    assert page.locator('#studioPublish').is_hidden()
+    assert page.locator('#studioWrite').is_visible()
+    page.keyboard.press('Escape')
+    assert page.locator('#studioPublish').is_visible()
     page.set_viewport_size({'width':390,'height':844})
     page.locator('#studioTabWrite').click()
     assert page.locator('.studio-top-actions').is_visible()
@@ -163,4 +198,4 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     assert page.locator('#submitForReview').is_hidden()
     browser.close()
 assert not errors,errors
-print('Article Studio mobile QA PASS: 3-column table, image caption + edit, internal link + unlink, outline, explicit no-referrer cover previews, keyboard submission, SEO counters and explicit copying, custom slug, 320/390/768/1024 viewport, no JavaScript errors')
+print('Article Studio mobile QA PASS: 3-column table, image caption + edit, internal link + unlink, outline, RTL keyboard toolbar, LTR/RTL writing, focus mode, explicit no-referrer cover previews, keyboard submission, SEO counters and explicit copying, custom slug, 320/390/768/1024 viewport, no JavaScript errors')
