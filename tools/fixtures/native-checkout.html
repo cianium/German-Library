@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lexipfad · Abo</title>
+<link rel="stylesheet" href="/assets/styles.css">
+<style>
+body{margin:0}.qa-checkout{max-width:60rem;margin:auto;padding:1rem}
+.qa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem}
+.qa-card{padding:1rem;min-width:0}.qa-card h2{font-size:1.2rem}
+.qa-checkout button{min-height:44px;white-space:normal}.qa-checkout button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style></head>
+<body><main id="checkout" class="qa-checkout" aria-busy="true">
+<p id="badge"></p><h1 id="heading"></h1><p id="subtitle"></p>
+<div id="plans" class="qa-grid"></div>
+<p id="message" role="status" aria-live="polite"></p>
+<button type="button" class="soft-btn" id="check-payment" hidden></button>
+<button type="button" class="soft-btn" id="open-fixture"></button>
+</main><script src="/checkout.js"></script></body></html>

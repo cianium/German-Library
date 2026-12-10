@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { nativeSubscriptions } from '../server/native-subscriptions.mjs';
+import { nativeSessions } from '../server/native-sessions.mjs';
+
+const require=createRequire(import.meta.url);
+const {PGlite}=require(process.env.LEX_FIXTURE_PGLITE_MODULE||'@electric-sql/pglite');
+const {chromium}=require(process.env.PLAYWRIGHT_DIR||'playwright');
+const db=new PGlite('memory://');
+const origin='https://lexipfad.example.invalid';
+const root=path.resolve(import.meta.dirname,'..');
+const bank=new Map();
+const shop=nativeSubscriptions(db,{
+  id:'fixture',
+  async start({orderId,amountIrr}) {
+    const authority='fixture-'+orderId;
+    bank.set(authority,{status:'pending',authority,amountIrr,receipt:null});
+    return {authority};
+  },
+  async verify({authority}){return bank.get(authority);}
+});
+const session=nativeSessions(db);
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM,args:['--no-sandbox']});
+async function handle(route) {
+  const request=route.request(),url=new URL(request.url());
+  if(url.origin!==origin)return route.abort();
+  const reply=(status,data)=>route.fulfill({status,headers:{'cache-control':'no-store','content-type':'application/json'},body:JSON.stringify(data)});
+  if(url.pathname.startsWith('/fixture-api/')){
+    const headers=await request.allHeaders();
+    if(request.method()!=='POST'||headers.origin!==origin)return reply(403,{status:'forbidden'});
+    const raw=request.postData()||'';
+    if(raw.length>1024)return reply(400,{status:'invalid'});
+    const data=JSON.parse(raw);
+    const cookies=(headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('__Host-lexipfad_session='));
+    const account=await session.resolve(cookies.length===1?cookies[0].split('=')[1]:null);
+    const access=account?await shop.activeAccess(account.id):null;
+    const action=url.pathname.split('/').at(-1);
+    if(action==='plans')return reply(200,{account:Boolean(account),plans:await shop.listPlans(),expiresAt:access?.expires_at??null});
+    if(!account)return reply(401,{status:'login_required'});
+    if(action==='private')return access ? reply(200,{text:'Private synthetic reading sample.'}) : reply(403,{status:'no_access'});
+    if(action==='begin'){
+      const order=await shop.begin(account.id,data.plan);
+      return order ? reply(201,{id:order.id}) : reply(409,{status:'unavailable'});
+    }
+    if(action==='verify'){
+      const owned=typeof data.order==='string'&&uuid.test(data.order)
+        ? (await db.query('SELECT authority FROM lex_billing.orders WHERE id=$1 AND account_id=$2',[data.order,account.id])).rows[0] : null;
+      if(!owned)return reply(404,{status:'not_found'});
+      const verified=await shop.reconcile(data.order,owned.authority);
+      const updated=verified?await shop.activeAccess(account.id):null;
+      return reply(updated?200:409,{expiresAt:updated?.expires_at??null});
+    }
+    return reply(404,{status:'not_found'});
+  }
+  const fixture={'/checkout':'tools/fixtures/native-checkout.html','/checkout.js':'tools/fixtures/native-checkout.js'}[url.pathname];
+  if(!fixture&&!url.pathname.startsWith('/assets/'))return route.fulfill({status:404});
+  const file=path.resolve(root,fixture||'.'+url.pathname);
+  if(!file.startsWith(root+path.sep))return route.abort();
+  const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2'};
+  try{return await route.fulfill({contentType:mime[path.extname(file)]||'application/octet-stream',body:await readFile(file)});}
+  catch{return route.fulfill({status:404});}
+}
+try {
+  for(const name of ['0001_identity','0006_subscription_checkout']){
+    await db.exec(await readFile(path.join(root,'backend','native',name+'.sql'),'utf8'));
+  }
+  const accounts=(await db.query("INSERT INTO lex_identity.accounts(role) VALUES ('learner'),('learner') RETURNING id,session_epoch")).rows;
+  for(const [i,[lang,width]] of [['fa',320],['de',1440]].entries()){
+    const account=accounts[i];
+    const {token}=await session.issueAfterVerification(account.id,account.session_epoch);
+    const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+    await context.route('**/*',handle);
+    const page=await context.newPage(),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const visit=async()=>{
+      await page.goto(origin+'/checkout?lang='+lang);
+      await page.locator('#checkout[aria-busy=false]').waitFor();
+      assert.equal(await page.locator('html').getAttribute('dir'),lang==='fa'?'rtl':'ltr');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+      assert.equal(await page.locator('#plans section').count(),4);
+    };
+    const call=(action,body={})=>page.evaluate(async({action,body})=>await (await fetch('/fixture-api/'+action,{
+      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)
+    })).status,{action,body});
+    await visit();
+    assert.equal(await page.locator('#plans button:enabled').count(),0);
+    assert.equal(await call('private'),401);
+    if(i>0){
+      assert.equal(await call('begin',{plan:'quarterly'}),401);
+    }
+    await context.addCookies([{name:'__Host-lexipfad_session',value:token,url:origin,secure:true,httpOnly:true}]);
+    if(i===0){
+      await visit();
+      assert.equal(await page.locator('#plans button:enabled').count(),0);
+      assert.equal(await call('begin',{plan:'quarterly'}),409);
+      await db.query("UPDATE lex_billing.plans SET price_irr=months*100000");
+    }
+    await visit();
+    assert.equal(await page.locator('#plans button:enabled').count(),4);
+    assert.equal(await call('private'),403);
+    if(i===0){
+      const choice=page.locator('#plans button').nth(1);
+      await choice.focus();await page.keyboard.press('Enter');
+      await page.locator('#check-payment').waitFor();
+      assert.equal(await page.locator('#check-payment').evaluate(el=>el===document.activeElement),true);
+      await page.locator('#check-payment').click();
+      await page.waitForFunction(()=>document.querySelector('#message').textContent.includes('هنوز تأیید نشده'));
+      assert.equal(await call('private'),403);
+      const [authority]=bank.keys();
+      Object.assign(bank.get(authority),{status:'paid',receipt:'checkout-qa-receipt'});
+      await page.locator('#check-payment').click();
+      await page.waitForFunction(()=>document.querySelector('#message').textContent.startsWith('دسترسی تا '));
+      assert.equal(await call('private'),200);
+      const other=await session.issueAfterVerification(accounts[1].id,accounts[1].session_epoch);
+      const row=(await db.query('SELECT id FROM lex_billing.orders WHERE account_id=$1',[account.id])).rows[0];
+      await context.addCookies([{name:'__Host-lexipfad_session',value:other.token,url:origin,secure:true,httpOnly:true}]);
+      assert.equal(await call('verify',{order:row.id}),404);
+      assert.equal(await call('private'),403);
+      await context.addCookies([{name:'__Host-lexipfad_session',value:token,url:origin,secure:true,httpOnly:true}]);
+      await db.query("UPDATE lex_billing.access SET expires_at=statement_timestamp()-interval '1 second' WHERE account_id=$1",[account.id]);
+      assert.equal(await call('private'),403);
+    }
+    assert.deepEqual(errors,[]);
+    await context.close();
+    console.log('Isolated checkout browser PASS:',lang,width);
+  }
+} finally { await browser.close(); await db.close(); }
