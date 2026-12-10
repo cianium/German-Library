@@ -51,7 +51,7 @@ export function nativeSubscriptions(db, gateway) {
            SELECT account_id, ((settled_at AT TIME ZONE 'UTC') + make_interval(months => months)) AT TIME ZONE 'UTC'
            FROM settled
            ON CONFLICT (account_id) DO UPDATE SET expires_at =
-             ((greatest(a.expires_at,(SELECT settled_at FROM settled)) AT TIME ZONE 'UTC')
+             ((greatest(a.expires_at,a.trial_expires_at,(SELECT settled_at FROM settled)) AT TIME ZONE 'UTC')
               + make_interval(months => (SELECT months FROM settled))) AT TIME ZONE 'UTC'
            RETURNING expires_at`,[verified.receipt,id,gateway.id,authority,order.amount_irr]);
         if (rows.length) return { status:'settled', repeated:false };

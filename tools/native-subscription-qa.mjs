@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { nativeMembership } from '../server/native-membership.mjs';
 import { nativeSubscriptions } from '../server/native-subscriptions.mjs';
 import { createZarinpalCandidate } from '../server/native-zarinpal.mjs';
 
@@ -17,15 +18,42 @@ const gateway = {
   async verify({authority}) { return payments.get(authority); }
 };
 try {
-  for (const migration of ['0001_identity','0006_subscription_checkout']) {
+  for (const migration of ['0001_identity','0002_learner_credentials','0006_subscription_checkout','0007_membership_trial']) {
     await db.exec(await readFile(new URL(`../backend/native/${migration}.sql`,import.meta.url),'utf8'));
   }
   const shop = nativeSubscriptions(db,gateway);
+  const membership=nativeMembership(db);
+  const fresh=(await db.query("INSERT INTO lex_identity.accounts(role,verified_email,password_digest) VALUES ('learner','trial@example.invalid','synthetic') RETURNING id")).rows[0].id;
+  assert.equal(await membership.canRead(null,'public'),true);
+  assert.equal(await membership.canRead(null,'free'),false);
+  assert.equal(await membership.canRead(fresh,'free'),true);
+  assert.equal(await membership.canRead(fresh,'premium'),false);
+  assert.equal(await membership.canRead(fresh,'invalid'),false);
+  const [x,y]=await Promise.all([membership.startTrial(fresh),membership.startTrial(fresh)]);
+  assert.equal(Number(x.started)+Number(y.started),1);
+  assert.equal(+x.expiresAt,+y.expiresAt);
+  assert.equal(x.tier,'trial');
+  assert.equal((await db.query("SELECT extract(epoch from (trial_expires_at-trial_started_at))=1209600 AS exact FROM lex_billing.access WHERE account_id=$1",[fresh])).rows[0].exact,true);
+  assert.equal(await membership.canRead(fresh,'premium'),true);
+  assert.equal((await db.query('SELECT count(*)::int AS count FROM lex_billing.orders')).rows[0].count,0);
+  await db.query("UPDATE lex_billing.plans SET price_irr=10000 WHERE code='monthly'");
+  const giftOrder=await shop.begin(fresh,'monthly');
+  Object.assign(payments.get(giftOrder.authority),{status:'paid',receipt:'synthetic-trial-then-paid'});
+  assert.equal((await shop.reconcile(giftOrder.id,giftOrder.authority)).status,'settled');
+  const end=(await db.query("SELECT ((trial_expires_at AT TIME ZONE 'UTC')+interval '1 month') AT TIME ZONE 'UTC' AS expected FROM lex_billing.access WHERE account_id=$1",[fresh])).rows[0].expected;
+  assert.deepEqual(await membership.status(fresh),{tier:'paid',expiresAt:end,canStartTrial:false});
+  assert.equal((await membership.startTrial(fresh)).started,false);
+  await db.query("UPDATE lex_identity.accounts SET enabled=false WHERE id=$1",[fresh]);
+  assert.equal(await membership.canRead(fresh,'premium'),false);
+  await db.query("UPDATE lex_billing.plans SET price_irr=NULL");
+
   assert.deepEqual((await shop.listPlans()).map(p=>[p.code,p.months,p.price_irr]),
     [['monthly',1,null],['quarterly',3,null],['semiannual',6,null],['annual',12,null]]);
   const accounts=(await db.query("INSERT INTO lex_identity.accounts(role) VALUES ('learner'),('learner'),('admin') RETURNING id")).rows;
   const [a,b,staff]=accounts.map(x=>x.id);
   assert.equal(await shop.begin(a,'monthly'),null);
+  assert.equal((await membership.startTrial(a)).started,false);
+  assert.equal((await membership.startTrial(staff)).tier,'guest');
   await db.query("UPDATE lex_billing.plans SET price_irr=months * 10000");
   assert.equal(await shop.begin(staff,'annual'),null);
   assert.equal(await shop.begin(a,'unknown'),null);

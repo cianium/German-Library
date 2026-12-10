@@ -11,6 +11,12 @@ body{margin:0}.qa-checkout{max-width:60rem;margin:auto;padding:1rem}
 </style></head>
 <body><main id="checkout" class="qa-checkout" aria-busy="true">
 <p id="badge"></p><h1 id="heading"></h1><p id="subtitle"></p>
+<section class="neo-card qa-card" aria-labelledby="membership-title">
+<h2 id="membership-title" tabindex="-1"></h2>
+<p id="membership-info"></p><p id="membership-status" role="status"></p>
+<button type="button" class="primary-btn" id="start-trial" hidden></button>
+<button type="button" class="soft-btn" id="open-free"></button>
+</section>
 <div id="plans" class="qa-grid"></div>
 <p id="message" role="status" aria-live="polite"></p>
 <button type="button" class="soft-btn" id="check-payment" hidden></button>
