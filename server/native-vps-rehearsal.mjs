@@ -1,4 +1,7 @@
 import http from 'node:http';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import {nativePrivateDownloads} from './native-private-downloads.mjs';
 import {createNativeAuthRehearsal} from './native-auth-rehearsal.mjs';
 import {nativeSessions} from './native-sessions.mjs';
 import {nativeMembership} from './native-membership.mjs';
@@ -25,14 +28,16 @@ async function readBody(req){
 async function send(res,response){
   for(const [key,value] of response.headers)res.setHeader(key,value);
   res.statusCode=response.status;
-  res.end(Buffer.from(await response.arrayBuffer()));
+  if(!response.body){res.end();return;}
+  await pipeline(Readable.fromWeb(response.body),res);
 }
 
 // No command-line startup, external host binding or live delivery. This is
 // the independent Node HTTP rehearsal, not a production listener.
-export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture}){
+export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot}){
   const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
   const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
+  const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     const respond=response=>send(res,response);
     try{
@@ -40,7 +45,8 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       if(req.socket.remoteAddress!=='127.0.0.1'||req.headers.host!=='127.0.0.1:'+server.address().port)return await respond(notFound());
       if(!/^\/[A-Za-z0-9/-]{1,160}$/.test(target)||target.startsWith('//'))return await respond(notFound());
       const isAuth=target.startsWith('/api/native-auth/'),isReading=target.startsWith('/api/native/readings/');
-      if(!isAuth&&!isReading&&!allowedPaths.has(target))return await respond(notFound());
+      const isDownload=target.startsWith('/api/native/downloads/');
+      if(!isAuth&&!isReading&&!isDownload&&!allowedPaths.has(target))return await respond(notFound());
       const expected=isAuth||target==='/api/native/membership/trial'?'POST':'GET';
       if(req.method!==expected)return await respond(json(405,{status:'method_not_allowed'},{Allow:expected}));
       if(expected==='POST'&&req.headers.origin!==origin)return await respond(json(403,{status:'forbidden'}));
@@ -52,10 +58,12 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         await db.query('SELECT 1 FROM lex_identity.accounts LIMIT 0');
         await db.query('SELECT trial_started_at FROM lex_billing.access LIMIT 0');
         await db.query('SELECT 1 FROM lex_catalog.readings LIMIT 0');
+        if(downloads)await db.query('SELECT 1 FROM lex_catalog.downloads LIMIT 0');
         return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
       }
       if(isAuth)return await respond(await auth(request,req.socket.remoteAddress));
       if(isReading)return await respond(await readings(request));
+      if(isDownload)return await respond(downloads?await downloads(request):notFound());
       const cookies=(request.headers.get('cookie')||'').split(';').map(part=>part.trim()).filter(part=>part.startsWith(prefix));
       const account=await sessions.resolve(cookies.length===1?cookies[0].slice(prefix.length):null);
       if(!account||account.role!=='learner')return await respond(json(401,{status:'login_required'}));

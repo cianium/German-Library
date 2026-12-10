@@ -6,7 +6,8 @@ const root=path.resolve(import.meta.dirname,'..');
 const files=[
   'server/native-auth-rehearsal.mjs','server/native-learner-auth.mjs',
   'server/native-learner-recovery.mjs','server/native-membership.mjs',
-  'server/native-protected-readings.mjs','server/native-sessions.mjs',
+  'server/native-protected-readings.mjs','server/native-private-downloads.mjs',
+  'server/native-content-access.mjs','server/native-sessions.mjs',
   'server/native-signup-confirmation.mjs','server/native-vps-rehearsal.mjs',
   'tools/native-vps-rehearsal-qa.mjs','docs/NATIVE_REHEARSAL_PACKAGE_FA.md'
 ];
@@ -22,7 +23,7 @@ export async function buildNativeRehearsal(output){
     inputs.push([name,await readFile(src)]);
   }
   const manifest={schemaVersion:1,profile:'native-rehearsal',productionReady:false,capabilities:[
-    'learner-auth-fixture','membership-trial','protected-text','embedded-database-restore'
+    'learner-auth-fixture','membership-trial','protected-text','private-download-fixture','embedded-database-restore'
   ],files:inputs.map(([name,data])=>({path:name,sha256:createHash('sha256').update(data).digest('hex')}))};
   // Refuse to overwrite any existing release, even an empty directory.
   await mkdir(destination);
