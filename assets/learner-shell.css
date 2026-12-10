@@ -38,7 +38,7 @@ html[data-lex-locale=de] .mobile-menu-panel{left:auto;right:0}
 @keyframes lex-enter{from{opacity:.5;translate:0 8px}to{opacity:1;translate:0 0}}
 @keyframes lex-sheet-in{from{opacity:.5;translate:0 20px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:no-preference){
- .lex-word-demo[open]>.lex-demo-note,.lex-faq details[open]>p,.public-page .mobile-menu[open]>.mobile-menu-panel{animation:lex-enter 180ms ease-out both}
+ .lex-word-demo[open]>.lex-demo-note,.lex-faq details[open]>p{animation:lex-enter 180ms ease-out both}
  .reader-word-dialog[open]{animation:lex-sheet-in 210ms cubic-bezier(.2,.8,.2,1) both}
  .public-page .mobile-bottom-nav a,.lex-home .lex-portal-grid a,.lex-home .lex-action-row .primary-btn,.lex-library .gl-book-card{transition:background-color 160ms ease,border-color 160ms ease,box-shadow 180ms ease,translate 180ms ease}
  .public-page .mobile-bottom-nav a:active,.lex-home .lex-action-row .primary-btn:active,.lex-word-demo summary:active{translate:0 1px}

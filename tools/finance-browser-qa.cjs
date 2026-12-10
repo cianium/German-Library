@@ -54,7 +54,7 @@ window.GLBackend={requireStaff:async()=>({allowed:['admin','editor','author','de
     return r.continue();
    });
    await p.goto(origin+'/admin.html');
-   if(['guest','learner'].includes(role))await p.locator('#accessSlot h3').waitFor();
+   if(['guest','learner','author'].includes(role))await p.locator('#accessSlot h3').waitFor();
    else await p.locator('#adminApp').waitFor();
    const entry=p.locator('[data-quick=finance]');
    assert.equal(await entry.isVisible(),role==='admin');
@@ -63,7 +63,8 @@ window.GLBackend={requireStaff:async()=>({allowed:['admin','editor','author','de
     assert.equal(await p.locator('#financePanel').isVisible(),false);
     await entry.evaluate(e=>e.click());
     assert.equal(await p.evaluate(()=>window.financeCalls),0);
-    if(['guest','learner'].includes(role))assert.equal(await p.locator('.admin-mobile-nav').isVisible(),false);
+    if(['guest','learner','author'].includes(role))assert.equal(await p.locator('.admin-mobile-nav').isVisible(),false);
+    if(role==='author')await p.locator('#accessSlot a[href="article-studio.html"]').waitFor();
    } else{
     await entry.click();
     assert.match(await p.locator('#financeStatus').textContent(),/درآمد صفر نیست/);

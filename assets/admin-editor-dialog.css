@@ -1,0 +1,35 @@
+/* One brief entrance and clear control feedback; scrolling stays inside the editor. */
+.admin-editor-backdrop:not(.hidden) .admin-editor {
+  animation: admin-editor-enter 180ms ease-out both;
+}
+@keyframes admin-editor-enter {
+  from { opacity: .7; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.admin-editor {
+  scroll-padding-block: 4.5rem 5.5rem;
+  overscroll-behavior: contain;
+}
+.admin-editor #editorTitle { overflow-wrap: anywhere; }
+.admin-editor #editorTitle:focus { outline: none; }
+.admin-editor .editor-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+.admin-editor .editor-close:active { transform: scale(.95); }
+.admin-editor .editor-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.admin-editor .editor-actions { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .admin-editor .editor-actions button { min-height: 44px; flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-editor-backdrop:not(.hidden) .admin-editor { animation: none; }
+  .admin-editor .editor-close { transition: none; }
+  .admin-editor .editor-close:active { transform: none; }
+}

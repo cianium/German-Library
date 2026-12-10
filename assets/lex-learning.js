@@ -42,6 +42,16 @@ function update(){
  });
  $('learnCount').textContent=tr(num.format(finished.size)+' von '+num.format(steps.length)+' geübt',num.format(finished.size)+' از '+num.format(steps.length)+' تمرین شد');
 }
+// Keep the localized result in the existing live region; the icon is decorative.
+function showFeedback(target,state,message=''){
+ target.replaceChildren();
+ if(!state){delete target.dataset.result;return;}
+ target.dataset.result=state;
+ const ns='http://www.w3.org/2000/svg', icon=document.createElementNS(ns,'svg'), path=document.createElementNS(ns,'path');
+ icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+ path.setAttribute('d',state==='success'?'m5 12 4 4L19 6':'M12 5v8m0 4h.01');
+ icon.append(path);target.append(icon,document.createTextNode(message));
+}
 function render(index,focus){
  active=index;++session;stop();const s=steps[index], response=$('learnResponse'), quote=$('learnQuote'), feedback=$('learnFeedback'), next=$('learnNext');
  panel.hidden=false;panel.classList.remove('lex-learn-enter');const turn=session;
@@ -49,9 +59,9 @@ function render(index,focus){
  $('learnStep').textContent=tr('Schritt '+num.format(index+1),'قدم '+num.format(index+1));
  $('learnExerciseTitle').textContent=t(s.title);$('learnPrompt').textContent=t(s.prompt);$('learnTip').textContent=t(s.tip);$('learnMore').href=s.more;
  document.querySelector('.lex-learn-tip').open=false;
- quote.textContent=s.quote||'';quote.hidden=!s.quote;feedback.textContent='';next.hidden=!finished.has(index)||index===steps.length-1;response.replaceChildren();
- const done=message=>{finished.add(index);feedback.textContent=message||tr('Richtig. '+s.tip[0],'درست است. '+s.tip[1]);next.hidden=index===steps.length-1;update();};
- const retry=()=>{feedback.textContent=tr('Noch nicht. Lies den Tipp und versuche es noch einmal.','هنوز درست نیست. سرنخ را بخوان و دوباره امتحان کن.');};
+ quote.textContent=s.quote||'';quote.hidden=!s.quote;showFeedback(feedback);next.hidden=!finished.has(index)||index===steps.length-1;response.replaceChildren();
+ const done=message=>{finished.add(index);showFeedback(feedback,'success',message||tr('Richtig. '+s.tip[0],'درست است. '+s.tip[1]));next.hidden=index===steps.length-1;update();};
+ const retry=()=>{showFeedback(feedback,'retry',tr('Noch nicht. Lies den Tipp und versuche es noch einmal.','هنوز درست نیست. سرنخ را بخوان و دوباره امتحان کن.'));};
  if(s.clip){
   const row=el('div');row.className='lex-learn-actions';
   row.append(button(tr('Satz hören','شنیدن جمله'),()=>speak(s.clip)));
@@ -70,7 +80,7 @@ function render(index,focus){
   const row=el('div'),arranged=el('p',tr('Noch keine Wörter.','هنوز واژه‌ای انتخاب نشده.')),chosen=[];
   row.className='lex-learn-options';arranged.dir='auto';arranged.setAttribute('aria-live','polite');
   const choices=s.tokens.map((token,i)=>{const b=button(token,()=>{chosen.push(i);b.setAttribute('aria-disabled','true');arranged.textContent=chosen.map(k=>s.tokens[k]).join(' ');if(chosen.length===s.tokens.length){chosen.map(k=>s.tokens[k]).join(' ')===s.answer?done():retry();}});b.lang='de';b.addEventListener('click',e=>{if(b.getAttribute('aria-disabled')==='true')e.stopImmediatePropagation();},{capture:true});return b;});
-  row.append(...choices);response.append(arranged,row,button(tr('Neu ordnen','چیدن از نو'),()=>{chosen.length=0;choices.forEach(b=>b.removeAttribute('aria-disabled'));arranged.textContent=tr('Noch keine Wörter.','هنوز واژه‌ای انتخاب نشده.');feedback.textContent='';choices[0].focus();}));
+  row.append(...choices);response.append(arranged,row,button(tr('Neu ordnen','چیدن از نو'),()=>{chosen.length=0;choices.forEach(b=>b.removeAttribute('aria-disabled'));arranged.textContent=tr('Noch keine Wörter.','هنوز واژه‌ای انتخاب نشده.');showFeedback(feedback);choices[0].focus();}));
  }else{
   response.append(button(tr('Ich habe laut gesprochen','بلند خواندم'),()=>done(tr('Gut. Hier gibt es keine Bewertung der Aussprache.','خوب است. اینجا تلفظت نمره‌گذاری نمی‌شود.'))));
  }

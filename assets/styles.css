@@ -448,3 +448,16 @@ html[data-theme="dark"] .eyebrow-dot{background:#e0ab79}
 .mobile-menu-panel .secondary-theme-toggle svg{width:20px;height:20px}
 footer.reader-footer{display:none}
 @media(max-width:899px){.public-page .header-actions [data-account-link],.public-page .header-actions:has(.mobile-menu)>.theme-toggle{display:none}}
+
+/* Shared press and disclosure feedback. No extra event handlers or layout changes. */
+:where(.primary-btn,.soft-btn,.icon-btn,.menu-btn,.mobile-bottom-nav a,
+       .mobile-menu-panel a,.footer-links a,.filter-chip,.rich-toolbar button,
+       .studio-mobile-nav a,.studio-mobile-nav button,.lex-word-trigger):not(:disabled,[aria-disabled="true"]){-webkit-tap-highlight-color:rgba(35,111,115,.20)}
+:is(.primary-btn,.soft-btn,.icon-btn,.menu-btn,.mobile-bottom-nav a,.filter-chip,
+    .rich-toolbar button,.studio-mobile-nav a,.studio-mobile-nav button):not(:disabled,[aria-disabled="true"]):active{filter:brightness(.91)}
+@media(prefers-reduced-motion:no-preference){
+  :is(.primary-btn,.soft-btn,.icon-btn,.menu-btn,.mobile-bottom-nav a,.filter-chip,
+      .rich-toolbar button,.studio-mobile-nav a,.studio-mobile-nav button):not(:disabled,[aria-disabled="true"]):active{scale:.98}
+  details.mobile-menu[open]>.mobile-menu-panel{animation:lex-menu-reveal 150ms ease-out both}
+  @keyframes lex-menu-reveal{from{opacity:.82;translate:0 -.2rem}to{opacity:1;translate:0 0}}
+}

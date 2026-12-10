@@ -43,9 +43,48 @@ GL.boot(async()=>{
     if(scroll)window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
   document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));$('roleSummary').textContent=access.demo?'حالت محلی پیش‌نمایش . تغییرات فقط در مرورگر ذخیره می‌شوند.':`نقش فعال: ${{admin:'مدیر',editor:'ویراستار',author:'نویسنده'}[access.role]||'زبان‌آموز'}. مجوز هر عملیات در پایگاه داده بررسی می‌شود.`;
-  function openEditor(title,html){returnFocus=document.activeElement;editorDirty=false;$('editorTitle').textContent=title;slot.innerHTML=html;backdrop.classList.remove('hidden');document.querySelectorAll('main,header,.admin-mobile-nav').forEach(el=>el.inert=true);slot.querySelectorAll('.field').forEach((field,i)=>{const label=field.querySelector('label'),input=field.querySelector('input:not([type=hidden]),select,textarea');if(label&&input){input.id=input.id||`editor-field-${i}`;label.htmlFor=input.id}});document.body.style.overflow='hidden';setTimeout(()=>slot.querySelector('input:not([type=hidden]),select,textarea')?.focus(),0)}
-  slot.addEventListener('input',()=>{if(!backdrop.classList.contains('hidden'))editorDirty=true});slot.addEventListener('change',()=>{if(!backdrop.classList.contains('hidden'))editorDirty=true});
-  function closeEditor(force=false){if(uploadBusy){GL.toast('ابتدا منتظر پایان بارگذاری بمان.');return}if(!force&&editorDirty&&!confirm('تغییرات ذخیره نشده‌اند. پنجره بسته شود؟'))return;editorDirty=false;backdrop.classList.add('hidden');slot.innerHTML='';document.body.style.overflow='';document.querySelectorAll('main,header,.admin-mobile-nav').forEach(el=>el.inert=false);returnFocus?.focus()}$('editorClose').onclick=()=>closeEditor();backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeEditor()});document.addEventListener('keydown',e=>{if(backdrop.classList.contains('hidden'))return;if(e.key==='Escape')closeEditor();if(e.key==='Tab'){const items=[...backdrop.querySelectorAll('button,input,select,textarea,summary,a[href]')].filter(x=>!x.disabled&&x.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
+  const dialogTitle=$('editorTitle'),dialogPanel=backdrop.querySelector('.admin-editor');
+  let dialogBackground=[],previousOverflow='';
+  function openEditor(title,html){
+    returnFocus=document.activeElement;editorDirty=false;
+    dialogTitle.textContent=title;slot.innerHTML=html;
+    slot.querySelectorAll('.field').forEach((field,i)=>{
+      const label=field.querySelector('label'),input=field.querySelector('input:not([type=hidden]),select,textarea');
+      if(label&&input){input.id=input.id||`editor-field-${i}`;label.htmlFor=input.id}
+    });
+    dialogBackground=[...document.querySelectorAll('main,header,.admin-mobile-nav')].filter(el=>!el.inert);
+    dialogBackground.forEach(el=>el.inert=true);
+    previousOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    backdrop.classList.remove('hidden');
+    dialogPanel.scrollTop=0;
+    // Focus the heading without opening the phone keyboard or scrolling away from context.
+    dialogTitle.focus({preventScroll:true});
+  }
+  slot.addEventListener('input',()=>{if(!backdrop.classList.contains('hidden'))editorDirty=true});
+  slot.addEventListener('change',()=>{if(!backdrop.classList.contains('hidden'))editorDirty=true});
+  function closeEditor(force=false){
+    if(uploadBusy){GL.toast('ابتدا منتظر پایان بارگذاری بمان.');return}
+    if(!force&&editorDirty&&!confirm('تغییرات ذخیره نشده‌اند. پنجره بسته شود؟'))return;
+    editorDirty=false;backdrop.classList.add('hidden');slot.innerHTML='';
+    document.body.style.overflow=previousOverflow;
+    dialogBackground.forEach(el=>el.inert=false);dialogBackground=[];
+    returnFocus?.focus({preventScroll:true});returnFocus=null;
+  }
+  $('editorClose').onclick=()=>closeEditor();
+  backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeEditor()});
+  document.addEventListener('keydown',e=>{
+    if(backdrop.classList.contains('hidden')||e.defaultPrevented)return;
+    if(e.key==='Escape'){e.preventDefault();closeEditor();return}
+    if(e.key!=='Tab')return;
+    const items=[...backdrop.querySelectorAll('button,input,select,textarea,summary,a[href]')]
+      .filter(el=>!el.matches(':disabled')&&el.tabIndex>=0&&el.getClientRects().length&&getComputedStyle(el).visibility==='visible');
+    if(!items.length){e.preventDefault();dialogTitle.focus();return}
+    const first=items[0],last=items.at(-1),active=document.activeElement;
+    if((e.shiftKey&&active===first)||(!e.shiftKey&&active===last)||!items.includes(active)){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+  });
 
   const episodeCount=r=>r.collection==='media'&&!r.courseId&&['Series','Cartoon','Podcast'].includes(r.type)?(GL.normalizeMediaDetails?.(r.type,r.mediaDetails)?.episodes?.length||0):0;
   function renderOverview(){const v=GL.validateContent(content),published=content.resources.filter(r=>r.status==='published').length,drafts=content.resources.filter(r=>r.status==='draft').length,special=content.courses.filter(c=>c.collection==='special'&&c.status!=='archived').length,missing=content.resources.filter(r=>r.status==='published'&&!r.storagePath&&!GL.safeExternalUrl(r.url)&&!episodeCount(r)).length;$('stats').innerHTML=`<article class="neo-card stat-card"><strong>${content.courses.filter(c=>c.status!=='archived').length}</strong><span>کتاب فعال</span></article><article class="neo-card stat-card"><strong>${special}</strong><span>ویژه</span></article><article class="neo-card stat-card"><strong>${published}</strong><span>منتشرشده</span></article><article class="neo-card stat-card"><strong>${drafts}</strong><span>پیش‌نویس</span></article>`;const items=[...v.errors.map(x=>['خطا',x,'broken']),...v.warnings.map(x=>['هشدار',x,''])];if(missing)items.unshift(['هشدار',`${missing} منبع منتشرشده بدون دسترسی وجود دارد.`,'']);$('health').innerHTML=items.length?items.slice(0,30).map(([a,b,cls])=>`<div class="health-item"><span>${GL.esc(b)}</span><strong class="status-badge ${cls}">${a}</strong></div>`).join(''):'<div class="health-item"><span>مشکل ساختاری مهمی پیدا نشد.</span><strong class="status-badge ok">سالم</strong></div>'}

@@ -20,8 +20,10 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMo
  const browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
  try{
  for(const width of [320,390,1440]){
-   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),p=await context.newPage(),errors=[];
-   p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>void d.accept());
+   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:width===320?'reduce':'no-preference',hasTouch:width<600}),p=await context.newPage(),errors=[];
+   p.on('pageerror',e=>errors.push(e.message));
+   let keepChanges=false,confirmationCount=0;
+   p.on('dialog',d=>{confirmationCount++;return keepChanges?d.dismiss():d.accept();});
    await context.route('**/*',async r=>{
     const url=new URL(r.request().url());if(url.origin!==origin)return r.abort();
     if(url.pathname==='/assets/backend.js')return r.fulfill({contentType:'text/javascript',body:backend});
@@ -35,7 +37,27 @@ window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'}),isCloudMo
    const pick=async kind=>{await p.locator('#newMediaType').selectOption(kind);await p.locator('#addMedia').click();await form.waitFor();};
    const field=(i,name)=>episode.nth(i).getByLabel(name,{exact:true});
    const link='https://example.test/first.mp4';
-   await pick('Series');await title.fill('سریال آزمایشی');
+   await pick('Series');
+   const dialog=p.getByRole('dialog',{name:'منبع جدید'}), close=dialog.getByRole('button',{name:'بستن'}), heading=dialog.getByRole('heading',{name:'منبع جدید'});
+   const active=locator=>locator.evaluate(n=>document.activeElement===n);
+   assert.equal(await active(heading),true,'heading is focused without opening the keyboard');
+   assert.equal(await p.locator('.admin-editor').evaluate(n=>n.scrollTop),0);
+   assert.equal(await p.locator('main').evaluate(n=>n.inert),true);
+   assert.equal(await p.locator('.admin-editor').evaluate(n=>getComputedStyle(n).animationName),width===320?'none':'admin-editor-enter');
+   assert.deepEqual(await close.evaluate(n=>[n.offsetWidth,n.offsetHeight]),[44,44]);
+   await p.keyboard.press('Tab');assert.equal(await active(close),true);
+   await p.keyboard.press('Shift+Tab');assert.equal(await active(form.locator('#cancelEdit')),true);
+   await p.keyboard.press('Tab');assert.equal(await active(close),true);
+   await title.fill('پیش‌نویس آزمایشی');
+   keepChanges=true;await p.keyboard.press('Escape');
+   assert.equal(confirmationCount,1);assert.equal(await dialog.isVisible(),true);
+   assert.equal(await title.inputValue(),'پیش‌نویس آزمایشی');
+   keepChanges=false;await p.keyboard.press('Escape');
+   assert.equal(confirmationCount,2);await dialog.waitFor({state:'hidden'});
+   assert.equal(await active(p.locator('#addMedia')),true,'focus returns to the opener');
+   assert.equal(await p.locator('main').evaluate(n=>n.inert),false);
+   await pick('Series');assert.equal(await p.locator('.admin-editor').evaluate(n=>n.scrollTop),0);
+   await title.fill('سریال آزمایشی');
    await p.locator('#addMediaEpisode').click();
    assert.equal(await p.evaluate(()=>document.activeElement?.labels?.[0]?.textContent),'عنوان قسمت');
    await field(0,'عنوان قسمت').fill('عنوان نخست');
