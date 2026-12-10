@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lexipfad | تمرین مدیریت</title>
+<link rel="stylesheet" href="/native-staff.css">
+<script src="/native-staff.js" defer></script>
+</head>
+<body><main>
+<header><p class="brand">Lexipfad</p><h1>مدیریت انتشار</h1><p class="sample">محیط آزمایشی · فقط حساب و متن ساختگی</p></header>
+<p id="notice" role="status" aria-atomic="true"></p>
+<section class="card" id="login-pane" aria-labelledby="login-title" hidden>
+<h2 id="login-title" tabindex="-1">ورود مدیر</h2>
+<form id="login">
+<label for="email">ایمیل</label><input id="email" type="email" autocomplete="username" dir="ltr" maxlength="254" required>
+<label for="password">گذرواژه</label><input id="password" type="password" autocomplete="current-password" maxlength="512" dir="ltr" required>
+<label for="otp">کد شش‌رقمی برنامهٔ تأیید</label><input id="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" dir="ltr" required>
+<button id="signin">ورود</button>
+</form>
+</section>
+<section class="card" id="desk" aria-labelledby="desk-title" hidden>
+<div class="split"><h2 id="desk-title" tabindex="-1">میز انتشار متن</h2><button class="secondary" id="signout" type="button">خروج</button></div>
+<p id="state" aria-live="polite"></p>
+<form id="editor">
+<label for="slug">شناسهٔ متن</label><input id="slug" type="text" dir="ltr" pattern="[a-z0-9][a-z0-9\-]{0,79}" maxlength="80" required aria-describedby="slug-help">
+<small id="slug-help">حروف کوچک لاتین، عدد و خط تیره</small>
+<div class="actions"><button id="load" class="secondary" type="button">بارگیری متن</button><button class="secondary" id="new" type="button">متن جدید</button></div>
+<label for="title">عنوان</label><input id="title" dir="auto" maxlength="160" required>
+<label for="body">متن ساده</label><textarea id="body" dir="auto" rows="5" maxlength="1500" required></textarea>
+<label for="visibility">سطح دسترسی</label><select id="visibility"><option value="premium">ویژه</option><option value="free">حساب رایگان</option><option value="public">عمومی</option></select>
+<div class="actions"><button id="save">ذخیرهٔ پیش‌نویس</button><button id="publish" type="button" class="secondary" hidden>انتشار</button><button id="archive" type="button" class="secondary" hidden>آرشیو</button></div>
+</form></section></main></body></html>

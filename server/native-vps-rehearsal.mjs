@@ -2,6 +2,7 @@ import http from 'node:http';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {nativeStaffAuth} from './native-staff-auth.mjs';
+import {contentSessionDigest} from './native-content-access.mjs';
 import {nativeReadingWorkflow} from './native-reading-workflow.mjs';
 import {nativePrivateDownloads} from './native-private-downloads.mjs';
 import {createNativeAuthRehearsal} from './native-auth-rehearsal.mjs';
@@ -52,7 +53,8 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       const isDownload=target.startsWith('/api/native/downloads/');
       const isWorkflow=target.startsWith('/api/native/admin/readings/');
       const isStaffLogin=target==='/api/native-staff-auth/login';
-      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!allowedPaths.has(target))return await respond(notFound());
+      const isStaffSession=target==='/api/native-staff-auth/session';
+      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!isStaffSession&&!allowedPaths.has(target))return await respond(notFound());
       const expected=isWorkflow&&req.method==='POST'?'POST':isAuth||isStaffLogin||target==='/api/native/membership/trial'?'POST':'GET';
       if(req.method!==expected)return await respond(json(405,{status:'method_not_allowed'},{Allow:expected}));
       if(expected==='POST'&&req.headers.origin!==origin)return await respond(json(403,{status:'forbidden'}));
@@ -68,6 +70,15 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         if(staffLogin)await db.query('SELECT staff_mfa_at FROM lex_identity.sessions LIMIT 0');
         if(downloads)await db.query('SELECT 1 FROM lex_catalog.downloads LIMIT 0');
         return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
+      }
+      if(isStaffSession){
+        if(!staffLogin)return await respond(notFound());
+        const {rows}=await db.query(
+          `SELECT 1 FROM lex_identity.sessions s JOIN lex_identity.accounts a
+            ON a.id=s.account_id AND a.session_epoch=s.account_epoch
+           WHERE s.token_digest=$1::bytea AND s.staff_mfa_at IS NOT NULL
+             AND s.expires_at>statement_timestamp() AND a.enabled AND a.role='admin'`,[contentSessionDigest(request)]);
+        return await respond(json(rows.length?200:401,{status:rows.length?'signed_in':'unauthenticated'},{Vary:'Cookie'}));
       }
       if(isStaffLogin){
         if(!staffLogin)return await respond(notFound());
