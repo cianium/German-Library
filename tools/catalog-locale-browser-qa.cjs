@@ -55,12 +55,12 @@ const routes=[
   }
   await goto('/index.html');
   assert.match(await p.title(),/Lexipfad/);
-  assert.equal(await p.locator('#levelGrid a').count(),5);
+  assert.deepEqual(await p.locator('#levelGrid a .level-code').allTextContents(),['A1','A2','B1','B2','C1','C2']);
   await p.evaluate(()=>{window.lexQAUser={id:'11111111-1111-4111-8111-111111111111'};document.dispatchEvent(new CustomEvent('gl:auth-changed'));});
   await p.getByRole('heading',{name:l('Mein Lernbereich','فضای یادگیری من')}).waitFor();
   assert.equal(await p.locator('#learnerNextLink').textContent(),l('Zur Bibliothek','رفتن به کتابخانه'));
   await goto('/books.html');
-  assert.equal(await p.locator('#bookSearch').getAttribute('placeholder'),l('Titel, Beschreibung oder Verlag','عنوان، توضیحات یا ناشر'));
+  assert.equal(await p.locator('#bookSearch').getAttribute('placeholder'),l('Titel, Text oder Verlag','عنوان، توضیحات یا ناشر'));
   assert.ok(await p.getByRole('link',{name:l('Buch ansehen','مشاهده کتاب')}).count());
   await p.locator('#bookSearch').fill('zzzz-no-title');
   await p.getByRole('heading',{name:l('Keine Bücher gefunden','کتابی یافت نشد')}).waitFor();

@@ -11,7 +11,7 @@ const dummySalt = randomBytes(16);
 const dummyHash = randomBytes(keyLength);
 const format = /^scrypt-v1\$([a-f0-9]{32})\$([a-f0-9]{64})$/;
 
-function canonicalEmail(value) {
+export function canonicalEmail(value) {
   if (typeof value !== 'string' || value.length > 260) return null;
   const email = value.trim().toLowerCase();
   const local = email.split('@')[0];
@@ -36,6 +36,13 @@ async function hashWithinBudget(password, salt) {
   }
 }
 
+export async function learnerPasswordDigest(password) {
+  if (!validPassword(password)) return null;
+  const salt = randomBytes(16);
+  const hash = await hashWithinBudget(password, salt);
+  return ['scrypt-v1', salt.toString('hex'), hash.toString('hex')].join('$');
+}
+
 // Internal only: do not expose until proof of email ownership, rate limits and
 // secure cookie handling are wired. Staff cannot use this password-only flow.
 export function nativeLearnerAuth(db) {
@@ -43,13 +50,13 @@ export function nativeLearnerAuth(db) {
   return {
     async registerWithVerifiedEmail(emailFromTrustedVerification, password) {
       const email = canonicalEmail(emailFromTrustedVerification);
-      if (!email || !validPassword(password)) return null;
-      const salt = randomBytes(16);
-      const hash = await hashWithinBudget(password, salt);
+      if (!email) return null;
+      const passwordDigest = await learnerPasswordDigest(password);
+      if (!passwordDigest) return null;
       const { rows } = await db.query(
         `INSERT INTO lex_identity.accounts (verified_email, password_digest, role)
          VALUES ($1, $2, 'learner') ON CONFLICT (verified_email) DO NOTHING RETURNING id`,
-        [email, `scrypt-v1${'$'}${salt.toString('hex')}${'$'}${hash.toString('hex')}`]);
+        [email, passwordDigest]);
       return rows[0] ?? null;
     },
     async signIn(emailInput, password) {
