@@ -1,0 +1,76 @@
+import http from 'node:http';
+import {createNativeAuthRehearsal} from './native-auth-rehearsal.mjs';
+import {nativeSessions} from './native-sessions.mjs';
+import {nativeMembership} from './native-membership.mjs';
+import {nativeProtectedReadings} from './native-protected-readings.mjs';
+
+const origin='https://native-rehearsal.example.invalid';
+const prefix='__Host-lexipfad_session=';
+const json=(status,data,extra={})=>new Response(JSON.stringify(data),{status,headers:{
+  'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',
+  'X-Content-Type-Options':'nosniff',...extra
+}});
+const notFound=()=>json(404,{status:'not_found'});
+const allowedPaths=new Set(['/health','/api/native/membership','/api/native/membership/trial']);
+async function readBody(req){
+  let bytes=0;
+  const chunks=[];
+  for await(const chunk of req.iterator({destroyOnReturn:false})){
+    bytes+=chunk.length;
+    if(bytes>4096){req.resume();return null;}
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+async function send(res,response){
+  for(const [key,value] of response.headers)res.setHeader(key,value);
+  res.statusCode=response.status;
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+// No command-line startup, external host binding or live delivery. This is
+// the independent Node HTTP rehearsal, not a production listener.
+export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture}){
+  const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
+  const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
+  const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
+    const respond=response=>send(res,response);
+    try{
+      const target=req.url||'';
+      if(req.socket.remoteAddress!=='127.0.0.1'||req.headers.host!=='127.0.0.1:'+server.address().port)return await respond(notFound());
+      if(!/^\/[A-Za-z0-9/-]{1,160}$/.test(target)||target.startsWith('//'))return await respond(notFound());
+      const isAuth=target.startsWith('/api/native-auth/'),isReading=target.startsWith('/api/native/readings/');
+      if(!isAuth&&!isReading&&!allowedPaths.has(target))return await respond(notFound());
+      const expected=isAuth||target==='/api/native/membership/trial'?'POST':'GET';
+      if(req.method!==expected)return await respond(json(405,{status:'method_not_allowed'},{Allow:expected}));
+      if(expected==='POST'&&req.headers.origin!==origin)return await respond(json(403,{status:'forbidden'}));
+      const body=expected==='POST'?await readBody(req):undefined;
+      if(body===null)return await respond(json(413,{status:'too_large'},{Connection:'close'}));
+      const request=new Request(origin+target,{method:expected,headers:req.headers,body});
+      if(target==='/health'){
+        // A probe that remains red until required schemas exist.
+        await db.query('SELECT 1 FROM lex_identity.accounts LIMIT 0');
+        await db.query('SELECT trial_started_at FROM lex_billing.access LIMIT 0');
+        await db.query('SELECT 1 FROM lex_catalog.readings LIMIT 0');
+        return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
+      }
+      if(isAuth)return await respond(await auth(request,req.socket.remoteAddress));
+      if(isReading)return await respond(await readings(request));
+      const cookies=(request.headers.get('cookie')||'').split(';').map(part=>part.trim()).filter(part=>part.startsWith(prefix));
+      const account=await sessions.resolve(cookies.length===1?cookies[0].slice(prefix.length):null);
+      if(!account||account.role!=='learner')return await respond(json(401,{status:'login_required'}));
+      if(target==='/api/native/membership/trial'){
+        if(body.length!==0)return await respond(json(400,{status:'invalid'}));
+        return await respond(json(200,await membership.startTrial(account.id)));
+      }
+      return await respond(json(200,await membership.status(account.id)));
+    }catch{
+      if(!res.headersSent)await respond(json(503,{status:'temporarily_unavailable'}));
+      else res.destroy();
+    }
+  });
+  await new Promise((resolve,reject)=>{
+    server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.removeListener('error',reject);resolve();});
+  });
+  return {url:'http://127.0.0.1:'+server.address().port,origin,close:()=>new Promise(resolve=>server.close(resolve))};
+}
