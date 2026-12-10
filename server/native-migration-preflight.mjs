@@ -11,7 +11,8 @@ const expected=new Map([
   ['0008_protected_readings.sql',['lex_catalog','lex_catalog.readings']],
   ['0009_private_downloads.sql',['lex_catalog.downloads']],
   ['0010_reading_workflow.sql',['lex_catalog.readings.revision','lex_catalog.reading_history']],
-  ['0011_staff_mfa.sql',['lex_identity.staff_credentials','lex_identity.staff_login_budget','lex_identity.sessions.staff_mfa_at']]
+  ['0011_staff_mfa.sql',['lex_identity.staff_credentials','lex_identity.staff_login_budget','lex_identity.sessions.staff_mfa_at']],
+  ['0012_blog_snapshots.sql',['lex_blog','lex_blog.articles','lex_blog.routes','lex_blog.revisions','lex_blog.publications']]
 ]);
 const folder=new URL('../backend/native/',import.meta.url);
 
@@ -40,7 +41,7 @@ export async function nativeMigrationPreflight(db,recorded){
     }
     const {rows}=await db.query(
       `WITH ns AS (
-          SELECT oid,nspname FROM pg_catalog.pg_namespace WHERE nspname IN ('lex_identity','lex_billing','lex_catalog')
+          SELECT oid,nspname FROM pg_catalog.pg_namespace WHERE nspname IN ('lex_identity','lex_billing','lex_catalog','lex_blog')
         ), own AS (
           SELECT c.oid, ns.nspname||'.'||c.relname AS key FROM ns
             JOIN pg_catalog.pg_class c ON c.relnamespace=ns.oid WHERE c.relkind IN ('r','p')
