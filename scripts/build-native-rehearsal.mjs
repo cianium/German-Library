@@ -9,7 +9,7 @@ const files=[
   'server/native-learner-recovery.mjs','server/native-membership.mjs',
   'server/native-protected-readings.mjs','server/native-private-downloads.mjs',
   'server/native-content-access.mjs','server/native-migration-preflight.mjs','server/native-reading-workflow.mjs','server/native-sessions.mjs',
-  'server/native-signup-confirmation.mjs','server/native-vps-rehearsal.mjs',
+  'server/native-signup-confirmation.mjs','server/native-staff-auth.mjs','server/native-vps-rehearsal.mjs',
   'tools/native-vps-rehearsal-qa.mjs','docs/NATIVE_REHEARSAL_PACKAGE_FA.md'
 ];
 export async function buildNativeRehearsal(output){
@@ -23,7 +23,7 @@ export async function buildNativeRehearsal(output){
     inputs.push([name,await readFile(src)]);
   }
   const manifest={schemaVersion:1,profile:'native-rehearsal',productionReady:false,capabilities:[
-    'learner-auth-fixture','membership-trial','protected-text','staff-workflow-fixture','private-download-fixture','embedded-database-restore'
+    'learner-auth-fixture','membership-trial','protected-text','staff-mfa-fixture','staff-workflow-fixture','private-download-fixture','embedded-database-restore'
   ],migrations,files:inputs.map(([name,data])=>({path:name,sha256:createHash('sha256').update(data).digest('hex')}))};
   // Refuse to overwrite any existing release, even an empty directory.
   await mkdir(destination);

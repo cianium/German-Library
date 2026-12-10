@@ -1,6 +1,7 @@
 import http from 'node:http';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
+import {nativeStaffAuth} from './native-staff-auth.mjs';
 import {nativeReadingWorkflow} from './native-reading-workflow.mjs';
 import {nativePrivateDownloads} from './native-private-downloads.mjs';
 import {createNativeAuthRehearsal} from './native-auth-rehearsal.mjs';
@@ -35,10 +36,11 @@ async function send(res,response){
 
 // No command-line startup, external host binding or live delivery. This is
 // the independent Node HTTP rehearsal, not a production listener.
-export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot}){
+export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock}){
   const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
   const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
   const workflow=nativeReadingWorkflow(db,origin);
+  const staffLogin=staffMfaKey?nativeStaffAuth(db,staffMfaKey,{now:staffClock}):null;
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     const respond=response=>send(res,response);
@@ -49,8 +51,9 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       const isAuth=target.startsWith('/api/native-auth/'),isReading=target.startsWith('/api/native/readings/');
       const isDownload=target.startsWith('/api/native/downloads/');
       const isWorkflow=target.startsWith('/api/native/admin/readings/');
-      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!allowedPaths.has(target))return await respond(notFound());
-      const expected=isWorkflow&&req.method==='POST'?'POST':isAuth||target==='/api/native/membership/trial'?'POST':'GET';
+      const isStaffLogin=target==='/api/native-staff-auth/login';
+      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!allowedPaths.has(target))return await respond(notFound());
+      const expected=isWorkflow&&req.method==='POST'?'POST':isAuth||isStaffLogin||target==='/api/native/membership/trial'?'POST':'GET';
       if(req.method!==expected)return await respond(json(405,{status:'method_not_allowed'},{Allow:expected}));
       if(expected==='POST'&&req.headers.origin!==origin)return await respond(json(403,{status:'forbidden'}));
       const body=expected==='POST'?await readBody(req):undefined;
@@ -62,8 +65,22 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         await db.query('SELECT trial_started_at FROM lex_billing.access LIMIT 0');
         await db.query('SELECT revision FROM lex_catalog.readings LIMIT 0');
         await db.query('SELECT 1 FROM lex_catalog.reading_history LIMIT 0');
+        if(staffLogin)await db.query('SELECT staff_mfa_at FROM lex_identity.sessions LIMIT 0');
         if(downloads)await db.query('SELECT 1 FROM lex_catalog.downloads LIMIT 0');
         return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
+      }
+      if(isStaffLogin){
+        if(!staffLogin)return await respond(notFound());
+        if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return await respond(json(400,{status:'invalid'}));
+        let input;
+        try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(body));}catch{return await respond(json(400,{status:'invalid'}));}
+        if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['email','password','otp'].includes(k)))
+          return await respond(json(400,{status:'invalid'}));
+        const login=await staffLogin(input);
+        if(!login)return await respond(json(401,{status:'unauthenticated'}));
+        return await respond(json(200,{status:'signed_in'},{
+          'Set-Cookie':`${prefix}${login.token}; Path=/; Max-Age=7200; Secure; HttpOnly; SameSite=Lax`
+        }));
       }
       if(isAuth)return await respond(await auth(request,req.socket.remoteAddress));
       if(isWorkflow)return await respond(await workflow(request));

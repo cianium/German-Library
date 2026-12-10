@@ -11,7 +11,7 @@ const missing=()=>send(404,{status:'not_found'});
 const invalid=()=>send(400,{status:'invalid'});
 const actorSql=`SELECT a.id FROM lex_identity.sessions s
  JOIN lex_identity.accounts a ON a.id=s.account_id AND a.session_epoch=s.account_epoch
- WHERE s.token_digest=$1::bytea AND s.expires_at>statement_timestamp() AND a.enabled AND a.role='admin'`;
+ WHERE s.token_digest=$1::bytea AND s.expires_at>statement_timestamp() AND s.staff_mfa_at IS NOT NULL AND a.enabled AND a.role='admin'`;
 const titleSafe=value=>typeof value==='string'&&value===value.trim()&&[...value].length>=1&&[...value].length<=160&&!/[\x00-\x1f\x7f]/.test(value);
 const bodySafe=value=>typeof value==='string'&&Boolean(value.trim())&&Buffer.byteLength(value)<=3000&&!value.includes('\0');
 const revisionSafe=value=>Number.isSafeInteger(value)&&value>=1&&value<=2147483646;

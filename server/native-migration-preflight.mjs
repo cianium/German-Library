@@ -10,7 +10,8 @@ const expected=new Map([
   ['0007_membership_trial.sql',['lex_billing.access.trial_started_at','lex_billing.access.trial_expires_at']],
   ['0008_protected_readings.sql',['lex_catalog','lex_catalog.readings']],
   ['0009_private_downloads.sql',['lex_catalog.downloads']],
-  ['0010_reading_workflow.sql',['lex_catalog.readings.revision','lex_catalog.reading_history']]
+  ['0010_reading_workflow.sql',['lex_catalog.readings.revision','lex_catalog.reading_history']],
+  ['0011_staff_mfa.sql',['lex_identity.staff_credentials','lex_identity.staff_login_budget','lex_identity.sessions.staff_mfa_at']]
 ]);
 const folder=new URL('../backend/native/',import.meta.url);
 

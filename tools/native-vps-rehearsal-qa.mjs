@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {learnerPasswordDigest} from '../server/native-learner-auth.mjs';
+import {sealStaffTotp,staffTotpAt} from '../server/native-staff-auth.mjs';
 import {copyFile,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,10 +13,12 @@ const require=createRequire(import.meta.url);
 const {PGlite}=require(process.env.LEX_FIXTURE_PGLITE_MODULE||'@electric-sql/pglite');
 let db=new PGlite('memory://'),app;
 const deliveries=[],recoveries=[];
+const staffMfaKey=randomBytes(32),adminSeed=randomBytes(20);
+let staffTime=1_800_000_000_000;const staffClock=()=>staffTime;
 const tmp=await mkdtemp(path.join(os.tmpdir(),'lex-vps-storage-'));
 let storageRoot=path.join(tmp,'storage');
 await mkdir(storageRoot,{mode:0o700});
-const start=async()=>{app=await startNativeVpsRehearsal({db,storageRoot,deliverFixture:item=>deliveries.push(item),deliverRecoveryFixture:item=>recoveries.push(item)});};
+const start=async()=>{app=await startNativeVpsRehearsal({db,storageRoot,staffMfaKey,staffClock,deliverFixture:item=>deliveries.push(item),deliverRecoveryFixture:item=>recoveries.push(item)});};
 let cookie='';
 async function call(path,status,{data,method=data===undefined?'GET':'POST',origin=app.origin,auth=true}={}){
   const response=await fetch(app.url+path,{method,headers:{
@@ -85,6 +90,22 @@ try{
     await call(adminPath,404,{data:draft});
   }
   await actAs('admin');
+  await call(adminPath,404,{data:draft});
+  const staff=managerRows.find(x=>x.role==='admin'),staffEmail='admin@local.example.invalid',staffPass='synthetic admin passphrase';
+  assert.equal(staffTotpAt(Buffer.from('12345678901234567890'),1),'287082');
+  await db.query("INSERT INTO lex_identity.staff_credentials(account_id,email,password_digest,totp_ciphertext) VALUES ($1,$2,$3,$4)",
+    [staff.id,staffEmail,await learnerPasswordDigest(staffPass),sealStaffTotp(adminSeed,staffMfaKey,staff.id)]);
+  const staffRoute='/api/native-staff-auth/login',step=Math.floor(staffClock()/30000);
+  const otp=staffTotpAt(adminSeed,step),badOtp=otp==='123456'?'234567':'123456';
+  const staffInput={email:staffEmail,password:staffPass,otp};
+  await call('/api/native-auth/login',401,{data:{email:staffEmail,password:staffPass}});
+  await call(staffRoute,401,{data:{...staffInput,otp:badOtp}});
+  await call(staffRoute,401,{data:{...staffInput,password:'wrong passphrase value'}});
+  await call(staffRoute,200,{data:staffInput});
+  const adminCookie=cookie;
+  await call(staffRoute,401,{data:staffInput});
+  assert.equal(cookie,adminCookie);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM lex_identity.sessions WHERE staff_mfa_at IS NOT NULL AND expires_at-created_at=interval '2 hours'")).rows[0].n,1);
   assert.equal((await call(adminPath,201,{data:draft})).reading.publication,'draft');
   assert.equal((await call(adminPath,200)).reading.body,draft.body);
   await call(publicPath,404,{auth:false});
@@ -103,6 +124,10 @@ try{
   await call(publicPath,404,{auth:false});
   assert.deepEqual((await db.query("SELECT revision,operation FROM lex_catalog.reading_history WHERE reading_slug='staff-fixture' ORDER BY revision")).rows,
     [{revision:1,operation:'draft'},{revision:2,operation:'edit'},{revision:3,operation:'publish'},{revision:4,operation:'archive'}]);
+  await db.query("UPDATE lex_identity.staff_credentials SET attempts=6,budget_window=floor(extract(epoch from statement_timestamp())/600)::bigint");
+  staffTime+=30000;
+  // A fresh time-step credential does not override the durable attempt budget.
+  await call(staffRoute,401,{data:{...staffInput,otp:staffTotpAt(adminSeed,step+1)}});
   await db.query("UPDATE lex_identity.accounts SET role='learner' WHERE role='admin'");
   await call(adminPath,404);
   cookie='';
@@ -167,7 +192,7 @@ try{
   await call(reading,404);
   await download(file,404);
   await download(file,404);
-  console.log('Native VPS HTTP rehearsal PASS: schema readiness, registration, recovery, trial, staff publication/audit, protected reading/download, logout and PGlite restore. No cloud services.');
+  console.log('Native VPS HTTP rehearsal PASS: schema readiness, registration, recovery, trial, staff MFA and publication/audit, protected reading/download, logout and PGlite restore. No cloud services.');
 }finally{
   await app?.close();
   await db.close();

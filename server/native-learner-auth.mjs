@@ -43,6 +43,14 @@ export async function learnerPasswordDigest(password) {
   return ['scrypt-v1', salt.toString('hex'), hash.toString('hex')].join('$');
 }
 
+// Common password verifier and work budget for both isolated sign-in paths.
+export async function verifyNativePassword(password,encoded){
+  if(!validPassword(password))return false;
+  const record=typeof encoded==='string' ? encoded.match(format) : null;
+  const computed=await hashWithinBudget(password,record ? Buffer.from(record[1],'hex') : dummySalt);
+  return Boolean(timingSafeEqual(computed,record ? Buffer.from(record[2],'hex') : dummyHash)&&record);
+}
+
 // Internal only: do not expose until proof of email ownership, rate limits and
 // secure cookie handling are wired. Staff cannot use this password-only flow.
 export function nativeLearnerAuth(db) {
@@ -66,10 +74,7 @@ export function nativeLearnerAuth(db) {
         `SELECT id, session_epoch, password_digest FROM lex_identity.accounts
          WHERE verified_email = $1 AND enabled AND role = 'learner'`, [email]);
       const row = rows[0];
-      const record = row?.password_digest?.match(format);
-      const computed = await hashWithinBudget(password, record ? Buffer.from(record[1], 'hex') : dummySalt);
-      const matches = timingSafeEqual(computed, record ? Buffer.from(record[2], 'hex') : dummyHash);
-      if (!record || !matches) return null;
+      if(!await verifyNativePassword(password,row?.password_digest)||!row)return null;
       return sessions.issueAfterVerification(row.id, row.session_epoch);
     }
   };
