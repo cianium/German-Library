@@ -3,6 +3,7 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {nativeStaffAuth} from './native-staff-auth.mjs';
 import {contentSessionDigest} from './native-content-access.mjs';
+import {nativeBlogReview} from './native-blog-review.mjs';
 import {nativeBlogPublic} from './native-blog-public.mjs';
 import {nativeReadingWorkflow} from './native-reading-workflow.mjs';
 import {nativePrivateDownloads} from './native-private-downloads.mjs';
@@ -41,7 +42,7 @@ async function send(res,response){
 export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock}){
   const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
   const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
-  const workflow=nativeReadingWorkflow(db,origin),blog=nativeBlogPublic(db);
+  const workflow=nativeReadingWorkflow(db,origin),blog=nativeBlogPublic(db),blogReview=nativeBlogReview(db,origin);
   const staffLogin=staffMfaKey?nativeStaffAuth(db,staffMfaKey,{now:staffClock}):null;
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
@@ -56,8 +57,9 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       const isStaffLogin=target==='/api/native-staff-auth/login';
       const isStaffSession=target==='/api/native-staff-auth/session';
       const isBlog=target.startsWith('/api/native/blog/');
-      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!isStaffSession&&!isBlog&&!allowedPaths.has(target))return await respond(notFound());
-      const expected=isWorkflow&&req.method==='POST'?'POST':isAuth||isStaffLogin||target==='/api/native/membership/trial'?'POST':'GET';
+      const isBlogReview=target.startsWith('/api/native/admin/blog-review/');
+      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!isStaffSession&&!isBlog&&!isBlogReview&&!allowedPaths.has(target))return await respond(notFound());
+      const expected=(isWorkflow||isBlogReview)&&req.method==='POST'?'POST':isAuth||isStaffLogin||target==='/api/native/membership/trial'?'POST':'GET';
       if(req.method!==expected)return await respond(json(405,{status:'method_not_allowed'},{Allow:expected}));
       if(expected==='POST'&&req.headers.origin!==origin)return await respond(json(403,{status:'forbidden'}));
       const body=expected==='POST'?await readBody(req):undefined;
@@ -70,6 +72,7 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         await db.query('SELECT revision FROM lex_catalog.readings LIMIT 0');
         await db.query('SELECT 1 FROM lex_catalog.reading_history LIMIT 0');
         await db.query('SELECT 1 FROM lex_blog.publications LIMIT 0');
+        await db.query('SELECT 1 FROM lex_blog.review_audit LIMIT 0');
         if(staffLogin)await db.query('SELECT staff_mfa_at FROM lex_identity.sessions LIMIT 0');
         if(downloads)await db.query('SELECT 1 FROM lex_catalog.downloads LIMIT 0');
         return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
@@ -100,6 +103,7 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       if(isWorkflow)return await respond(await workflow(request));
       if(isReading)return await respond(await readings(request));
       if(isBlog)return await respond(await blog(request));
+      if(isBlogReview)return await respond(await blogReview(request));
       if(isDownload)return await respond(downloads?await downloads(request):notFound());
       const cookies=(request.headers.get('cookie')||'').split(';').map(part=>part.trim()).filter(part=>part.startsWith(prefix));
       const account=await sessions.resolve(cookies.length===1?cookies[0].slice(prefix.length):null);

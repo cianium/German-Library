@@ -37,6 +37,8 @@ try{
   assert.match(blog,/Native blog snapshot HTTP PASS/);
   const coach=execFileSync(process.execPath,['tools/native-coach-allowance-qa.mjs'],{cwd:a,env,encoding:'utf8'});
   assert.match(coach,/Native coach allowance PASS/);
+  const review=execFileSync(process.execPath,['tools/native-blog-review-qa.mjs'],{cwd:a,env,encoding:'utf8'});
+  assert.match(review,/Native blog review HTTP PASS/);
   console.log('Independent native package PASS: deterministic manifest, no overwrite or legacy artifacts, isolated startup and restore.');
 }finally{
   await rm(tmp,{recursive:true,force:true});

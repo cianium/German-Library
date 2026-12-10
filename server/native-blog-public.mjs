@@ -24,7 +24,7 @@ export function nativeBlogPublic(db){
           WHERE route.slug=$1 AND a.archived_at IS NULL AND p.cancelled_at IS NULL
             AND p.visible_from<=statement_timestamp()
         ), latest AS (
-          SELECT * FROM visible ORDER BY visible_from DESC,revision DESC LIMIT 1
+          SELECT * FROM visible ORDER BY revision DESC,visible_from DESC LIMIT 1
         )
         SELECT slug,title,body_text,locale,category,author_name,revision,
                (SELECT min(visible_from) FROM visible WHERE visibility='public') AS first_published_at
