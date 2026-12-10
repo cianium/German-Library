@@ -1,6 +1,7 @@
 """Offline mocked UI browser checks. Does not validate Supabase RLS or live uploads."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+import base64
 import re
 import shutil
 import os
@@ -22,11 +23,17 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={'width':390,'height':844});page.set_default_timeout(3500)
     page.on('pageerror',lambda error:errors.append(str(error)))
     page.route('https://**/*',lambda route:route.abort())
+    image_calls=[]
+    pixel=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=')
+    def cover_image(route):
+        image_calls.append(route.request.all_headers().get('referer'))
+        route.fulfill(status=200,content_type='image/png',body=pixel)
+    page.route('https://cover.example.invalid/preview.png',cover_image)
     page.set_content(html('article-studio.html'),wait_until='domcontentloaded')
     page.add_script_tag(content="const NativeURL=window.URL;window.URL=class extends NativeURL{constructor(input,base){super(input,base==='null'?'https://local.example/':base)}}")
     page.add_script_tag(content='''
-window.GL={boot:fn=>Promise.resolve().then(fn)};window.articleScope=[];
-window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.example',user_metadata:{full_name:'آزمایشگر'}},role:'author'}),requireStaff:async()=>({allowed:true}),getClient:()=>({from:(table)=>({insert(){return this},single(){return Promise.resolve({error:{message:"Fixture save disabled"}})},select(){return this},eq(key,value){if(table==='articles')window.articleScope.push([key,value]);return this},order(){return this},limit(){return this},then(resolve){let data=table==='courses'?[{id:'b1-demo',title:'Netzwerk B1',level_code:'B1',status:'published'}]:table==='resources'?[{id:'grammar-demo',title:'Grammatik B1',level_code:'B1',status:'published'}]:table==='published_articles'?[{slug:'b1-guide',title:'Wortstellung B1'}]:[];return Promise.resolve({data,error:null}).then(resolve)}})})};
+window.GL={boot:fn=>Promise.resolve().then(fn)};window.articleScope=[];window.reviewWrites=[];
+window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.example',user_metadata:{full_name:'آزمایشگر'}},role:'author'}),requireStaff:async()=>({allowed:true}),getClient:()=>({from:(table)=>({insert(value){this.value=value;return this},single(){if(this.value?.status==='in_review'){window.reviewWrites.push(this.value.status);return Promise.resolve({data:{...this.value,id:'article-fixture',revision:1},error:null})}return Promise.resolve({error:{message:"Fixture save disabled"}})},select(){return this},eq(key,value){if(table==='articles')window.articleScope.push([key,value]);return this},order(){return this},limit(){return this},then(resolve){let data=table==='courses'?[{id:'b1-demo',title:'Netzwerk B1',level_code:'B1',status:'published'}]:table==='resources'?[{id:'grammar-demo',title:'Grammatik B1',level_code:'B1',status:'published'}]:table==='published_articles'?[{slug:'b1-guide',title:'Wortstellung B1'}]:[];return Promise.resolve({data,error:null}).then(resolve)}})})};
 ''')
     page.add_script_tag(content=(ROOT/'assets/article-studio.js').read_text())
     page.locator('#newArticle').wait_for()
@@ -127,6 +134,33 @@ window.GLBackend={refreshAuth:async()=>({user:{id:'writer-1',email:'writer@demo.
     page.locator('#studioTabWrite').click()
     assert page.locator('.studio-top-actions').is_visible()
     page.screenshot(path=str(OUT/'GL-vnext-article-studio.png'),full_page=True)
+    page.set_viewport_size({'width':320,'height':844})
+    page.locator('#studioTabPublish').click()
+    cover=page.locator('[data-cover-for=coverUrl]')
+    cover_input=page.locator('#coverUrl')
+    cover_input.fill('https://cover.example.invalid/preview.png')
+    assert image_calls==[] and cover.locator('img').count()==0
+    cover.get_by_role('button',name='پیش‌نمایش کاور اصلی').click()
+    cover.locator('.studio-cover-photo').wait_for()
+    assert image_calls==[None]
+    assert cover.locator('img').evaluate('img=>img.naturalWidth===1')
+    cover_input.fill('http://cover.example.invalid/preview.png')
+    assert cover.locator('img').count()==0 and cover.locator('button').is_disabled()
+    assert image_calls==[None]
+    cover_input.fill('https://cover.example.invalid/missing.png')
+    cover.locator('button').click()
+    cover.get_by_role('status').get_by_text('تصویر باز نشد.',exact=False).wait_for()
+    page.locator('#studioTabWrite').click()
+    action=page.locator('#submitFromWriting')
+    assert action.is_visible() and action.bounding_box()['height']>=44
+    assert page.locator('#submitForReview').is_hidden()
+    assert page.locator('#publishArticle').is_hidden()
+    action.focus()
+    page.keyboard.press('Enter')
+    page.wait_for_function("reviewWrites.length===1 && document.getElementById('submitFromWriting').hidden")
+    assert page.evaluate('reviewWrites')==['in_review']
+    assert page.evaluate("document.activeElement.id==='saveState'")
+    assert page.locator('#submitForReview').is_hidden()
     browser.close()
 assert not errors,errors
-print('Article Studio mobile QA PASS: 3-column table, image caption + edit, internal link + unlink, outline, SEO counters and explicit copying, custom slug, 320/390/768/1024 viewport, no JavaScript errors')
+print('Article Studio mobile QA PASS: 3-column table, image caption + edit, internal link + unlink, outline, explicit no-referrer cover previews, keyboard submission, SEO counters and explicit copying, custom slug, 320/390/768/1024 viewport, no JavaScript errors')
