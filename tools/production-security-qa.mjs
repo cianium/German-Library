@@ -71,7 +71,7 @@ console.log('Production security QA PASS: supply chain, CSP, API methods/request
 
 // Verify public-data transport with a local fetch spy; no requests leave this process.
 const {fetchPublicData}=await import('../server/public-data.js');
-const fixtureEnv={SUPABASE_URL:'https://fixture.supabase.co/',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_localfixture'};
+const fixtureEnv={SUPABASE_URL:'https://fixture.supabase.co/',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_localfixture',SITE_URL:'https://lexipfad.example.invalid'};
 const fetchCalls=[];
 const request=async (...args)=>{fetchCalls.push(args);return {ok:true}};
 await fetchPublicData('published_articles?select=id&limit=1',{env:fixtureEnv,request});
@@ -85,7 +85,7 @@ for(const env of [
 ])await assert.rejects(fetchPublicData('published_articles?select=id',{env,request}),/not configured/);
 assert.equal(fetchCalls.length,1,'invalid production config must not make any upstream request');
 
-const previousEnv={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};
+const previousEnv=Object.fromEntries(Object.keys(fixtureEnv).map(name=>[name,process.env[name]]));
 const previousFetch=globalThis.fetch;
 try{
  Object.assign(process.env,fixtureEnv);
