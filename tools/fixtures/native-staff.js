@@ -1,6 +1,6 @@
 (() => {
   const $=id=>document.getElementById(id);
-  const fields=['slug','title','body','visibility'];
+  const fields=['slug','title','body','visibility','category'];
   const route=()=>'/api/native/admin/readings/'+$('slug').value.trim();
   const tell=(text='')=>{$('notice').textContent=text;};
   let row=null,busy=false,dirty=false;
@@ -14,7 +14,7 @@
   function draw(){
     const fixed=Boolean(row),locked=fixed&&row.publication!=='draft';
     $('slug').readOnly=fixed;
-    for(const id of ['title','body','visibility'])$(id).disabled=locked;
+    for(const id of ['title','body','visibility','category'])$(id).disabled=locked;
     $('save').hidden=locked;$('publish').hidden=!fixed||locked;$('publish').disabled=dirty;
     $('archive').hidden=row?.publication!=='published';
     $('book-upload').hidden=!intake||!fixed||locked||row?.has_pdf;
@@ -83,7 +83,7 @@
   $('editor').onsubmit=event=>{
     event.preventDefault();
     void run($('desk'),async()=>{
-      const body={operation:row?'edit':'draft',title:$('title').value.trim(),body:$('body').value,visibility:$('visibility').value};
+      const body={operation:row?'edit':'draft',title:$('title').value.trim(),body:$('body').value,visibility:$('visibility').value,category:$('category').value};
       if(row)body.revision=row.revision;
       const answer=await request(route(),body);
       if(!answer.ok){await showError(answer);return;}

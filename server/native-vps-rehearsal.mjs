@@ -104,6 +104,7 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         }
         if(downloads)await db.query('SELECT 1 FROM lex_catalog.downloads LIMIT 0');
         if(intake)await db.query('SELECT registered_sha256 FROM lex_catalog.downloads LIMIT 0');
+        if(catalog)await db.query('SELECT category FROM lex_catalog.readings LIMIT 0');
         return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
       }
       if(isStaffSession){

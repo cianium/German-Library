@@ -7,3 +7,5 @@
 .native-library-grid > li { display: grid; gap: .5rem; align-content: start; overflow-wrap: anywhere; }
 .native-reading p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .native-library [hidden] { display: none !important; }
+.native-library-category { max-inline-size: 24rem; }
+.native-library-category select { min-block-size: 44px; }

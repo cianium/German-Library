@@ -1,5 +1,7 @@
 import {contentSessionDigest} from './native-content-access.mjs';
 
+import {isNativeReadingCategory} from './native-reading-categories.mjs';
+
 const route='/api/native/admin/readings/';
 const slugPattern=/^[a-z0-9][a-z0-9-]{0,79}$/;
 const modes=new Set(['public','free','premium']);
@@ -30,7 +32,7 @@ export function nativeReadingWorkflow(db,origin){
     try{
       if(request.method==='GET'){
         const {rows}=await db.query(
-          `SELECT item.slug,item.title,item.body,item.visibility,item.publication,item.revision,
+          `SELECT item.slug,item.title,item.body,item.visibility,item.publication,item.revision,item.category,
              EXISTS(SELECT 1 FROM lex_catalog.downloads d WHERE d.reading_slug=item.slug AND d.format='pdf') AS has_pdf
            FROM lex_catalog.readings item WHERE item.slug=$2 AND EXISTS(${actorSql})`,[digest,slug]);
         return rows[0]?send(200,{reading:rows[0]}):missing();
@@ -41,18 +43,19 @@ export function nativeReadingWorkflow(db,origin){
       let object;
       try{object=await request.json();}catch{return invalid();}
       if(!object||typeof object!=='object'||Array.isArray(object))return invalid();
-      const {operation,title,body,visibility,revision}=object;
+      const {operation,title,body,visibility,revision,category}=object;
+      const hasCategory=Object.hasOwn(object,'category');
       let change,params;
       if(operation==='draft'||operation==='edit'){
-        const keys=['operation','title','body','visibility',...(operation==='edit'?['revision']:[])];
-        if(!hasExactly(object,keys)||!titleSafe(title)||!bodySafe(body)||!modes.has(visibility)||
+        const keys=['operation','title','body','visibility',...(hasCategory?['category']:[]),...(operation==='edit'?['revision']:[])];
+        if(!hasExactly(object,keys)||!titleSafe(title)||!bodySafe(body)||!modes.has(visibility)||(hasCategory&&!isNativeReadingCategory(category))||
            (operation==='edit'&&!revisionSafe(revision)))return invalid();
-        params=[digest,slug,operation,title,body,visibility,...(operation==='edit'?[revision]:[])];
+        params=[digest,slug,operation,title,body,visibility,category??null,...(operation==='edit'?[revision]:[])];
         change=operation==='draft'?
-          `INSERT INTO lex_catalog.readings(slug,title,body,visibility)
-           SELECT $2,$4,$5,$6 FROM actor ON CONFLICT (slug) DO NOTHING`:
-          `UPDATE lex_catalog.readings SET title=$4,body=$5,visibility=$6,revision=revision+1
-           WHERE slug=$2 AND publication='draft' AND revision=$7 AND EXISTS(SELECT 1 FROM actor)`;
+          `INSERT INTO lex_catalog.readings(slug,title,body,visibility,category)
+           SELECT $2,$4,$5,$6,COALESCE($7,'uncategorized') FROM actor ON CONFLICT (slug) DO NOTHING`:
+          `UPDATE lex_catalog.readings SET title=$4,body=$5,visibility=$6,category=COALESCE($7,category),revision=revision+1
+           WHERE slug=$2 AND publication='draft' AND revision=$8 AND EXISTS(SELECT 1 FROM actor)`;
       }else if(typeof operation==='string'&&Object.hasOwn(publishOps,operation)){
         if(!hasExactly(object,['operation','revision'])||!revisionSafe(revision))return invalid();
         const [from,to]=publishOps[operation];
@@ -62,7 +65,7 @@ export function nativeReadingWorkflow(db,origin){
       }else return invalid();
       const {rows:[result]}=await db.query(
         `WITH actor AS (${actorSql}),
-         changed AS (${change} RETURNING slug,title,visibility,publication,revision),
+         changed AS (${change} RETURNING slug,title,visibility,publication,revision,category),
          audit AS (
            INSERT INTO lex_catalog.reading_history(reading_slug,revision,operation,actor_id)
            SELECT changed.slug,changed.revision,$3,actor.id FROM changed CROSS JOIN actor

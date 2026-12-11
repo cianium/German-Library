@@ -78,6 +78,7 @@ try{
  assert.equal(await m.locator('#book-upload').isVisible(),false);
  await m.locator('#slug').fill(slug);await m.locator('#title').fill(title);
  await m.locator('#body').fill('متن آزمایشی برای بررسی حقوق دسترسی کتاب');
+ await m.locator('#category').selectOption('graded-reader');
  await m.locator('#save').click();await m.locator('#book-upload').waitFor();
  const auth=(await manager.context.cookies()).find(c=>c.name==='__Host-lexipfad_session').value;
  assert.equal((await upload(endpoint,pdf,{token:auth,origin:'https://other.invalid'})).status,404);
@@ -99,10 +100,16 @@ try{
  assert.equal((await upload(endpoint,pdf,{token:auth})).status,409);
  assert.deepEqual(await readdir(storageRoot),[download.id]);
  assert.doesNotMatch(await (await fetch(app.url+'/api/native/catalog')).text(),new RegExp(slug));
+ assert.doesNotMatch(await (await fetch(app.url+'/api/native/catalog/category/graded-reader')).text(),new RegExp(slug));
  await m.locator('#publish').click();await m.getByText('متن منتشر شد.',{exact:true}).waitFor();
  const guest=await browserView(1440);
  await guest.page.goto(app.origin+'/books.html');
  let card=guest.page.locator('#catalog-list > li').filter({hasText:title});await card.waitFor();
+ const filter=guest.page.locator('#catalog-category');
+ await filter.selectOption('story');await guest.page.getByText('Noch keine Texte.',{exact:true}).waitFor();
+ assert.equal(await card.count(),0);
+ await filter.selectOption('graded-reader');await card.getByText('Buch nach Niveau',{exact:true}).waitFor();
+
  assert.equal(await card.locator('a').count(),0);
  await guest.page.goto(app.origin+'/login.html');
  await guest.page.locator('#email').fill(learnerEmail);await guest.page.locator('#password').fill(password);
@@ -118,6 +125,7 @@ try{
  const result=await downloadEvent;assert.deepEqual(await readFile(await result.path()),pdf);
  await m.reload();await m.locator('#desk').waitFor();await m.locator('#slug').fill(slug);
  m.once('dialog',dialog=>dialog.accept());await m.locator('#load').click();await m.locator('#book-attached').waitFor();
+ assert.equal(await m.locator('#category').inputValue(),'graded-reader');
  m.once('dialog',dialog=>dialog.accept());await m.locator('#archive').click();await m.getByText('متن آرشیو شد.',{exact:true}).waitFor();
  assert.equal((await fetch(app.url+downloadPath,membershipCookie(learnerToken))).status,404);
  assert.doesNotMatch(await (await fetch(app.url+'/api/native/catalog',membershipCookie(learnerToken))).text(),new RegExp(slug));

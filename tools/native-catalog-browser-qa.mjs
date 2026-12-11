@@ -30,6 +30,8 @@ try{
  await db.query(`INSERT INTO lex_catalog.readings (slug,title,visibility,publication,body)
   SELECT 'z-'||i,'Synthetic title '||i,'public','published','Synthetic pagination'
   FROM generate_series(100,122) i`);
+ await db.query("UPDATE lex_catalog.readings SET category='story' WHERE slug LIKE 'z-%' OR slug IN ('a-public','c-premium','d-archive','e-draft')");
+
  const {rows:[learner]}=await db.query("INSERT INTO lex_identity.accounts(verified_email,display_name,password_digest) VALUES ('catalog@example.invalid','Catalog Test',$1) RETURNING id,session_epoch",[await learnerPasswordDigest('catalog synthetic password')]);
  const {token}=await nativeSessions(db).issueAfterVerification(learner.id,learner.session_epoch);
  const {rows:[{id:premiumFile}]}=await db.query("SELECT id FROM lex_catalog.downloads WHERE reading_slug='c-premium'");
@@ -46,9 +48,18 @@ try{
  assert.equal(data.items.length,24);
  assert.deepEqual(data.items.slice(0,3).map(i=>[i.slug,i.accessible,i.downloads.length]),
   [['a-public',true,1],['b-free',false,0],['c-premium',false,0]]);
- assert.deepEqual(Object.keys(data.items[0]),['slug','title','visibility','accessible','downloads']);
+ assert.deepEqual(Object.keys(data.items[0]),['slug','title','visibility','category','accessible','downloads']);
  assert.doesNotMatch(JSON.stringify(data),/Synthetic body|d-archive|e-draft/);
  assert.equal((await (await fetch(app.url+endpoint+'/'+data.next)).json()).items.length,2);
+ const storyPath=endpoint+'/category/story';
+ const stories=await (await fetch(app.url+storyPath)).json();
+ assert.equal(stories.items.length,24);
+ assert.ok(stories.items.every(i=>i.category==='story'&&i.slug!=='d-archive'&&i.slug!=='e-draft'));
+ assert.deepEqual(stories.items.find(i=>i.slug==='c-premium').downloads,[]);
+ const remaining=await (await fetch(app.url+storyPath+'/'+stories.next)).json();
+ assert.deepEqual(remaining.items.map(i=>i.slug),['z-122']);assert.equal(remaining.next,null);
+ assert.equal((await fetch(app.url+endpoint+'/category/not-a-category')).status,404);
+
  assert.equal((await fetch(app.url+'/api/native/downloads/'+premiumFile)).status,404);
  assert.equal((await fetch(app.url+'/api/native/readings/c-premium')).status,404);
  assert.equal((await fetch(app.url+'/api/native/readings/d-archive',{headers:{cookie}})).status,404);

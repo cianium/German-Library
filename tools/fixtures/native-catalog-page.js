@@ -3,7 +3,8 @@
  const $=id=>document.getElementById(id);
  const {t}=window.LexLocale,list=$('catalog-list'),status=$('catalog-status'),more=$('catalog-next');
  const reading=$('catalog-reading'),heading=$('reading-title'),body=$('reading-body');
- let cursor=null, version=0, opened=null, pending=false, loadFailed=false, leaving=false;
+ const category=$('catalog-category');
+ let cursor=null, version=0, feedVersion=0, opened=null, pending=false, loadFailed=false, leaving=false;
  const slugPattern=/^[a-z0-9][a-z0-9-]{0,79}$/;
  const filePattern=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
  async function get(url){
@@ -26,6 +27,9 @@
    if(!slugPattern.test(item.slug))throw Error('Unexpected catalog item.');
    const li=make('li','','neo-card page-card'),title=make('h3',item.title);
    title.dir='auto';li.append(title);
+   const group=[...category.options].find(option=>option.value===item.category);
+   if(group&&group.value!=='uncategorized')li.append(make('p',group.textContent,'muted'));
+
    li.append(make('p',item.visibility==='public'?t('نمونهٔ عمومی','Freie Probe'):
      item.visibility==='free'?t('حساب رایگان','Kostenloses Konto'):t('هدیه یا اشتراک','Geschenk oder Abo')));
    if(!item.accessible){
@@ -64,10 +68,11 @@
    if(pending||leaving)return;
    pending=true;more.disabled=true;
    status.textContent=t('در حال دریافت فهرست…','Liste lädt …');
-   const previousCount=list.children.length;
+   const previousCount=list.children.length,requestVersion=++feedVersion;
    try{
-     const result=await get('/api/native/catalog'+(cursor?'/'+cursor:''));
-     if(leaving)return;
+     const selection=category.value?'/category/'+encodeURIComponent(category.value):'';
+     const result=await get('/api/native/catalog'+selection+(cursor?'/'+cursor:''));
+     if(leaving||requestVersion!==feedVersion)return;
      if(result.next!==null&&!slugPattern.test(result.next))throw Error('Unexpected page.');
      list.append(...result.items.map(card));cursor=result.next;loadFailed=false;
      status.textContent=list.children.length?t(list.children.length+' متن در فهرست',list.children.length+' Texte in der Liste'):t('هنوز متنی منتشر نشده.','Noch keine Texte.');
@@ -75,12 +80,16 @@
        const title=list.children[previousCount].querySelector('h3');title.tabIndex=-1;title.focus();
      }
    }catch{
+     if(requestVersion!==feedVersion||leaving)return;
      loadFailed=true;status.textContent=t('فهرست دریافت نشد. دوباره امتحان کن.','Liste nicht verfügbar. Versuche es noch einmal.');
    }finally{
-     more.textContent=loadFailed?t('تلاش دوباره','Erneut versuchen'):t('نمایش بیشتر','Mehr zeigen');
-     more.hidden=!cursor&&!loadFailed;more.disabled=false;pending=false;
+     if(requestVersion===feedVersion&&!leaving){
+       more.textContent=loadFailed?t('تلاش دوباره','Erneut versuchen'):t('نمایش بیشتر','Mehr zeigen');
+       more.hidden=!cursor&&!loadFailed;more.disabled=false;pending=false;
+     }
    }
  }
+ category.onchange=()=>{feedVersion+=1;close();list.replaceChildren();more.hidden=true;cursor=null;pending=false;void load();};
  more.onclick=load;$('reading-close').onclick=()=>close(true);
  reading.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();close(true);}});
  window.addEventListener('pagehide',()=>{leaving=true;close();list.replaceChildren();});

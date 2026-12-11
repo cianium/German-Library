@@ -16,7 +16,8 @@ const expected=new Map([
   ['0013_coach_allowance.sql',['lex_billing.coach_limits','lex_billing.coach_account_usage','lex_billing.coach_platform_usage']],
   ['0014_blog_review.sql',['lex_blog.review_requests','lex_blog.review_audit']],
   ['0015_learner_phone_otp.sql',['lex_identity.accounts.verified_phone_key','lex_identity.accounts.first_name','lex_identity.accounts.last_name','lex_identity.phone_challenges','lex_identity.phone_request_budgets']],
-  ['0016_book_intake.sql',['lex_catalog.downloads.registered_sha256']]
+  ['0016_book_intake.sql',['lex_catalog.downloads.registered_sha256']],
+  ['0017_reading_categories.sql',['lex_catalog.readings.category']]
 ]);
 const folder=new URL('../backend/native/',import.meta.url);
 

@@ -24,6 +24,17 @@
  </header>
  <section aria-labelledby="catalog-heading">
   <h2 id="catalog-heading" data-fa="متن‌ها">Texte</h2>
+  <div class="field native-library-category">
+   <label for="catalog-category" data-fa="دستهٔ کتاب">Buchart</label>
+   <select id="catalog-category" class="select">
+    <option value="" data-fa="همهٔ دسته‌ها">Alle Bucharten</option>
+    <option value="textbook" data-fa="کتاب درسی">Lehrbuch</option>
+    <option value="graded-reader" data-fa="کتاب سطح‌بندی‌شده">Buch nach Niveau</option>
+    <option value="story" data-fa="داستان و رمان">Geschichte und Roman</option>
+    <option value="reference" data-fa="مرجع و جزوه">Nachschlagen und Lernblatt</option>
+    <option value="uncategorized" data-fa="بدون دسته">Ohne Buchart</option>
+   </select>
+  </div>
   <p id="catalog-status" role="status"></p>
   <ul id="catalog-list" class="native-library-grid"></ul>
   <button class="soft-btn" type="button" id="catalog-next" hidden data-fa="نمایش بیشتر">Mehr zeigen</button>
