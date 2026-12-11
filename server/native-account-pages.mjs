@@ -2,7 +2,7 @@ import {readFile,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 
 // Separate staging asset manifest only. A production dist or a symlink is rejected.
-export async function nativeAccountPages(directory,{phoneEnabled=false,staffEnabled=false}={}){
+export async function nativeAccountPages(directory,{phoneEnabled=false,staffEnabled=false,blogEnabled=false}={}){
  const root=await realpath(directory);
  const manifest=JSON.parse(await readFile(path.join(root,'native-account-profile.json'),'utf8'));
  if(manifest.profile!=='native-account-rehearsal'||manifest.productionReady!==false||!Array.isArray(manifest.paths))throw Error('Expected the staged account bundle.');
@@ -17,6 +17,7 @@ export async function nativeAccountPages(directory,{phoneEnabled=false,staffEnab
  }
  if((files.has('/phone.html')||files.has('/link-phone.html'))&&(!phoneEnabled||!files.has('/assets/native-phone-page.js')))throw Error('Phone preview requires a fixture delivery adapter.');
  if(files.has('/staff.html')&&(!staffEnabled||!files.has('/assets/native-staff.js')||!files.has('/assets/native-staff.css')))throw Error('Book intake preview requires private storage and staff MFA.');
+ if(Boolean(manifest.publicBlog)!==blogEnabled||(blogEnabled&&(!files.has('/assets/word-assist.js')||!files.has('/assets/word-assist.css'))))throw Error('Blog rehearsal requires its matching asset bundle.');
  const controls={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',
    'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
  return target=>{

@@ -39,10 +39,11 @@ function relatedPage(confirm,phone){
  <script src="assets/auth-account.js"></script><script src="assets/native-account-extra.js"></script></html>`;
 }
 
-export async function buildNativeAccountRehearsal(destination,{phone=false,staff=false}={}){
+export async function buildNativeAccountRehearsal(destination,{phone=false,staff=false,blog=false}={}){
  const output=path.resolve(destination);
  const contents=new Map();
- for(const file of learnerAssets){
+ const blogAssets=blog?['assets/word-assist.js','assets/word-assist.css']:[];
+ for(const file of [...learnerAssets,...blogAssets]){
    const source=path.join(root,file);
    if(!(await lstat(source)).isFile())throw Error('Missing staged account file: '+file);
    contents.set(file,await readFile(source));
@@ -86,7 +87,7 @@ export async function buildNativeAccountRehearsal(destination,{phone=false,staff
    await writeFile(file,bytes,{flag:'wx'});
  }
  await writeFile(path.join(output,'native-account-profile.json'),JSON.stringify({
-   profile:'native-account-rehearsal',productionReady:false,paths:[...contents.keys()]
+   profile:'native-account-rehearsal',productionReady:false,paths:[...contents.keys()],...(blog?{publicBlog:true}:{})
  })+'\n',{flag:'wx'});
 }
 

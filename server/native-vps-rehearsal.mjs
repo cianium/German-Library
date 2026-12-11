@@ -8,6 +8,7 @@ import {nativeCatalog} from './native-catalog.mjs';
 import {nativePhoneHttp} from './native-phone-http.mjs';
 import {nativeAccountPages} from './native-account-pages.mjs';
 import {nativeBlogReview} from './native-blog-review.mjs';
+import {nativeBlogPages} from './native-blog-pages.mjs';
 import {nativeBlogPublic} from './native-blog-public.mjs';
 import {nativeReadingWorkflow} from './native-reading-workflow.mjs';
 import {nativePrivateDownloads} from './native-private-downloads.mjs';
@@ -43,7 +44,7 @@ async function send(res,response){
 
 // No command-line startup, external host binding or live delivery. This is
 // the independent Node HTTP rehearsal, not a production listener.
-export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock,accountWebRoot,phoneOtpFixture}){
+export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock,accountWebRoot,phoneOtpFixture,publicBlog=false}){
   const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
   const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
   const workflow=nativeReadingWorkflow(db,origin),blog=nativeBlogPublic(db),blogReview=nativeBlogReview(db,origin);
@@ -51,7 +52,9 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
   const staffPageAllowed=Boolean(downloads&&staffLogin&&accountWebRoot);
   const phone=phoneOtpFixture&&accountWebRoot?nativePhoneHttp(db,{origin,fixture:phoneOtpFixture}):null;
-  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot,{phoneEnabled:!!phone,staffEnabled:staffPageAllowed}):null;
+  if(publicBlog&&!accountWebRoot)throw Error('Blog rehearsal requires a web bundle.');
+  const blogPages=publicBlog?nativeBlogPages(db,origin):null;
+  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot,{phoneEnabled:!!phone,staffEnabled:staffPageAllowed,blogEnabled:publicBlog}):null;
   if(phone&&!accountPages('/phone.html'))throw Error('Expected the opt-in phone preview bundle.');
   const intake=staffPageAllowed&&accountPages('/staff.html')?await nativeBookIntake(db,storageRoot,origin):null;
   const catalog=accountPages?nativeCatalog(db,{downloadsEnabled:Boolean(downloads)}):null;
@@ -60,6 +63,14 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
     try{
       const target=req.url||'';
       if(req.socket.remoteAddress!=='127.0.0.1'||req.headers.host!=='127.0.0.1:'+server.address().port)return await respond(notFound());
+      if(blogPages&&target.length<=4096&&target.startsWith('/')&&!target.startsWith('//')){
+        const url=new URL(target,origin);
+        const match=url.pathname.match(/^\/articles\/([a-z0-9][a-z0-9-]{0,79})$/);
+        if(match||url.pathname==='/articles'||url.pathname==='/api/articles'){
+          if(req.method!=='GET'&&req.method!=='HEAD')req.resume();
+          return await blogPages(req,res,url,match?.[1]);
+        }
+      }
       if(accountPages&&req.method==='GET'){
         const page=accountPages(target);
         if(page)return await respond(page);
