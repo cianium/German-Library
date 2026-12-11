@@ -45,7 +45,7 @@ const telegramUrl=normalizeSocialUrl(process.env.TELEGRAM_URL,new Set(['t.me','w
 
 fs.rmSync(out,{recursive:true,force:true});
 fs.mkdirSync(out,{recursive:true});
-for(const file of ['index.html','level.html','course.html','resource.html','resources.html','books.html','levels.html','roadmap.html','media.html','special.html','admin.html','login.html','reset-password.html','signup.html','profile.html','practice.html','learn.html','placement.html','reader.html','author-request.html','article-studio.html','article-preview.html','404.html','site.webmanifest','robots.txt','_headers']){
+for(const file of ['index.html','level.html','course.html','resource.html','resources.html','books.html','levels.html','roadmap.html','media.html','special.html','admin.html','login.html','reset-password.html','signup.html','profile.html','practice.html','learn.html','placement.html','reader.html','author-request.html','article-studio.html','article-preview.html','404.html','about.html','privacy.html','terms.html','pwa-worker.js','site.webmanifest','robots.txt','_headers']){
   fs.copyFileSync(path.join(root,file),path.join(out,file));
 }
 for(const dir of ['assets','data']) fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true});
@@ -64,6 +64,11 @@ const config=`/* Generated production runtime config. Never place a Supabase sec
 fs.writeFileSync(path.join(out,'assets/runtime-config.js'),config);
 
 if(siteUrl){
+  for(const name of ['index.html','about.html','learn.html','books.html','levels.html','roadmap.html','media.html','resources.html','special.html']){
+    const file=path.join(out,name),url=new URL(name==='index.html'?'/':'/'+name,siteUrl).href;
+    const canonical=url.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+    fs.writeFileSync(file,fs.readFileSync(file,'utf8').replace('</head>','<link rel="canonical" href="'+canonical+'"></head>'));
+  }
   const robots=`User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /login.html
 Disallow: /profile.html\nDisallow: /practice.html\nDisallow: /placement.html\nDisallow: /reset-password.html\nDisallow: /article-studio.html\nDisallow: /article-preview.html\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
   fs.writeFileSync(path.join(out,'robots.txt'),robots);

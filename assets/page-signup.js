@@ -2,6 +2,21 @@ GL.boot(()=>{
  const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
  const form=document.getElementById('signupForm'),notice=document.getElementById('signupNotice'),resend=document.getElementById('resendSignup');
  const standalone=GLBackend.nativeAccountRehearsal===true;
+ const staffTarget=GL.qs('next');
+ if(!standalone&&['admin.html','super-admin.html','article-studio.html'].includes(staffTarget)){
+   const loginTarget=staffTarget==='super-admin.html'?'admin.html':staffTarget;
+   form.hidden=true;form.querySelectorAll('input,button').forEach(el=>{el.disabled=true;});
+   resend.hidden=true;
+   const title=document.querySelector('main h1'),intro=document.querySelector('main .hero-desc');
+   title.removeAttribute('data-de');title.textContent='ساخت حساب کاری';
+   intro.removeAttribute('data-de');intro.textContent='ثبت‌نام عمومی برای حساب مدیریت فعال نیست. دسترسی باید از طرف مسئول سامانه فعال شود.';
+   notice.hidden=true;
+   document.querySelectorAll('[data-signup-login]').forEach(link=>{
+     link.href='login.html?next='+encodeURIComponent(loginTarget);
+     link.removeAttribute('data-de');link.textContent='رفتن به ورود کاری';
+   });
+   return;
+ }
  const next=!standalone&&GL.qs('next')==='author-request.html'?'author-request.html':'profile.html';
  const loginLinks=document.querySelectorAll('[data-signup-login]');
  const loginPath='login.html?next='+encodeURIComponent(next);

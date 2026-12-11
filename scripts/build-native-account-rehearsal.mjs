@@ -7,7 +7,7 @@ export const learnerPages=['login.html','signup.html','reset-password.html'];
 export const extraPages=['confirm-account.html','profile.html'];
 export const learnerAssets=[
  'assets/learner-i18n.js','assets/theme-init.js','assets/styles.css','assets/learner-shell.css','assets/auth-account.css',
- 'assets/site-ui.js','assets/auth-account.js','assets/page-login.js','assets/page-signup.js','assets/page-reset-password.js',
+ 'assets/site-ui.js','assets/site-back.js','assets/auth-account.js','assets/page-login.js','assets/page-signup.js','assets/page-reset-password.js',
  'assets/brand/favicon.ico','assets/brand/favicon-32.png','assets/brand/favicon-16.png','assets/brand/apple-touch-icon.png',
  'assets/brand/lexipfad-icon.png','assets/brand/lexipfad-wordmark-light.png','assets/brand/lexipfad-wordmark-dark.png'
 ];

@@ -4,7 +4,7 @@ const s=Object.fromEntries(['assets/backend.js','assets/page-login.js','assets/p
 const prevent={preventDefault(){}};
 function el(value=''){
  const cl=new Set(['hidden']);
- return {value,disabled:false,textContent:'',classList:{add:k=>cl.add(k),remove:k=>cl.delete(k),contains:k=>cl.has(k)},focus(){this.focused=true},addEventListener(e,fn){this[e]=fn},replaceChildren(...args){this.textContent=args.map(o=>o.textContent??o).join('')}};
+ return {value,disabled:false,textContent:'',removeAttribute(){},classList:{add:k=>cl.add(k),remove:k=>cl.delete(k),contains:k=>cl.has(k)},focus(){this.focused=true},addEventListener(e,fn){this[e]=fn},replaceChildren(...args){this.textContent=args.map(o=>o.textContent??o).join('')}};
 }
 async function recover(state,german=false){
  const requestForm=el(),passwordForm=el(),message=el(),requestButton=el(),passwordButton=el(),email=el('fixture@library.invalid'),password=el('fixture-password'),confirm=el('fixture-password');
@@ -19,10 +19,10 @@ async function recover(state,german=false){
  return {requestForm,passwordForm,message,password,confirm,calls};
 }
 async function login(next,role,german=false){
- const form=el(),button=el(),notice=el(),message=el(),head=el(),signup=el();head.removeAttribute=()=>{};let redirect='';
+ const form=el(),button=el(),notice=el(),message=el(),head=el(),signup=el();head.removeAttribute=()=>{};let redirect='',signedOut=false;
  form.email=el('fixture@library.invalid');form.password=el('fixture-password');form.querySelector=()=>button;form.querySelectorAll=()=>[button];
- vm.runInNewContext(s['assets/page-login.js'],{LexLocale:{t:(fa,de)=>german?de:fa},GL:{boot:f=>f(),qs:k=>k==='next'?next:null},GLBackend:{configured:()=>true,signIn:async()=>({user:{id:'fixture'},role})},document:{getElementById:k=>({loginForm:form,message,demoNotice:notice}[k]),querySelector:selector=>selector==='[data-login-signup]'?signup:head},location:{replace:x=>{redirect=x;}}});
- await form.submit(prevent);return {redirect,signup:signup.href,head:head.textContent};
+ vm.runInNewContext(s['assets/page-login.js'],{LexLocale:{t:(fa,de)=>german?de:fa},GL:{boot:f=>f(),qs:k=>k==='next'?next:null},GLBackend:{configured:()=>true,signIn:async()=>({user:{id:'fixture'},role}),signOut:async()=>{signedOut=true;}},document:{getElementById:k=>({loginForm:form,message,demoNotice:notice}[k]),querySelector:selector=>selector==='[data-login-signup]'?signup:selector==='main h1'?head:el(),querySelectorAll:()=>[signup]},location:{replace:x=>{redirect=x;}}});
+ await form.submit(prevent);return {redirect,signup:signup.href,head:head.textContent,signedOut,hidden:signup.hidden};
 }
 (async()=>{
  const n=await recover('normal');assert.equal(n.passwordForm.classList.contains('hidden'),true);
@@ -31,9 +31,9 @@ async function login(next,role,german=false){
  const g=await recover('valid');assert.equal(g.passwordForm.classList.contains('hidden'),false);assert.equal(g.password.focused,true);
  g.confirm.value='unequal';await g.passwordForm.onsubmit(prevent);assert.deepEqual(g.calls.map(x=>x[0]),['history']);
  g.confirm.value=g.password.value;await g.passwordForm.onsubmit(prevent);assert.deepEqual(g.calls.map(x=>x[0]),['history','update']);assert.equal(g.passwordForm.classList.contains('hidden'),true);
- assert.equal((await login('https://outside.invalid','learner')).redirect,'profile.html');assert.equal((await login('admin.html','learner')).redirect,'profile.html?notice=workspace');assert.equal((await login('admin.html','author')).redirect,'article-studio.html');assert.equal((await login('admin.html','editor')).redirect,'admin.html');assert.equal((await login('admin.html','admin')).redirect,'admin.html');
+ assert.equal((await login('https://outside.invalid','learner')).redirect,'profile.html');for(const role of ['learner','author']){const denied=await login('admin.html',role);assert.equal(denied.redirect,'');assert.equal(denied.signedOut,true);}assert.equal((await login('admin.html','editor')).redirect,'admin.html');assert.equal((await login('admin.html','admin')).redirect,'admin.html');
  const de=await recover('expired',true);assert.match(de.message.textContent,/Der Link geht nicht mehr/);
  assert.equal((await login('author-request.html','learner',true)).signup,'signup.html?next=author-request.html');
- assert.deepEqual(await login('admin.html','admin',true),{redirect:'admin.html',signup:undefined,head:'Arbeitsbereich'});
+ assert.deepEqual(await login('super-admin.html','admin',true),{redirect:'admin.html',signup:undefined,head:'ورود به فضای کاری',signedOut:false,hidden:true});
  console.log('PASS auth UI: reset neutral request, invalid callback hides password form, valid callback focuses password and prevents mismatch, login role routing and destination allowlist preserved.');
 })().catch(err=>{console.error(err);process.exitCode=1;});

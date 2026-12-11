@@ -461,3 +461,12 @@ footer.reader-footer{display:none}
   details.mobile-menu[open]>.mobile-menu-panel{animation:lex-menu-reveal 150ms ease-out both}
   @keyframes lex-menu-reveal{from{opacity:.82;translate:0 -.2rem}to{opacity:1;translate:0 0}}
 }
+
+/* Explicit, reachable in-app navigation on direct and installed-app entries. */
+.lex-page-back { min-block-size: 44px; margin-block: .6rem; inline-size: fit-content; }
+.lex-policy { max-inline-size: 48rem; padding-block-end: 2rem; }
+.lex-policy article { margin-block: .75rem; overflow-wrap: anywhere; }
+.lex-policy section + section { margin-block-start: 1.4rem; }
+.lex-policy nav { display:flex; flex-wrap:wrap; gap:.5rem; }
+.lex-policy nav a, .lex-policy nav button { min-block-size:44px; }
+@media(min-width:900px){.footer-grid{grid-template-columns:2fr repeat(3,minmax(0,1fr));}}

@@ -7,7 +7,7 @@
  const path=location.pathname.split('/').pop()||'index.html';
  const next=new URLSearchParams(location.search).get('next')||'';
  const staff=['admin.html','article-studio.html','article-preview.html'].includes(path)||
-   (path==='login.html'&&/^\/?(?:admin|article-studio|article-preview)\.html(?:[?#]|$)/.test(next));
+   (['login.html','signup.html'].includes(path)&&/^\/?(?:admin|super-admin|article-studio|article-preview)\.html(?:[?#]|$)/.test(next));
  const choice=cookie()||saved();
  const lang=staff?'fa':choice==='fa'?'fa':'de';
  const isGerman=lang==='de';

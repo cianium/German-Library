@@ -1,7 +1,8 @@
 GL.boot(()=>{
  const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
   const form=document.getElementById('loginForm'),msg=document.getElementById('message'),notice=document.getElementById('demoNotice');
-  const requested=GL.qs('next');
+  const rawNext=GL.qs('next');
+  const requested=rawNext==='super-admin.html'?'admin.html':rawNext;
   const routes=new Set(['profile.html','admin.html','article-studio.html','author-request.html']);
   const next=!GLBackend.nativeAccountRehearsal&&routes.has(requested)?requested:'profile.html';
   const staffPage=next==='admin.html'||next==='article-studio.html';
@@ -11,7 +12,11 @@ GL.boot(()=>{
   }
   if(staffPage){
     const heading=document.querySelector('main h1');heading.removeAttribute('data-de');
-    heading.textContent=t('ورود به فضای کاری','Arbeitsbereich');
+    heading.textContent='ورود به فضای کاری';
+    document.querySelectorAll('[data-learner-signup]').forEach(node=>{node.hidden=true;});
+    const text=document.querySelector('main .hero-desc');
+    text.removeAttribute('data-de');
+    text.textContent='با حسابی که دسترسی کاری دارد وارد شو. ثبت‌نام عمومی، دسترسی مدیریت نمی‌دهد.';
   }
   if(next==='author-request.html'){
     const signup=document.querySelector('[data-login-signup]');
@@ -30,8 +35,11 @@ GL.boot(()=>{
     try{
       const {user,role}=await GLBackend.signIn(form.email.value.trim(),form.password.value);
       if(!user)throw new Error('Missing session');
-      if(staffPage&&!['admin','editor','author'].includes(role)){location.replace('profile.html?notice=workspace');return;}
-      if(next==='admin.html'&&role==='author'){location.replace('article-studio.html');return;}
+      if(staffPage&&(!['admin','editor','author'].includes(role)||(next==='admin.html'&&role==='author'))){
+        await GLBackend.signOut();
+        msg.textContent='این حساب به مقصد انتخابی دسترسی ندارد. با حساب کاری مناسب وارد شو.';
+        return;
+      }
       location.replace(next);
     }catch{msg.textContent=t('ورود انجام نشد. ایمیل، رمز عبور یا وضعیت اتصال را بررسی کن.',"Anmelden geht nicht. Prüfe deine E-Mail, dein Passwort und das Internet.");}
     finally{button.disabled=false;}

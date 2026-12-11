@@ -73,7 +73,7 @@ export async function makeLexipfadServer({directory=path.join(projectRoot,'dist'
    }
    if(!['GET','HEAD'].includes(req.method))return send(req,res,405,'Method not allowed',{Allow:'GET, HEAD'});
    const file=pathname==='/'?'/index.html':pathname;
-   if(!/^\/(?:[A-Za-z0-9_-]+\.(?:html|txt|webmanifest)|(?:assets|data)\/[A-Za-z0-9_/.+-]+)$/.test(file))return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
+   if(file!=='/pwa-worker.js'&&!/^\/(?:[A-Za-z0-9_-]+\.(?:html|txt|webmanifest)|(?:assets|data)\/[A-Za-z0-9_/.+-]+)$/.test(file))return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
    if(file.split('/').some(part=>part.startsWith('.')))return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
    const type=media[path.extname(file).toLowerCase()];
    if(!type)return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
