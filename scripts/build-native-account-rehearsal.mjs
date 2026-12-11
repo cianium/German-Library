@@ -16,7 +16,7 @@ const remove=['runtime-config.js','vendor/supabase-js-2.117.2.js','app.js','back
 const scripts='<script src="assets/native-account-adapter.js"></script><script src="assets/learner-i18n.js"></script>';
 const mark='<p class="notice" data-de="Nur Test · Kein echter Account.">محیط آزمایشی · بدون حساب واقعی</p>';
 
-function relatedPage(confirm){
+function relatedPage(confirm,phone){
  const form=confirm?`<form id="native-confirm" class="auth-form">
  <div class="field"><label for="confirm-name" data-de="Dein Name">نام نمایشی</label><input class="input" id="confirm-name" name="displayName" maxlength="80" autocomplete="nickname" dir="auto" required></div>
  <div class="field"><label for="confirm-password" data-de="Neues Passwort (mind. 15 Zeichen)">رمز جدید (حداقل ۱۵ نویسه)</label><input class="input" id="confirm-password" name="password" type="password" minlength="15" maxlength="512" dir="ltr" autocomplete="new-password" required></div>
@@ -24,6 +24,7 @@ function relatedPage(confirm){
  <a href="/signup.html" data-de="Neuen Link holen">درخواست لینک تازه</a>`:
  `<p id="native-account-name" dir="auto"></p>
  <p><a class="soft-btn" href="/books.html" data-de="Zur Bibliothek">رفتن به کتابخانه</a></p>
+ ${phone?'<p><a class="soft-btn" href="/link-phone.html" data-de="Nummer mit diesem Konto verbinden · Test">اتصال شماره به همین حساب · آزمایشی</a></p>':''}
  <section aria-labelledby="membership-title"><h2 id="membership-title" data-de="Dein Zugang">دسترسی حساب</h2>
  <p id="native-membership" role="status" tabindex="-1"></p>
  <button class="primary-btn" id="native-trial" type="button" data-de="14 Tage als Geschenk starten" hidden>شروع هدیهٔ ۱۴ روزه</button>
@@ -56,11 +57,17 @@ export async function buildNativeAccountRehearsal(destination,{phone=false}={}){
    if(phone&&file==='login.html')html=html.replace('</h1>','</h1><p><a class="soft-btn" href="/phone.html" data-de="Mit Handynummer anmelden · Test">ورود با شماره تلفن · آزمایشی</a></p>');
    contents.set(file,html);
  }
- for(const [index,name] of extraPages.entries())contents.set(name,relatedPage(index===0));
+ for(const [index,name] of extraPages.entries())contents.set(name,relatedPage(index===0,phone));
  contents.set('books.html',await readFile(path.join(root,'tools','fixtures','native-catalog-page.html')));
  for(const name of nativeAccountAssets)contents.set(name,await readFile(path.join(root,'tools','fixtures',path.basename(name))));
  if(phone){
-   contents.set('phone.html',await readFile(path.join(root,'tools','fixtures','native-phone-page.html')));
+   const page=await readFile(path.join(root,'tools','fixtures','native-phone-page.html'),'utf8');
+   contents.set('phone.html',page);
+   contents.set('link-phone.html',page
+     .replace('data-de="Mit Handynummer anmelden">ورود با شماره تلفن','data-de="Nummer mit diesem Konto verbinden">اتصال شماره به همین حساب')
+     .replace('<form id="phone-profile"', '<form inert id="phone-profile"')
+     .replace('<p><a href="/login.html"', '<p><a class="soft-btn" href="/profile.html" data-de="Zurück zum Konto">بازگشت به حساب</a></p><p><a href="/login.html"'));
+
    contents.set('assets/native-phone-page.js',await readFile(path.join(root,'tools','fixtures','native-phone-page.js')));
  }
  await mkdir(output);

@@ -2,6 +2,7 @@
  'use strict';
  const t=window.LexLocale.t,$=id=>document.getElementById(id);
  const start=$('phone-start'),verification=$('phone-code'),profile=$('phone-profile'),restart=$('phone-restart'),status=$('phone-status');
+ const linkMode=location.pathname==='/link-phone.html';
  let challenge=null,pending=false;
  function toggle(node,on){node.hidden=!on;node.classList.toggle('hidden',!on);}
  function step(form,message=''){
@@ -27,17 +28,19 @@
    });
  }
  submit(start,async()=>{
-   const result=await request('request',{phone:$('phone').value});
+   const result=await request(linkMode?'link-request':'request',{phone:$('phone').value});
    if(result.status!=='pending'||!/^[a-f0-9-]{36}$/.test(result.challenge||''))throw Error('Unexpected phone response.');
    challenge=result.challenge;
-   step(verification,t('اگر شماره پذیرفته شده باشد، پیامک کد را بررسی کن.','Wenn die Nummer gültig ist, prüfe deine SMS.'));
- },t('درخواست کد انجام نشد. دوباره تلاش کن.','Der Code konnte nicht angefragt werden. Versuche es noch einmal.'));
+   step(verification,linkMode?t('اگر کد نرسید، شماره را بررسی کن یا دوباره به حساب فعلی وارد شو.','Kein Code? Prüfe die Nummer oder melde dich erneut an.'):
+     t('اگر شماره پذیرفته شده باشد، پیامک کد را بررسی کن.','Wenn die Nummer gültig ist, prüfe deine SMS.'));
+ },linkMode?t('برای اتصال شماره ابتدا دوباره با حساب فعلی وارد شو.','Melde dich zuerst wieder in deinem Konto an.'):
+    t('درخواست کد انجام نشد. دوباره تلاش کن.','Der Code konnte nicht angefragt werden. Versuche es noch einmal.'));
  submit(verification,async()=>{
    if(!challenge)throw Error('Missing phone challenge.');
-   const result=await request('verify',{challenge,code:$('otp').value});
+   const result=await request(linkMode?'link-verify':'verify',{challenge,code:$('otp').value});
    verification.reset();
    if(result.status==='signed_in'){location.replace('/profile.html');return;}
-   if(result.status!=='profile_required')throw Error('Unexpected phone response.');
+   if(linkMode||result.status!=='profile_required')throw Error('Unexpected phone response.');
    challenge=null;
    step(profile,t('شماره تأیید شد. اگر از قبل حساب داری، از مسیر ورود با ایمیل وارد شو.','Die Nummer ist bestätigt. Hast du schon ein Konto? Melde dich mit E-Mail an.'));
  },t('کد تأیید نشد. کد را بررسی کن یا دوباره درخواست بده.','Der Code stimmt nicht. Prüfe ihn oder frage einen neuen an.'));

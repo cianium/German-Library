@@ -59,7 +59,9 @@ try{
  const previous=await sessionStore.issueAfterVerification(account.id,account.session_epoch);
  await db.query("INSERT INTO lex_billing.access(account_id,expires_at) VALUES($1,statement_timestamp()+interval '1 month')",[account.id]);
  const bind=await request('+989120000004',{linkSession:previous.token});
- const proof=await canUse(bind);
+ assert.equal(await canUse(bind),null);
+ assert.equal(await otp.verify(bind,inbox.get(bind).code,{linkSession:first.session.token}),null);
+ const proof=await otp.verify(bind,inbox.get(bind).code,{linkSession:previous.token});
  assert.equal(proof.status,'link_verified');
  assert.equal(await otp.createProfile(bind,proof.grant,submitted),null);
  assert.equal(await otp.linkVerifiedPhone(bind,proof.grant,first.session.token),null);

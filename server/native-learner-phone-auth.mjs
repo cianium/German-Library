@@ -88,8 +88,10 @@ export function nativeLearnerPhoneOtp(db,{secret,deliverFixture,acceptNumber}={}
      }
      return pending(id);
    },
-   async verify(id,rawCode){
+   async verify(id,rawCode,{linkSession}={}){
      if(typeof id!=='string'||!UUID.test(id)||typeof rawCode!=='string'||!DIGITS.test(textDigits(rawCode)))return null;
+     const proof=linkSession===undefined?null:nativeSessionDigest(linkSession);
+     if(linkSession!==undefined&&!proof)return null;
      const grant=randomBytes(32).toString('base64url');
      const {rows:[row]}=await db.query(
        `WITH checked AS (
@@ -98,11 +100,12 @@ export function nativeLearnerPhoneOtp(db,{secret,deliverFixture,acceptNumber}={}
            verified_at=CASE WHEN code_digest=$2::bytea THEN statement_timestamp() END,
            grant_digest=CASE WHEN code_digest=$2::bytea THEN $3::bytea END
          WHERE id=$1::uuid AND verified_at IS NULL AND expires_at>statement_timestamp() AND attempts<5
+           AND link_session_digest IS NOT DISTINCT FROM $4::bytea
          RETURNING phone_key,verified_at,link_account_id
        )
        SELECT c.link_account_id,a.id,a.enabled,a.role,a.session_epoch
        FROM checked c LEFT JOIN lex_identity.accounts a ON a.verified_phone_key=c.phone_key
-       WHERE c.verified_at IS NOT NULL`,[id,mac('otp',id+':'+textDigits(rawCode)),mac('grant',id+':'+grant)]);
+       WHERE c.verified_at IS NOT NULL`,[id,mac('otp',id+':'+textDigits(rawCode)),mac('grant',id+':'+grant),proof]);
      if(!row)return null;
      if(row.link_account_id)return {status:'link_verified',grant};
      if(!row.id)return {status:'profile_required',grant};

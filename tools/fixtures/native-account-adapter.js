@@ -44,7 +44,7 @@
    // Features outside this staging build must never appear to work.
    for(const link of document.querySelectorAll('a[href]')){
      const url=new URL(link.href);
-     if(url.origin===location.origin&&!['/','/index.html','/login.html','/signup.html','/reset-password.html','/profile.html','/books.html','/phone.html'].includes(url.pathname)){
+     if(url.origin===location.origin&&!['/','/index.html','/login.html','/signup.html','/reset-password.html','/profile.html','/books.html','/phone.html','/link-phone.html'].includes(url.pathname)){
        link.hidden=true;
      }
    }
