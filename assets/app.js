@@ -159,7 +159,7 @@
   function clearCloudContent(){cloudContent=null}
   function getContent(){
     // The isolated native home must not reuse deprecated content caches left in the browser.
-    if(document.body?.hasAttribute('data-native-public-home'))return normalizeContent({});
+    if(document.body?.hasAttribute?.('data-native-public-home'))return normalizeContent({});
     if(cloudConfigured())return normalizeContent(cloudContent||window.GERMAN_LIBRARY_CONTENT);
     try{
       const saved=localStorage.getItem(CONTENT_KEY);if(saved)return normalizeContent(JSON.parse(saved));
