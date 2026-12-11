@@ -61,13 +61,24 @@ async function readJsonBody(req,limit){
 export async function makeLexipfadServer({directory=path.join(projectRoot,'dist')}={}){
  const root=await fs.realpath(directory);
  await fs.access(path.join(root,'index.html'));
+ const errorFile=path.join(root,'404.html');
+ const errorPage=await fs.realpath(errorFile)
+   .then(actual=>actual===errorFile?fs.readFile(actual,'utf8'):null)
+   .catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+ function notFound(req,res,pathname){
+  const document=!/^\/(?:api|assets|data)(?:\/|$)/.test(pathname);
+  return send(req,res,404,document&&errorPage?errorPage:'Not found',{
+   'X-Robots-Tag':'noindex',
+   ...(document&&errorPage?{'Content-Type':'text/html; charset=utf-8'}:{})
+  });
+ }
  return http.createServer({maxHeaderSize:16384,requestTimeout:12000,headersTimeout:8000},async(req,res)=>{
   try{
    for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
    const target=String(req.url||'');
    if(!target.startsWith('/')||target.startsWith('//')||target.length>4096)return send(req,res,400,'Bad request');
    const url=new URL(target,'http://127.0.0.1');
-   const pathname=decodeURIComponent(url.pathname);
+   const pathname=decodeURIComponent(url.pathname).replace(/^(\/articles(?:\/[^/]+)?)\/$/,'$1');
    if(pathname.includes('\\')||/[\u0000-\u0020\u007f]/.test(pathname))return send(req,res,400,'Bad request');
    res.setHeader('Permissions-Policy',permissionsPolicy(pathname));
    const match=pathname.match(/^\/articles\/([^/]{1,160})$/);
@@ -84,16 +95,17 @@ export async function makeLexipfadServer({directory=path.join(projectRoot,'dist'
     await handler(req,res);return;
    }
    if(!['GET','HEAD'].includes(req.method))return send(req,res,405,'Method not allowed',{Allow:'GET, HEAD'});
+   if(pathname==='/404.html')return notFound(req,res,pathname);
    const file=pathname==='/'?'/index.html':pathname;
-   if(file!=='/pwa-worker.js'&&!/^\/(?:[A-Za-z0-9_-]+\.(?:html|txt|webmanifest)|(?:assets|data)\/[A-Za-z0-9_/.+-]+)$/.test(file))return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
-   if(file.split('/').some(part=>part.startsWith('.')))return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
+   if(file!=='/pwa-worker.js'&&!/^\/(?:[A-Za-z0-9_-]+\.(?:html|txt|webmanifest)|(?:assets|data)\/[A-Za-z0-9_/.+-]+)$/.test(file))return notFound(req,res,pathname);
+   if(file.split('/').some(part=>part.startsWith('.')))return notFound(req,res,pathname);
    const type=media[path.extname(file).toLowerCase()];
-   if(!type)return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
+   if(!type)return notFound(req,res,pathname);
    const joined=path.resolve(root,'.'+file);
    const actual=await fs.realpath(joined).catch(()=>null);
-   if(!actual||!actual.startsWith(root+path.sep))return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
+   if(!actual||!actual.startsWith(root+path.sep))return notFound(req,res,pathname);
    const info=await fs.stat(actual);
-   if(!info.isFile())return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
+   if(!info.isFile())return notFound(req,res,pathname);
    const cache=file==='/assets/runtime-config.js'?'no-store, max-age=0':file.startsWith('/assets/vendor/')?'public, max-age=31536000, immutable':'public, max-age=0, must-revalidate';
    // Sidecars are not public URLs; only negotiate well-known text formats.
    let selected=actual,representation=info,encoding='';

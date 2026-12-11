@@ -7,14 +7,14 @@
 **Lexipfad — a mobile-first German learning path and resource library for CEFR A1–C2.**
 
 [![Source QA and Build](https://github.com/cianium/German-Library/actions/workflows/ci.yml/badge.svg)](https://github.com/cianium/German-Library/actions/workflows/ci.yml)
-![Status](https://img.shields.io/badge/Status-Deployment%20Ready-E5A50A)
-![Version](https://img.shields.io/badge/Source-3.4.0--final-147D8B)
+![Status](https://img.shields.io/badge/Status-Release%20Candidate-E5A50A)
+![Version](https://img.shields.io/badge/Source-3.5.0--rc.1-147D8B)
 
 **Books & learning resources · Articles · Content management · Multi-device experience**
 
 </div>
 
-> **Release status:** v3.4 is the tested final source package. Source QA, security regression tests, build/dist checks, Chromium suites and live Supabase migrations pass. Domain-specific hosting verification remains a deployment gate because the final Iranian host and domain are not selected yet.
+> **Release status:** v3.5 is a release candidate integrating the Developer branch into main. The complete VPS application runs on Node.js with Supabase for its data, accounts and private files. A separate native PostgreSQL rehearsal covers selected workflows. Deployment requires verification against the target database, domain and HTTPS configuration.
 
 ## What this project does
 
@@ -88,6 +88,10 @@ npm run qa:studio:browser
 
 The GitHub Actions workflow runs **source QA + placeholder build + dist verification**. It does **not** run real Supabase migrations, live permission tests, or these separate browser suites.
 
+## Run on your own VPS
+
+Use Node.js 22+ and the production bundle. The [VPS runbook (FA)](docs/VPS_RELEASE_FA.md) covers the Node service, the TLS proxy, migrations and rollback. See the [native PostgreSQL rehearsal (FA)](docs/NATIVE_REHEARSAL_PACKAGE_FA.md) for the workflows currently covered without Supabase.
+
 ## Security & staging release gate
 
 Before enabling a real deployment, follow the documented migration order and verify RLS **in an authorized Development/Staging Supabase project**, including the P0 patch `backend/migrations/20261015_p0_article_source_read_access.sql`. Validate permissions for guest, learner, owning author, non-owning author, and editor/admin against both raw article rows and published snapshots.
@@ -124,7 +128,7 @@ Do not apply a patch blindly to Production. Back up data, check migration histor
 
 ## Versioning and historical releases
 
-The current `package.json` source version is **`3.4.0`**. The immediate pre-v3.3 snapshot is preserved as GitHub release/tag **`v3.2.1-p0-preview`**. Older historical tags are not moved or rewritten.
+The current `package.json` source version is **`3.5.0-rc.1`**. The immediate pre-v3.3 snapshot is preserved as GitHub release/tag **`v3.2.1-p0-preview`**. Older historical tags are not moved or rewritten.
 
 Read the [Changelog](CHANGELOG.md) and [GitHub Releases and publishing policy](docs/RELEASES.md). A CI-green badge does **not** mean the project is production-ready.
 

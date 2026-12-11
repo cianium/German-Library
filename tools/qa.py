@@ -41,12 +41,13 @@ for f in sorted(ROOT.glob('*.html')):
     for tag,attr,val,a in p.links:
         if not val or val.startswith(('#','mailto:','tel:','data:','javascript:')): continue
         u=urlparse(val)
-        if u.scheme in ('http','https'):
+        if u.scheme in ('http','https') or u.netloc:
             if a.get('target')=='_blank':
                 rel=set((a.get('rel') or '').split())
                 if 'noopener' not in rel: errors.append(f'{f.name}: target=_blank missing noopener: {val}')
             continue
-        target=(f.parent / u.path).resolve()
+        base=ROOT if u.path.startswith('/') else f.parent
+        target=(base / u.path.lstrip('/')).resolve()
         try: target.relative_to(ROOT.resolve())
         except ValueError:
             errors.append(f'{f.name}: local path escapes project: {val}'); continue

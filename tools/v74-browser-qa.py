@@ -23,6 +23,8 @@ with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
  page=browser.new_page(viewport={'width':390,'height':844});page.set_default_timeout(3500)
  page.on('pageerror',lambda err:errors.append(str(err)))
+ page.route('**/*',lambda route:route.fulfill(body='<!doctype html><title>Fixture</title>',content_type='text/html') if route.request.is_navigation_request() and route.request.url.startswith('https://lexipfad.test/') else route.abort())
+ page.goto('https://lexipfad.test/')
  for width in [320,375,390,560,768,900,1024,1280]:
   page.set_viewport_size({'width':width,'height':900})
   for route in ['index.html','books.html','media.html','special.html','resources.html','level.html','course.html','admin.html']:
@@ -33,10 +35,10 @@ with sync_playwright() as pw:
  print('Rendered viewport/page checks:',counts,flush=True)
  page.set_viewport_size({'width':390,'height':844})
  page.set_content(markup('books.html'));page.wait_for_timeout(75)
- assert page.locator('#booksGrid .mini-course-card').count()==4,'All books render in library'
+ assert page.locator('#allBooksGrid .mini-course-card').count()==4,'All books render in library'
  page.set_content(markup('level.html'));page.wait_for_timeout(75)
- assert page.locator('#coreSlot .course-card').count()==1,'Default A2 level shows core book'
- assert page.locator('#recommendedSlot .resource-card').count()>0,'A2 supplementary nonempty'
+ assert page.locator('#coreSlot .course-card').count()==1,'Default A1 level shows core book'
+ assert page.locator('#recommendedSlot .resource-card').count()>0,'A1 supplementary nonempty'
  page.set_content(markup('special.html'));page.wait_for_timeout(75)
  assert page.locator('#specialGrid .mini-course-card').count()==2,'Old special books remain featured'
  page.set_content(markup('admin.html'));page.wait_for_timeout(90)
@@ -72,7 +74,7 @@ with sync_playwright() as pw:
  page.locator('#levelForm [name="description"]').fill('Edited level B1')
  page.locator('#levelForm button[type="submit"]').click()
  assert page.evaluate('GL.getContent().levels.B1.description')=='Edited level B1'
- shots=ROOT/'docs/screenshots';shots.mkdir(exist_ok=True,parents=True)
+ shots=ROOT/'test-results';shots.mkdir(exist_ok=True,parents=True)
  page.set_content(markup('index.html'));page.wait_for_timeout(90);page.screenshot(path=str(shots/'v74-home-mobile.png'),full_page=True)
  page.set_content(markup('books.html'));page.wait_for_timeout(90);page.screenshot(path=str(shots/'v74-books-mobile.png'),full_page=True)
  page.set_content(markup('admin.html'));page.wait_for_timeout(100);page.locator('.admin-mobile-nav [data-tab="media"]').click();page.screenshot(path=str(shots/'v74-admin-media-mobile.png'),full_page=True)

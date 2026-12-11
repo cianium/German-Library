@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.5.0-rc.1
+
+- Integrated the Developer history, including the learner workspace, EPUB reader, media catalog, vocabulary review, bilingual navigation, editorial tools and native VPS rehearsals.
+- Added a bilingual VPS error page for missing routes and a clear recovery path for unknown learning levels.
+- Kept article revision history scoped to the open article and prompted before leaving edits with the new-article action.
+- Extended integration checks to main and updated the VPS launch and rollback instructions.
+
 ## v3.4.0
 
 - Hardened public article snapshots, redirects and role administration with Supabase RLS.

@@ -39,6 +39,7 @@ const mock=`window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'
    await route.fulfill({response:r,body:await r.text()+'\nwindow.GERMAN_LIBRARY_CONTENT.resources.push(...'+JSON.stringify(rows)+');'});
   });
   await c.addInitScript(()=>{
+   localStorage.setItem('lexipfad_language','fa');
    window.testAccount=sessionStorage.getItem('test-account');
    window.spoken=[];window.onlyRemote=false;
    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
@@ -51,7 +52,7 @@ const mock=`window.GLBackend={hydrate:async()=>{},getStatus:()=>({status:'ready'
   const go=async path=>assert.equal((await p.goto(origin+path)).status(),200,path);
   const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
   async function account(id){await p.evaluate(id=>{sessionStorage.setItem('test-account',id);window.testAccount=id;document.dispatchEvent(new CustomEvent('gl:auth-changed'));},id);}
-  await go('/practice.html');await account(a);await p.getByRole('heading',{name:'مرکز تمرین'}).waitFor();
+  await go('/practice.html');await account(a);await p.getByRole('heading',{name:'مرکز یادگیری'}).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   assert.equal(await p.locator('#practiceSummary').isVisible(),false);
   await p.getByRole('checkbox',{name:'فعال‌کردن پیشرفت روی این دستگاه'}).check();

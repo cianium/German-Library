@@ -64,7 +64,7 @@ const rows=Array.from({length:5},(_,i)=>({id:'qa-film-'+i,title:'Prüfungsfilm '
   await p.getByRole('heading',{name:'Niveau-Check'}).waitFor();
   await p.getByText('Der Test ist noch nicht verfügbar.',{exact:false}).waitFor();
   await p.goto(base+'/practice.html');
-  await p.getByRole('heading',{name:'Üben',exact:true}).waitFor();
+  await p.getByRole('heading',{name:'Lernen',exact:true}).waitFor();
   await p.getByText('Dieser Fortschritt gilt für Gäste auf diesem Gerät.').waitFor();
   await p.getByRole('checkbox',{name:'Fortschritt auf diesem Gerät speichern'}).check();
   await p.getByRole('button',{name:'Einstellungen speichern'}).click();

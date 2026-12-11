@@ -1,13 +1,12 @@
-name: Developer learning integration QA
+name: Learning integration QA
 on:
   push:
-    branches: [Developer]
+    branches: [Developer, main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   database:
-    if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -33,7 +32,6 @@ jobs:
           docker cp tools "$FIXTURE_CONTAINER:/tmp/tools"
           docker exec "$FIXTURE_CONTAINER" psql -U postgres -d lex_vocab_fixture -v ON_ERROR_STOP=1 -f /tmp/tools/vocabulary-postgres-qa.sql
   browser:
-    if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -99,7 +97,6 @@ jobs:
           export LEX_FIXTURE_PGLITE_MODULE="$RUNNER_TEMP/lex-browser/node_modules/@electric-sql/pglite"
           env -u SUPABASE_URL -u SUPABASE_PUBLISHABLE_KEY -u SUPABASE_ANON_KEY node tools/native-blog-pages-browser-qa.mjs
   editorial:
-    if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -118,7 +115,6 @@ jobs:
       - run: npm run qa:ssr:browser
       - run: python tools/author-request-browser-qa.py
   media-database:
-    if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:

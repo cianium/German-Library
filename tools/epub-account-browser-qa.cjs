@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..','dist');
   }catch{res.statusCode=404;res.end();}
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({args:['--no-sandbox']});
+ const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
  try{
   const c=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),p=await c.newPage(),outgoing=[],errors=[],calls=[],data=new Map();
   p.on('pageerror',e=>errors.push(e.message));

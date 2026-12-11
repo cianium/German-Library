@@ -26,6 +26,7 @@ window.GLBackend={configured:()=>true,demoAllowed:()=>false,hydrate:async()=>{},
  try{
  for(const width of [320,390,1360]){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),p=await context.newPage();
+  await context.addInitScript(()=>localStorage.setItem('lexipfad_language','fa'));
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>void d.dismiss());
   const layout=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'no horizontal overflow at '+width);
   const qs=['reading','reading','listening','listening'].map((skill,i)=>({id:'fq'+i,question:'Diagnostic fixture '+(i+1),skill,options:['Option A','Option B','Option C','Option D'],...(skill==='reading'?{passage:'Synthetic QA only.'}:{audio:'/assets/placement/example.mp3'})}));
@@ -57,9 +58,9 @@ window.GLBackend={configured:()=>true,demoAllowed:()=>false,hydrate:async()=>{},
   await switchTo(B,true);await p.locator('#profileRetry').waitFor();assert.equal(await p.locator('#profileWeeklyGoal').isVisible(),false);assert.equal(await p.locator('#profileName').isVisible(),false);assert.equal(await p.locator('#profileLogout').isVisible(),true);assert.equal(await p.locator('#profileEmail').textContent(),'qa-b@example.invalid');
   await p.locator('#profileLogout').click();await p.locator('#profileGuest a').first().waitFor();
   await p.goto(origin+'/practice.html');await p.locator('#practiceFields').waitFor();
-  await p.locator('input[name=enabled]').check();await p.locator('select[name=level]').selectOption('B1');
+  await p.locator('input[name=enabled]').check();await p.locator('#practiceSettings select[name=level]').selectOption('B1');
   await p.evaluate(()=>document.dispatchEvent(new CustomEvent('gl:auth-changed')));
-  assert.equal(await p.locator('select[name=level]').inputValue(),'B1');await p.locator('#practiceSettings button[type=submit]').click();await p.locator('#practiceSummary').waitFor();
+  assert.equal(await p.locator('#practiceSettings select[name=level]').inputValue(),'B1');await p.locator('#practiceSettings button[type=submit]').click();await p.locator('#practiceSummary').waitFor();
   await switchTo(B);assert.equal(await p.locator('#practiceSummary').isVisible(),false);await layout();
   await p.goto(origin+'/placement.html');await p.locator('#placementRetry').click();await p.locator('#placementStart button').click();
   assert.equal(await p.getByRole('group',{name:/Diagnostic fixture/}).count(),4);await layout();
