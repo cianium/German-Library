@@ -5,7 +5,7 @@ import {nativeMigrationManifest} from '../server/native-migration-preflight.mjs'
 
 const root=path.resolve(import.meta.dirname,'..');
 const files=[
-  'server/native-auth-rehearsal.mjs','server/native-blog-public.mjs','server/native-blog-review.mjs','server/native-coach-allowance.mjs','server/native-learner-auth.mjs',
+  'server/native-account-pages.mjs','server/native-auth-rehearsal.mjs','server/native-blog-public.mjs','server/native-blog-review.mjs','server/native-coach-allowance.mjs','server/native-learner-auth.mjs',
   'server/native-learner-recovery.mjs','server/native-membership.mjs',
   'server/native-protected-readings.mjs','server/native-private-downloads.mjs',
   'server/native-content-access.mjs','server/native-migration-preflight.mjs','server/native-reading-workflow.mjs','server/native-reading-transfer-plan.mjs','server/native-sessions.mjs',

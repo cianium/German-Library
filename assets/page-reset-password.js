@@ -2,6 +2,12 @@ GL.boot(async ()=>{
  const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
   const requestForm=document.getElementById('resetRequestForm'),passwordForm=document.getElementById('newPasswordForm'),message=document.getElementById('resetMessage');
   const requestButton=requestForm.querySelector('button[type=submit]'),passwordButton=passwordForm.querySelector('button[type=submit]');
+  const standalone=GLBackend.nativeAccountRehearsal===true,minimum=standalone?15:8;
+  if(standalone){
+    for(const input of [passwordForm.elements.password,passwordForm.elements.confirmPassword])input.minLength=minimum;
+    const label=passwordForm.querySelector('label[for=newPassword]');
+    label.removeAttribute('data-de');label.textContent=t('رمز جدید (حداقل ۱۵ نویسه)','Neues Passwort (mind. 15 Zeichen)');
+  }
   const callback=GLBackend.hadRecoveryCallback?.()===true;
   const unavailable=t('بازیابی آنلاین هنوز پیکربندی نشده است.',"Du kannst hier noch kein neues Passwort wählen.");
   if(!GLBackend.configured()){
@@ -33,8 +39,8 @@ GL.boot(async ()=>{
   passwordForm.onsubmit=async event=>{
     event.preventDefault();if(!canReset||passwordButton.disabled)return;
     const password=passwordForm.elements.password.value;
-    if(password.length<8||password!==passwordForm.elements.confirmPassword.value){
-      message.textContent=t('رمز جدید باید دست‌کم ۸ نویسه باشد و با تکرار آن یکسان باشد.',"Das Passwort braucht mindestens 8 Zeichen. Gib es zweimal gleich ein.");
+    if((standalone?[...password].length:password.length)<minimum||(standalone&&new TextEncoder().encode(password).length>512)||password!==passwordForm.elements.confirmPassword.value){
+      message.textContent=(standalone?t('رمز باید دست‌کم ۱۵ نویسه باشد و با تکرار یکسان باشد.','Nutze mindestens 15 Zeichen und gib das Passwort zweimal gleich ein.'):t('رمز جدید باید دست‌کم ۸ نویسه باشد و با تکرار آن یکسان باشد.',"Das Passwort braucht mindestens 8 Zeichen. Gib es zweimal gleich ein."));
       passwordForm.elements.confirmPassword.focus();return;
     }
     passwordButton.disabled=true;message.textContent=t('در حال ذخیره…',"Wir speichern das Passwort …");

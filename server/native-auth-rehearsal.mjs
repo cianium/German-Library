@@ -8,6 +8,7 @@ const actions = new Map([
   ['/api/native-auth/register', ['register', 4]],
   ['/api/native-auth/confirm', ['confirm', 6]],
   ['/api/native-auth/recovery', ['recovery', 4]],
+  ['/api/native-auth/recovery-check', ['recovery-check', 10]],
   ['/api/native-auth/recovery-complete', ['recovery-complete', 6]],
   ['/api/native-auth/login', ['login', 8]],
   ['/api/native-auth/session', ['session', 60]],
@@ -102,6 +103,10 @@ export function createNativeAuthRehearsal({ db, origin, deliverFixture, deliverR
           try { await deliverRecoveryFixture(issued); } catch { /* Do not disclose account state. */ }
         }
         return issueResponse();
+      }
+      if(operation==='recovery-check'){
+        const valid=typeof deliverRecoveryFixture==='function'&&await recovery.canUse(input.token);
+        return valid?reply(200,{status:'ready'}):reply(400,{status:'invalid'});
       }
       if (operation === 'recovery-complete') {
         if (typeof deliverRecoveryFixture !== 'function') return reply(404, { status: 'not_found' });

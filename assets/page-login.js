@@ -3,7 +3,7 @@ GL.boot(()=>{
   const form=document.getElementById('loginForm'),msg=document.getElementById('message'),notice=document.getElementById('demoNotice');
   const requested=GL.qs('next');
   const routes=new Set(['profile.html','admin.html','article-studio.html','author-request.html']);
-  const next=routes.has(requested)?requested:'profile.html';
+  const next=!GLBackend.nativeAccountRehearsal&&routes.has(requested)?requested:'profile.html';
   const staffPage=next==='admin.html'||next==='article-studio.html';
   if(GL.qs('confirmation')==='1'){
     notice.classList.remove('hidden');

@@ -1,11 +1,20 @@
 GL.boot(()=>{
  const t=(fa,de)=>globalThis.LexLocale?.t(fa,de)??fa;
  const form=document.getElementById('signupForm'),notice=document.getElementById('signupNotice'),resend=document.getElementById('resendSignup');
- const next=GL.qs('next')==='author-request.html'?'author-request.html':'profile.html';
+ const standalone=GLBackend.nativeAccountRehearsal===true;
+ const next=!standalone&&GL.qs('next')==='author-request.html'?'author-request.html':'profile.html';
  const loginLinks=document.querySelectorAll('[data-signup-login]');
  const loginPath='login.html?next='+encodeURIComponent(next);
  const redirect=new URL(loginPath,location.href);redirect.searchParams.set('confirmation','1');
  loginLinks.forEach(link=>{link.href=loginPath;});
+ if(standalone){
+   for(const name of ['displayName','password']){
+     const field=form.elements[name];field.disabled=true;field.required=false;field.closest('.field').classList.add('hidden');
+   }
+   const intro=document.querySelector('main .hero-desc');
+   intro.removeAttribute('data-de');
+   intro.textContent=t('ایمیل را وارد کن. پس از تأیید ایمیل، نام و گذرواژه را انتخاب می‌کنی.','Gib deine E-Mail ein. Mit dem Link wählst du deinen Namen und dein Passwort.');
+ }
  const generic=t('اگر این ایمیل برای ثبت‌نام قابل استفاده است، لینک تأیید را در ایمیل بررسی کن و بعد وارد شو.',"Wenn du diese E-Mail nutzen kannst, bekommst du einen Link. Öffne den Link. Melde dich dann an.");
  const show=text=>{notice.classList.remove('hidden');notice.textContent=text;};
  let pendingEmail='',resendTimer=0,resendBusy=false;
@@ -23,7 +32,7 @@ GL.boot(()=>{
    if(button.disabled||resendBusy||!GLBackend.configured())return;
    const name=form.elements.displayName.value.trim();
    const email=form.elements.email.value.trim();
-   if(!name){show(t('نام نمایشی را وارد کن.',"Gib bitte deinen Namen ein."));form.elements.displayName.focus();return;}
+   if(!standalone&&!name){show(t('نام نمایشی را وارد کن.',"Gib bitte deinen Namen ein."));form.elements.displayName.focus();return;}
    button.disabled=true;resend.disabled=true;show(t('در حال ساخت حساب…',"Dein Konto wird erstellt …"));
    let navigating=false;
    try{

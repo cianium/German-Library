@@ -3,6 +3,7 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {nativeStaffAuth} from './native-staff-auth.mjs';
 import {contentSessionDigest} from './native-content-access.mjs';
+import {nativeAccountPages} from './native-account-pages.mjs';
 import {nativeBlogReview} from './native-blog-review.mjs';
 import {nativeBlogPublic} from './native-blog-public.mjs';
 import {nativeReadingWorkflow} from './native-reading-workflow.mjs';
@@ -39,17 +40,22 @@ async function send(res,response){
 
 // No command-line startup, external host binding or live delivery. This is
 // the independent Node HTTP rehearsal, not a production listener.
-export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock}){
+export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock,accountWebRoot}){
   const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
   const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
   const workflow=nativeReadingWorkflow(db,origin),blog=nativeBlogPublic(db),blogReview=nativeBlogReview(db,origin);
   const staffLogin=staffMfaKey?nativeStaffAuth(db,staffMfaKey,{now:staffClock}):null;
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
+  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot):null;
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     const respond=response=>send(res,response);
     try{
       const target=req.url||'';
       if(req.socket.remoteAddress!=='127.0.0.1'||req.headers.host!=='127.0.0.1:'+server.address().port)return await respond(notFound());
+      if(accountPages&&req.method==='GET'){
+        const page=accountPages(target);
+        if(page)return await respond(page);
+      }
       if(!/^\/[A-Za-z0-9/-]{1,160}$/.test(target)||target.startsWith('//'))return await respond(notFound());
       const isAuth=target.startsWith('/api/native-auth/'),isReading=target.startsWith('/api/native/readings/');
       const isDownload=target.startsWith('/api/native/downloads/');
