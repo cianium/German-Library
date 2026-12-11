@@ -39,11 +39,14 @@ function relatedPage(confirm,phone){
  <script src="assets/auth-account.js"></script><script src="assets/native-account-extra.js"></script></html>`;
 }
 
-export async function buildNativeAccountRehearsal(destination,{phone=false,staff=false,blog=false}={}){
+export async function buildNativeAccountRehearsal(destination,{phone=false,staff=false,blog=false,home=false}={}){
  const output=path.resolve(destination);
+ if(home&&!blog)throw Error('Public home rehearsal requires the native article feed.');
  const contents=new Map();
  const blogAssets=blog?['assets/word-assist.js','assets/word-assist.css']:[];
- for(const file of [...learnerAssets,...blogAssets]){
+ const homeAssets=home?['assets/app.js','assets/home-studio.css','assets/page-index.js',
+   'assets/brand/icon-192.png','assets/brand/reader-preview.webp']:[];
+ for(const file of [...learnerAssets,...blogAssets,...homeAssets]){
    const source=path.join(root,file);
    if(!(await lstat(source)).isFile())throw Error('Missing staged account file: '+file);
    contents.set(file,await readFile(source));
@@ -57,6 +60,16 @@ export async function buildNativeAccountRehearsal(destination,{phone=false,staff
    if(/supabase|data\/content\.js|assets\/backend\.js/i.test(html))throw Error('Legacy account dependency in staging page.');
    if(phone&&file==='login.html')html=html.replace('</h1>','</h1><p><a class="soft-btn" href="/phone.html" data-de="Mit Handynummer anmelden · Test">ورود با شماره تلفن · آزمایشی</a></p>');
    contents.set(file,html);
+ }
+ if(home){
+   let html=await readFile(path.join(root,'index.html'),'utf8');
+   for(const name of [...remove.filter(name=>name!=='app.js'),'practice-state.js'])
+     html=html.replace(`<script defer src="assets/${name}"></script>`,'');
+   html=html.replace('<script defer src="data/content.js"></script>','')
+     .replace('<link rel="manifest" href="site.webmanifest">','')
+     .replace('<body class="lex-home">','<body class="lex-home" data-native-public-home>');
+   if(/supabase|data\/content\.js|assets\/backend\.js/i.test(html)||!html.includes('data-native-public-home'))throw Error('Unexpected public home dependencies.');
+   contents.set('index.html',html);
  }
  for(const [index,name] of extraPages.entries())contents.set(name,relatedPage(index===0,phone));
  contents.set('books.html',await readFile(path.join(root,'tools','fixtures','native-catalog-page.html')));
@@ -87,7 +100,7 @@ export async function buildNativeAccountRehearsal(destination,{phone=false,staff
    await writeFile(file,bytes,{flag:'wx'});
  }
  await writeFile(path.join(output,'native-account-profile.json'),JSON.stringify({
-   profile:'native-account-rehearsal',productionReady:false,paths:[...contents.keys()],...(blog?{publicBlog:true}:{})
+   profile:'native-account-rehearsal',productionReady:false,paths:[...contents.keys()],...(blog?{publicBlog:true}:{}),...(home?{publicHome:true}:{})
  })+'\n',{flag:'wx'});
 }
 

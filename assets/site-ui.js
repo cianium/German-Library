@@ -48,7 +48,7 @@
   const current=location.pathname.split('/').pop()||'index.html';
   const workspacePages=new Set(['admin.html','article-studio.html','article-preview.html','login.html','signup.html','author-request.html','reset-password.html']);
   const isWorkspace=workspacePages.has(current);
-  if(current==='index.html'&&!window.GLBackend?.nativeAccountRehearsal&&window.isSecureContext&&'serviceWorker' in navigator){
+  if(current==='index.html'&&!document.body?.hasAttribute('data-native-public-home')&&!window.GLBackend?.nativeAccountRehearsal&&window.isSecureContext&&'serviceWorker' in navigator){
     const register=()=>navigator.serviceWorker.register('/pwa-worker.js',{updateViaCache:'none'}).catch(()=>{});
     if(document.readyState==='complete')register();
     else window.addEventListener('load',register,{once:true});

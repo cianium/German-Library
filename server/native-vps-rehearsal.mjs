@@ -8,7 +8,6 @@ import {nativeCatalog} from './native-catalog.mjs';
 import {nativePhoneHttp} from './native-phone-http.mjs';
 import {nativeAccountPages} from './native-account-pages.mjs';
 import {nativeBlogReview} from './native-blog-review.mjs';
-import {nativeBlogPages} from './native-blog-pages.mjs';
 import {nativeBlogPublic} from './native-blog-public.mjs';
 import {nativeReadingWorkflow} from './native-reading-workflow.mjs';
 import {nativePrivateDownloads} from './native-private-downloads.mjs';
@@ -44,7 +43,7 @@ async function send(res,response){
 
 // No command-line startup, external host binding or live delivery. This is
 // the independent Node HTTP rehearsal, not a production listener.
-export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock,accountWebRoot,phoneOtpFixture,publicBlog=false}){
+export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock,accountWebRoot,phoneOtpFixture,publicBlog=false,publicHome=false}){
   const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
   const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
   const workflow=nativeReadingWorkflow(db,origin),blog=nativeBlogPublic(db),blogReview=nativeBlogReview(db,origin);
@@ -52,9 +51,10 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
   const staffPageAllowed=Boolean(downloads&&staffLogin&&accountWebRoot);
   const phone=phoneOtpFixture&&accountWebRoot?nativePhoneHttp(db,{origin,fixture:phoneOtpFixture}):null;
+  if(publicHome&&!publicBlog)throw Error('Public home rehearsal requires the native article feed.');
   if(publicBlog&&!accountWebRoot)throw Error('Blog rehearsal requires a web bundle.');
-  const blogPages=publicBlog?nativeBlogPages(db,origin):null;
-  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot,{phoneEnabled:!!phone,staffEnabled:staffPageAllowed,blogEnabled:publicBlog}):null;
+  const blogPages=publicBlog?(await import('./native-blog-pages.mjs')).nativeBlogPages(db,origin):null;
+  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot,{phoneEnabled:!!phone,staffEnabled:staffPageAllowed,blogEnabled:publicBlog,homeEnabled:publicHome}):null;
   if(phone&&!accountPages('/phone.html'))throw Error('Expected the opt-in phone preview bundle.');
   const intake=staffPageAllowed&&accountPages('/staff.html')?await nativeBookIntake(db,storageRoot,origin):null;
   const catalog=accountPages?nativeCatalog(db,{downloadsEnabled:Boolean(downloads)}):null;
