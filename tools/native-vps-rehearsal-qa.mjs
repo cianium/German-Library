@@ -5,13 +5,12 @@ import {sealStaffTotp,staffTotpAt} from '../server/native-staff-auth.mjs';
 import {copyFile,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {createRequire} from 'node:module';
+import {nativeTestDatabase} from './lib/native-test-database.mjs';
 import {nativeMigrationManifest,nativeMigrationPreflight} from '../server/native-migration-preflight.mjs';
 import {nativeSessions} from '../server/native-sessions.mjs';
 import {startNativeVpsRehearsal} from '../server/native-vps-rehearsal.mjs';
-const require=createRequire(import.meta.url);
-const {PGlite}=require(process.env.LEX_FIXTURE_PGLITE_MODULE||'@electric-sql/pglite');
-let db=new PGlite('memory://'),app;
+const fixture=await nativeTestDatabase();
+let db,app;
 const deliveries=[],recoveries=[];
 const staffMfaKey=randomBytes(32),adminSeed=randomBytes(20);
 let staffTime=1_800_000_000_000;const staffClock=()=>staffTime;
@@ -47,6 +46,7 @@ async function download(id,expected,{auth=true}={}){
   return Buffer.from(await res.arrayBuffer());
 }
 try{
+  db=await fixture.open();
   await start();
   await call('/health',503);
   const migrations=new URL('../backend/native/',import.meta.url);
@@ -159,15 +159,15 @@ try{
   await db.query("UPDATE lex_catalog.readings SET publication='archived' WHERE slug='fictional-text'");
   await download(file,404);
   await db.query("UPDATE lex_catalog.readings SET publication='published' WHERE slug='fictional-text'");
-  const backup=await db.dumpDataDir('gzip');
+  const backup=await fixture.backup(db);
   const backupFile=path.join(tmp,'download.backup');
   await copyFile(path.join(storageRoot,file),backupFile);
-  assert.ok(backup.size>0);
+  if(typeof backup!=='string')assert.ok(backup.size>0);
   await app.close();app=null;await db.close();
   await rm(storageRoot,{recursive:true});
   storageRoot=path.join(tmp,'restored');
   await mkdir(storageRoot,{mode:0o700});
-  db=new PGlite({loadDataDir:backup});await start();
+  db=await fixture.open(backup);await start();
   assert.deepEqual(await nativeMigrationPreflight(onlyRead,recorded),plan);
   await download(file,404);
   await copyFile(backupFile,path.join(storageRoot,file));
@@ -192,9 +192,10 @@ try{
   await call(reading,404);
   await download(file,404);
   await download(file,404);
-  console.log('Native VPS HTTP rehearsal PASS: schema readiness, registration, recovery, trial, staff MFA and publication/audit, protected reading/download, logout and PGlite restore. No cloud services.');
+  console.log('Native VPS HTTP rehearsal PASS: schema readiness, registration, recovery, trial, staff MFA and publication/audit, protected reading/download, logout and '+fixture.engine+' restore. No cloud services.');
 }finally{
   await app?.close();
-  await db.close();
+  await db?.close();
+  await fixture.dispose();
   await rm(tmp,{recursive:true,force:true});
 }

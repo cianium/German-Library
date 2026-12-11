@@ -10,7 +10,7 @@ const files=[
   'server/native-protected-readings.mjs','server/native-private-downloads.mjs',
   'server/native-content-access.mjs','server/native-migration-preflight.mjs','server/native-reading-workflow.mjs','server/native-reading-transfer-plan.mjs','server/native-sessions.mjs',
   'server/native-signup-confirmation.mjs','server/native-staff-auth.mjs','server/native-vps-rehearsal.mjs',
-  'tools/native-vps-rehearsal-qa.mjs','tools/native-staff-browser-qa.mjs','tools/native-reading-transfer-qa.mjs','tools/native-blog-snapshots-qa.mjs','tools/native-coach-allowance-qa.mjs','tools/native-blog-review-qa.mjs',
+  'tools/native-vps-rehearsal-qa.mjs','tools/native-staff-browser-qa.mjs','tools/lib/native-test-database.mjs','tools/native-reading-transfer-qa.mjs','tools/native-blog-snapshots-qa.mjs','tools/native-coach-allowance-qa.mjs','tools/native-blog-review-qa.mjs',
   'tools/fixtures/native-staff.html','tools/fixtures/native-staff.css','tools/fixtures/native-staff.js',
   'docs/NATIVE_REHEARSAL_PACKAGE_FA.md'
 ];

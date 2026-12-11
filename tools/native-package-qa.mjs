@@ -30,7 +30,7 @@ try{
     await assert.rejects(access(path.join(a,absent)),{code:'ENOENT'});
   }
   const qa=execFileSync(process.execPath,['tools/native-vps-rehearsal-qa.mjs'],{cwd:a,env,encoding:'utf8'});
-  assert.match(qa,/PGlite restore. No cloud services/);
+  assert.match(qa,/(?:PGlite|PostgreSQL 17\.[0-9]+[^\n]*?) restore\. No cloud services/);
   const transfer=execFileSync(process.execPath,['tools/native-reading-transfer-qa.mjs'],{cwd:a,env,encoding:'utf8'});
   assert.match(transfer,/Read-only native text transfer PASS/);
   const blog=execFileSync(process.execPath,['tools/native-blog-snapshots-qa.mjs'],{cwd:a,env,encoding:'utf8'});

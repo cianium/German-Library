@@ -1,3 +1,4 @@
+import {nativeTestDatabase} from './lib/native-test-database.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -7,12 +8,14 @@ import {nativeMigrationManifest} from '../server/native-migration-preflight.mjs'
 import {learnerPasswordDigest} from '../server/native-learner-auth.mjs';
 import {sealStaffTotp,staffTotpAt} from '../server/native-staff-auth.mjs';
 const require=createRequire(import.meta.url);
-const {PGlite}=require(process.env.LEX_FIXTURE_PGLITE_MODULE||'@electric-sql/pglite');
 const {chromium}=require(process.env.PLAYWRIGHT_DIR||'playwright');
-const db=new PGlite('memory://'),staffMfaKey=randomBytes(32),now=1_800_000_000_000;
-const app=await startNativeVpsRehearsal({db,staffMfaKey,staffClock:()=>now,deliverFixture:()=>{}});
+const fixture=await nativeTestDatabase();
+let db,app;
+const staffMfaKey=randomBytes(32),now=1_800_000_000_000;
 let browser;
 try{
+  db=await fixture.open();
+  app=await startNativeVpsRehearsal({db,staffMfaKey,staffClock:()=>now,deliverFixture:()=>{}});
   for(const entry of await nativeMigrationManifest())await db.exec(await readFile(new URL('../backend/native/'+entry.filename,import.meta.url),'utf8'));
   browser=await chromium.launch({executablePath:process.env.LEXIPFAD_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
   const staticFiles={'/staff':['native-staff.html','text/html; charset=utf-8'],
@@ -90,6 +93,6 @@ try{
     await page.reload();await page.locator('#login').waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
-    console.log('Native staff browser PASS:',width,'Persian RTL, MFA, draft conflict, publish/archive, sign-out.');
+    console.log('Native staff browser PASS:',width,'Persian RTL, MFA, draft conflict, publish/archive, sign-out.',fixture.engine);
   }
-}finally{await browser?.close();await app.close();await db.close();}
+}finally{await browser?.close();await app?.close();await db?.close();await fixture.dispose();}

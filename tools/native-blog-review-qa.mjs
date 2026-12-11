@@ -1,16 +1,15 @@
+import {nativeTestDatabase} from './lib/native-test-database.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {createRequire} from 'node:module';
 import {nativeMigrationManifest} from '../server/native-migration-preflight.mjs';
 import {nativeSessions} from '../server/native-sessions.mjs';
 import {staffTotpAt,sealStaffTotp} from '../server/native-staff-auth.mjs';
 import {learnerPasswordDigest} from '../server/native-learner-auth.mjs';
 import {startNativeVpsRehearsal} from '../server/native-vps-rehearsal.mjs';
-const require=createRequire(import.meta.url);
-const {PGlite}=require(process.env.LEX_FIXTURE_PGLITE_MODULE||'@electric-sql/pglite');
-const db=new PGlite('memory://'),staffMfaKey=randomBytes(32),seed=randomBytes(20),now=1_800_000_000_000;
-const app=await startNativeVpsRehearsal({db,staffMfaKey,staffClock:()=>now,deliverFixture:()=>{}});
+const fixture=await nativeTestDatabase();
+let db,app;
+const staffMfaKey=randomBytes(32),seed=randomBytes(20),now=1_800_000_000_000;
 let adminCookie;
 function call(path,{body,cookie,origin=app.origin}={}){
   return fetch(app.url+path,{method:body===undefined?'GET':'POST',redirect:'manual',headers:{
@@ -24,6 +23,8 @@ async function status(path,code,options){
   return res.json();
 }
 try{
+  db=await fixture.open();
+  app=await startNativeVpsRehearsal({db,staffMfaKey,staffClock:()=>now,deliverFixture:()=>{}});
   for(const entry of await nativeMigrationManifest())await db.exec(await readFile(new URL('../backend/native/'+entry.filename,import.meta.url),'utf8'));
   const {rows:[owner,other,admin]}=await db.query("INSERT INTO lex_identity.accounts(role) VALUES ('author'),('editor'),('admin') RETURNING id,session_epoch");
   const sessions=nativeSessions(db);
@@ -98,5 +99,5 @@ try{
   assert.equal((await db.query('SELECT count(*)::int AS n FROM lex_blog.review_audit')).rows[0].n,4);
   await db.query("UPDATE lex_identity.accounts SET role='learner' WHERE id=$1",[admin.id]);
   assert.equal((await approve(privateItem,1)).status,404);
-  console.log('Native blog review HTTP PASS: MFA roles, exact submitted revision, duplicates, atomic audit, future and private access.');
-}finally{await app.close();await db.close();}
+  console.log('Native blog review HTTP PASS: MFA roles, exact submitted revision, duplicates, atomic audit, future and private access on '+fixture.engine+'.');
+}finally{await app?.close();await db?.close();await fixture.dispose();}

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createRequire} from 'node:module';
+import {nativeTestDatabase} from './lib/native-test-database.mjs';
 import {nativeMigrationManifest} from '../server/native-migration-preflight.mjs';
 import {startNativeVpsRehearsal} from '../server/native-vps-rehearsal.mjs';
-const require=createRequire(import.meta.url);
-const {PGlite}=require(process.env.LEX_FIXTURE_PGLITE_MODULE||'@electric-sql/pglite');
-let db=new PGlite('memory://'),app;
+const fixture=await nativeTestDatabase();
+let db,app;
 const start=async()=>{app=await startNativeVpsRehearsal({db,deliverFixture:()=>{}});};
 const prefix='/api/native/blog/';
 async function read(slug,code){
@@ -16,6 +15,7 @@ async function read(slug,code){
   return res.json();
 }
 try{
+  db=await fixture.open();
   for(const entry of await nativeMigrationManifest())await db.exec(await readFile(new URL('../backend/native/'+entry.filename,import.meta.url),'utf8'));
   const {rows:[owner,reviewer]}=await db.query("INSERT INTO lex_identity.accounts(role) VALUES ('author'),('admin') RETURNING id");
   const allocate=async(...slugs)=>{
@@ -65,9 +65,9 @@ try{
     ON r.article_id=a.id AND r.revision=a.working_revision WHERE a.id=$1 AND a.author_id=$2`,[id,owner.id])).rows[0];
   assert.equal(staff.body_text,long);
   assert.deepEqual(staff.editorial_metadata,{reviewNote:'Private editorial note'});
-  const backup=await db.dumpDataDir('gzip');
+  const backup=await fixture.backup(db);
   await app.close();app=null;await db.close();
-  db=new PGlite({loadDataDir:backup});await start();
+  db=await fixture.open(backup);await start();
   assert.equal(await read('released-original',308),prefix+'published-replacement');
   assert.deepEqual((await read('published-replacement',200)).article,replacement);
   await read('first-future',404);
@@ -82,5 +82,5 @@ try{
   await approve(restricted,2,'-1 day');
   await read('former-public',404);
   await read('restricted-revision',404);
-  console.log('Native blog snapshot HTTP PASS: public and private versions, future release, old slug, archive, metadata and restore.');
-}finally{await app?.close();await db.close();}
+  console.log('Native blog snapshot HTTP PASS: public and private versions, future release, old slug, archive, metadata and '+fixture.engine+' restore.');
+}finally{await app?.close();await db?.close();await fixture.dispose();}
