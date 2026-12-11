@@ -1,0 +1,9 @@
+.native-library { padding-block: 1.25rem 3rem; }
+.native-library section { margin-block-start: 1.25rem; }
+.native-library-header { display: grid; gap: .75rem; }
+.native-library-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.native-library button, .native-library a { min-block-size: 44px; }
+.native-library-grid { list-style: none; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); }
+.native-library-grid > li { display: grid; gap: .5rem; align-content: start; overflow-wrap: anywhere; }
+.native-reading p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.native-library [hidden] { display: none !important; }

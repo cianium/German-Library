@@ -6,7 +6,7 @@ export async function nativeAccountPages(directory){
  const root=await realpath(directory);
  const manifest=JSON.parse(await readFile(path.join(root,'native-account-profile.json'),'utf8'));
  if(manifest.profile!=='native-account-rehearsal'||manifest.productionReady!==false||!Array.isArray(manifest.paths))throw Error('Expected the staged account bundle.');
- const allowed=/^(?:(?:login|signup|reset-password|confirm-account|profile)\.html|assets\/(?:brand\/)?[-A-Za-z0-9]+\.(?:js|css|png|ico))$/;
+ const allowed=/^(?:(?:login|signup|reset-password|confirm-account|profile|books)\.html|assets\/(?:brand\/)?[-A-Za-z0-9]+\.(?:js|css|png|ico))$/;
  const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.ico':'image/x-icon'};
  const files=new Map();
  for(const entry of manifest.paths){

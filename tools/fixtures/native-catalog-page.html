@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Lexipfad · Bibliothek</title>
+<script src="/assets/learner-i18n.js"></script>
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/native-catalog-page.css">
+<script src="/assets/native-catalog-page.js" defer></script>
+</head>
+<body>
+<main class="shell native-library">
+ <header class="neo-card page-card native-library-header">
+  <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Lexipfad</p>
+  <h1 data-fa="کتابخانه">Bibliothek</h1>
+  <p data-fa="نسخهٔ آزمایشی · فقط دادهٔ ساختگی">Nur Test · Keine echten Inhalte</p>
+  <nav class="native-library-actions" aria-label="Konto und Sprache" data-fa-aria-label="حساب و زبان">
+   <a class="soft-btn" href="/login.html" data-fa="ورود">Anmelden</a>
+   <a class="soft-btn" href="/profile.html" data-fa="حساب و هدیه">Konto und Geschenk</a>
+   <button class="soft-btn" type="button" data-lex-toggle><span>پارسی</span></button>
+  </nav>
+ </header>
+ <section aria-labelledby="catalog-heading">
+  <h2 id="catalog-heading" data-fa="متن‌ها">Texte</h2>
+  <p id="catalog-status" role="status"></p>
+  <ul id="catalog-list" class="native-library-grid"></ul>
+  <button class="soft-btn" type="button" id="catalog-next" hidden data-fa="نمایش بیشتر">Mehr zeigen</button>
+ </section>
+ <section class="neo-card page-card native-reading" id="catalog-reading" aria-labelledby="reading-title" hidden>
+  <h2 id="reading-title" dir="auto" tabindex="-1"></h2>
+  <p id="reading-body" dir="auto"></p>
+  <button class="soft-btn" id="reading-close" type="button" data-fa="بستن متن">Text schließen</button>
+ </section>
+</main>
+</body>
+</html>

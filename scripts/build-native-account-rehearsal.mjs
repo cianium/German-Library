@@ -11,7 +11,7 @@ export const learnerAssets=[
  'assets/brand/favicon.ico','assets/brand/favicon-32.png','assets/brand/favicon-16.png','assets/brand/apple-touch-icon.png',
  'assets/brand/lexipfad-icon.png','assets/brand/lexipfad-wordmark-light.png','assets/brand/lexipfad-wordmark-dark.png'
 ];
-export const nativeAccountAssets=['assets/native-account-adapter.js','assets/native-account-extra.js'];
+export const nativeAccountAssets=['assets/native-account-adapter.js','assets/native-account-extra.js','assets/native-catalog-page.js','assets/native-catalog-page.css'];
 const remove=['runtime-config.js','vendor/supabase-js-2.117.2.js','app.js','backend.js'];
 const scripts='<script src="assets/native-account-adapter.js"></script><script src="assets/learner-i18n.js"></script>';
 const mark='<p class="notice" data-de="Nur Test · Kein echter Account.">محیط آزمایشی · بدون حساب واقعی</p>';
@@ -23,6 +23,7 @@ function relatedPage(confirm){
  <button class="primary-btn" type="submit" data-de="Konto bestätigen">تأیید حساب</button></form>
  <a href="/signup.html" data-de="Neuen Link holen">درخواست لینک تازه</a>`:
  `<p id="native-account-name" dir="auto"></p>
+ <p><a class="soft-btn" href="/books.html" data-de="Zur Bibliothek">رفتن به کتابخانه</a></p>
  <section aria-labelledby="membership-title"><h2 id="membership-title" data-de="Dein Zugang">دسترسی حساب</h2>
  <p id="native-membership" role="status" tabindex="-1"></p>
  <button class="primary-btn" id="native-trial" type="button" data-de="14 Tage als Geschenk starten" hidden>شروع هدیهٔ ۱۴ روزه</button>
@@ -55,6 +56,7 @@ export async function buildNativeAccountRehearsal(destination){
    contents.set(file,html);
  }
  for(const [index,name] of extraPages.entries())contents.set(name,relatedPage(index===0));
+ contents.set('books.html',await readFile(path.join(root,'tools','fixtures','native-catalog-page.html')));
  for(const name of nativeAccountAssets)contents.set(name,await readFile(path.join(root,'tools','fixtures',path.basename(name))));
  await mkdir(output);
  for(const [name,bytes] of contents){

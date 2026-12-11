@@ -3,6 +3,7 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {nativeStaffAuth} from './native-staff-auth.mjs';
 import {contentSessionDigest} from './native-content-access.mjs';
+import {nativeCatalog} from './native-catalog.mjs';
 import {nativeAccountPages} from './native-account-pages.mjs';
 import {nativeBlogReview} from './native-blog-review.mjs';
 import {nativeBlogPublic} from './native-blog-public.mjs';
@@ -47,6 +48,7 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
   const staffLogin=staffMfaKey?nativeStaffAuth(db,staffMfaKey,{now:staffClock}):null;
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
   const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot):null;
+  const catalog=accountPages?nativeCatalog(db,{downloadsEnabled:Boolean(downloads)}):null;
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     const respond=response=>send(res,response);
     try{
@@ -58,13 +60,14 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       }
       if(!/^\/[A-Za-z0-9/-]{1,160}$/.test(target)||target.startsWith('//'))return await respond(notFound());
       const isAuth=target.startsWith('/api/native-auth/'),isReading=target.startsWith('/api/native/readings/');
+      const isCatalog=target==='/api/native/catalog'||target.startsWith('/api/native/catalog/');
       const isDownload=target.startsWith('/api/native/downloads/');
       const isWorkflow=target.startsWith('/api/native/admin/readings/');
       const isStaffLogin=target==='/api/native-staff-auth/login';
       const isStaffSession=target==='/api/native-staff-auth/session';
       const isBlog=target.startsWith('/api/native/blog/');
       const isBlogReview=target.startsWith('/api/native/admin/blog-review/');
-      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!isStaffSession&&!isBlog&&!isBlogReview&&!allowedPaths.has(target))return await respond(notFound());
+      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!isStaffSession&&!isBlog&&!isBlogReview&&!isCatalog&&!allowedPaths.has(target))return await respond(notFound());
       const expected=(isWorkflow||isBlogReview)&&req.method==='POST'?'POST':isAuth||isStaffLogin||target==='/api/native/membership/trial'?'POST':'GET';
       if(req.method!==expected)return await respond(json(405,{status:'method_not_allowed'},{Allow:expected}));
       if(expected==='POST'&&req.headers.origin!==origin)return await respond(json(403,{status:'forbidden'}));
@@ -107,6 +110,7 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       }
       if(isAuth)return await respond(await auth(request,req.socket.remoteAddress));
       if(isWorkflow)return await respond(await workflow(request));
+      if(isCatalog)return await respond(catalog?await catalog(request):notFound());
       if(isReading)return await respond(await readings(request));
       if(isBlog)return await respond(await blog(request));
       if(isBlogReview)return await respond(await blogReview(request));
