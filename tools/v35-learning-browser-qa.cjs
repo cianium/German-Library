@@ -24,7 +24,7 @@ const mock=`
   currentUser:current,currentRole:role,isStaff:()=>['admin','editor','author'].includes(role()),
   refreshAuth:async()=>({user:current(),role:role()}),
   getClient:()=>({from:t=>{if(t!=='profiles')throw Error('unexpected table');return profile}}),
-  signIn:async email=>{if(email==='invalid@example.test')throw Error('invalid credentials');sessionStorage.setItem(loginKey,email==='staff@example.test'?'author':'learner');return {user:u,role:role()}},
+  signIn:async email=>{if(email==='invalid@example.test')throw Error('invalid credentials');sessionStorage.setItem(loginKey,email==='staff@example.test'?'author':email==='admin@example.test'?'admin':'learner');return {user:u,role:role()}},
   signUp:async()=>{sessionStorage.setItem(loginKey,'learner');return {session:{},user:u}},
   signOut:async()=>{sessionStorage.removeItem(loginKey);changed()},
   requireStaff:async()=>({allowed:false,reason:current()?'role':'login',role:role()})
@@ -131,15 +131,33 @@ sys.stdout.buffer.write(f.getvalue())
   await p.locator('#profileDisplayName').fill('زبان‌آموز QA');await p.getByRole('button',{name:'ذخیرهٔ نام'}).click();
   await p.getByText('نام نمایشی ذخیره شد.').waitFor();
   assert.equal(await p.locator('#profileWorkspace').isVisible(),false);
-  await p.getByRole('button',{name:'خروج از حساب'}).click();await p.getByText('وارد حساب نشده‌ای.').waitFor();
-  await p.goto(origin+'/login.html?next=admin.html');
-  await p.locator('#email').fill('qa@example.test');await p.locator('#password').fill('fixture-password');
-  await p.getByRole('button',{name:'ورود',exact:true}).click();await p.waitForURL('**/profile.html?notice=workspace');
+  // A signed-in learner is still denied when navigating straight to the admin panel.
   await p.goto(origin+'/admin.html');await p.getByText('این حساب دسترسی مدیریتی ندارد.').waitFor();
   assert.equal(await p.locator('#adminApp').isVisible(),false);
-  await p.goto(origin+'/login.html?next=admin.html');
-  await p.locator('#email').fill('staff@example.test');await p.locator('#password').fill('fixture-password');
-  await p.getByRole('button',{name:'ورود',exact:true}).click();await p.waitForURL('**/article-studio.html');
+  await p.goto(origin+'/profile.html');
+  await p.getByRole('button',{name:'خروج از حساب'}).click();await p.getByText('وارد حساب نشده‌ای.').waitFor();
+  // Staff sign-in must not take an ineligible account to an unrelated page.
+  for(const email of ['qa@example.test','staff@example.test']){
+    await p.goto(origin+'/login.html?next=admin.html');
+    await p.getByRole('heading',{name:'ورود به فضای کاری',exact:true}).waitFor();
+    assert.equal(await p.locator('[data-login-signup]').isVisible(),false);
+    await p.locator('#email').fill(email);await p.locator('#password').fill('fixture-password');
+    await p.getByRole('button',{name:'ورود',exact:true}).click();
+    await p.getByText('این حساب به مقصد انتخابی دسترسی ندارد. با حساب کاری مناسب وارد شو.',{exact:true}).waitFor();
+    assert.equal(p.url(),origin+'/login.html?next=admin.html');
+    assert.equal(await p.evaluate(()=>window.GLBackend.currentUser()),null);
+  }
+  await p.goto(origin+'/admin.html');
+  await p.getByText('برای ورود به مدیریت، با حساب مدیر یا ویراستار وارد شو. نویسندگان پنل جدا دارند.').waitFor();
+  assert.equal(await p.locator('#adminApp').isVisible(),false);
+  for(const [route,email] of [['article-studio.html','staff@example.test'],['admin.html','admin@example.test']]){
+    await p.goto(origin+'/login.html?next='+route);
+    await p.locator('#email').fill(email);await p.locator('#password').fill('fixture-password');
+    await p.getByRole('button',{name:'ورود',exact:true}).click();
+    await p.waitForURL(origin+'/'+route);
+    assert.equal(await p.evaluate(()=>window.GLBackend.currentRole()),route==='admin.html'?'admin':'author');
+    await p.evaluate(()=>window.GLBackend.signOut());
+  }
   await p.goto(origin+'/signup.html');
   await p.locator('input[name=email]').fill('new@example.test');await p.locator('input[name=displayName]').fill('ثبت‌نام آزمایشی');
   await p.locator('input[name=password]').fill('fixture-password');await p.locator('#signupForm button[type=submit]').click();
