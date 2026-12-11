@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Lexipfad · Anmeldung</title>
+<link rel="icon" href="/assets/brand/favicon-32.png" sizes="32x32">
+<script src="/assets/learner-i18n.js"></script>
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/auth-account.css">
+<script src="/assets/native-phone-page.js" defer></script>
+</head>
+<body>
+<main id="main" class="shell auth-page">
+ <section class="neo-card page-card auth-card" aria-labelledby="phone-title">
+  <p class="notice" data-de="Nur Test · Keine echte SMS.">محیط آزمایشی · بدون پیامک واقعی</p>
+  <h1 id="phone-title" data-de="Mit Handynummer anmelden">ورود با شماره تلفن</h1>
+  <form id="phone-start" class="auth-form">
+   <div class="field"><label for="phone" data-de="Deine Handynummer">شماره تلفن تو</label>
+    <input class="input" type="tel" id="phone" name="phone" autocomplete="tel" maxlength="40" dir="ltr" required>
+   </div>
+   <button class="primary-btn" type="submit" data-de="Code anfordern">دریافت کد</button>
+  </form>
+  <form id="phone-code" class="auth-form hidden" hidden>
+   <div class="field"><label for="otp" data-de="Code mit 6 Zahlen">کد شش رقمی</label>
+    <input class="input" id="otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" minlength="6" dir="ltr" required>
+   </div>
+   <button class="primary-btn" type="submit" data-de="Code prüfen">تأیید کد</button>
+  </form>
+  <form id="phone-profile" class="auth-form hidden" hidden>
+   <div class="field"><label for="given" data-de="Vorname">نام</label>
+    <input class="input" id="given" name="firstName" autocomplete="given-name" maxlength="40" dir="auto" required>
+   </div>
+   <div class="field"><label for="family" data-de="Nachname">نام خانوادگی</label>
+    <input class="input" id="family" name="lastName" autocomplete="family-name" maxlength="40" dir="auto" required>
+   </div>
+   <button class="primary-btn" type="submit" data-de="Konto erstellen">ساخت حساب</button>
+  </form>
+  <p id="phone-status" role="status" aria-live="polite"></p>
+  <button class="soft-btn hidden" id="phone-restart" type="button" hidden data-de="Zur Nummer zurück">بازگشت به شماره</button>
+  <p><a href="/login.html" data-de="Mit E-Mail anmelden">ورود با ایمیل</a></p>
+  <button class="soft-btn" type="button" data-lex-toggle><span>پارسی</span></button>
+ </section>
+</main>
+</body></html>

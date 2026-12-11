@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import {gzipSync} from 'node:zlib';
 
 const root=path.resolve(import.meta.dirname,'..');
 const out=path.join(root,'dist');
@@ -75,5 +76,18 @@ Disallow: /profile.html\nDisallow: /practice.html\nDisallow: /placement.html\nDi
 }else{
   console.warn('SITE_URL/VERCEL_URL is unavailable; sitemap.xml was not generated for this build.');
 }
+// Precompress large static text once per deployment, not once per request.
+function gzipStatic(directory){
+  for(const entry of fs.readdirSync(directory,{withFileTypes:true})){
+    const file=path.join(directory,entry.name);
+    if(entry.isDirectory()){gzipStatic(file);continue;}
+    if(!entry.isFile()||entry.name==='runtime-config.js'||!/[.](?:html|css|js|json|txt|svg|webmanifest)$/i.test(entry.name))continue;
+    const raw=fs.readFileSync(file);
+    if(raw.length<1024)continue;
+    const compressed=gzipSync(raw,{level:9});
+    if(compressed.length+64<raw.length)fs.writeFileSync(file+'.gz',compressed);
+  }
+}
+gzipStatic(out);
 console.log(`Production bundle created: ${out}`);
 console.log(siteUrl?`Canonical site base for sitemap: ${siteUrl}`:'Sitemap skipped (site URL unknown).');

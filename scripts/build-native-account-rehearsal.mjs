@@ -38,7 +38,7 @@ function relatedPage(confirm){
  <script src="assets/auth-account.js"></script><script src="assets/native-account-extra.js"></script></html>`;
 }
 
-export async function buildNativeAccountRehearsal(destination){
+export async function buildNativeAccountRehearsal(destination,{phone=false}={}){
  const output=path.resolve(destination);
  const contents=new Map();
  for(const file of learnerAssets){
@@ -53,11 +53,16 @@ export async function buildNativeAccountRehearsal(destination){
    if(!html.includes('<script src="assets/learner-i18n.js"></script>')||!html.includes('</h1>'))throw Error('Missing auth page anchors.');
    html=html.replace('<script src="assets/learner-i18n.js"></script>',scripts).replace('</h1>','</h1>'+mark);
    if(/supabase|data\/content\.js|assets\/backend\.js/i.test(html))throw Error('Legacy account dependency in staging page.');
+   if(phone&&file==='login.html')html=html.replace('</h1>','</h1><p><a class="soft-btn" href="/phone.html" data-de="Mit Handynummer anmelden · Test">ورود با شماره تلفن · آزمایشی</a></p>');
    contents.set(file,html);
  }
  for(const [index,name] of extraPages.entries())contents.set(name,relatedPage(index===0));
  contents.set('books.html',await readFile(path.join(root,'tools','fixtures','native-catalog-page.html')));
  for(const name of nativeAccountAssets)contents.set(name,await readFile(path.join(root,'tools','fixtures',path.basename(name))));
+ if(phone){
+   contents.set('phone.html',await readFile(path.join(root,'tools','fixtures','native-phone-page.html')));
+   contents.set('assets/native-phone-page.js',await readFile(path.join(root,'tools','fixtures','native-phone-page.js')));
+ }
  await mkdir(output);
  for(const [name,bytes] of contents){
    const file=path.join(output,name);

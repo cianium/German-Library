@@ -14,7 +14,8 @@ const expected=new Map([
   ['0011_staff_mfa.sql',['lex_identity.staff_credentials','lex_identity.staff_login_budget','lex_identity.sessions.staff_mfa_at']],
   ['0012_blog_snapshots.sql',['lex_blog','lex_blog.articles','lex_blog.routes','lex_blog.revisions','lex_blog.publications']],
   ['0013_coach_allowance.sql',['lex_billing.coach_limits','lex_billing.coach_account_usage','lex_billing.coach_platform_usage']],
-  ['0014_blog_review.sql',['lex_blog.review_requests','lex_blog.review_audit']]
+  ['0014_blog_review.sql',['lex_blog.review_requests','lex_blog.review_audit']],
+  ['0015_learner_phone_otp.sql',['lex_identity.accounts.verified_phone_key','lex_identity.accounts.first_name','lex_identity.accounts.last_name','lex_identity.phone_challenges','lex_identity.phone_request_budgets']]
 ]);
 const folder=new URL('../backend/native/',import.meta.url);
 

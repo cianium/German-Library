@@ -2,11 +2,11 @@ import {readFile,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 
 // Separate staging asset manifest only. A production dist or a symlink is rejected.
-export async function nativeAccountPages(directory){
+export async function nativeAccountPages(directory,{phoneEnabled=false}={}){
  const root=await realpath(directory);
  const manifest=JSON.parse(await readFile(path.join(root,'native-account-profile.json'),'utf8'));
  if(manifest.profile!=='native-account-rehearsal'||manifest.productionReady!==false||!Array.isArray(manifest.paths))throw Error('Expected the staged account bundle.');
- const allowed=/^(?:(?:login|signup|reset-password|confirm-account|profile|books)\.html|assets\/(?:brand\/)?[-A-Za-z0-9]+\.(?:js|css|png|ico))$/;
+ const allowed=/^(?:(?:login|signup|reset-password|confirm-account|profile|books|phone)\.html|assets\/(?:brand\/)?[-A-Za-z0-9]+\.(?:js|css|png|ico))$/;
  const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.ico':'image/x-icon'};
  const files=new Map();
  for(const entry of manifest.paths){
@@ -15,6 +15,7 @@ export async function nativeAccountPages(directory){
    if(!resolved.startsWith(root+path.sep)||resolved!==file||!(await lstat(file)).isFile())throw Error('Invalid staged account file.');
    files.set('/'+entry,{body:await readFile(file),type:types[path.extname(entry)]});
  }
+ if(files.has('/phone.html')&&(!phoneEnabled||!files.has('/assets/native-phone-page.js')))throw Error('Phone preview requires a fixture delivery adapter.');
  const controls={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',
    'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
  return target=>{

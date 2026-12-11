@@ -4,6 +4,7 @@ import {pipeline} from 'node:stream/promises';
 import {nativeStaffAuth} from './native-staff-auth.mjs';
 import {contentSessionDigest} from './native-content-access.mjs';
 import {nativeCatalog} from './native-catalog.mjs';
+import {nativePhoneHttp} from './native-phone-http.mjs';
 import {nativeAccountPages} from './native-account-pages.mjs';
 import {nativeBlogReview} from './native-blog-review.mjs';
 import {nativeBlogPublic} from './native-blog-public.mjs';
@@ -41,13 +42,15 @@ async function send(res,response){
 
 // No command-line startup, external host binding or live delivery. This is
 // the independent Node HTTP rehearsal, not a production listener.
-export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock,accountWebRoot}){
+export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecoveryFixture,storageRoot,staffMfaKey,staffClock,accountWebRoot,phoneOtpFixture}){
   const auth=createNativeAuthRehearsal({db,origin,deliverFixture,deliverRecoveryFixture});
   const sessions=nativeSessions(db),membership=nativeMembership(db),readings=nativeProtectedReadings(db);
   const workflow=nativeReadingWorkflow(db,origin),blog=nativeBlogPublic(db),blogReview=nativeBlogReview(db,origin);
   const staffLogin=staffMfaKey?nativeStaffAuth(db,staffMfaKey,{now:staffClock}):null;
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
-  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot):null;
+  const phone=phoneOtpFixture&&accountWebRoot?nativePhoneHttp(db,{origin,fixture:phoneOtpFixture}):null;
+  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot,{phoneEnabled:!!phone}):null;
+  if(phone&&!accountPages('/phone.html'))throw Error('Expected the opt-in phone preview bundle.');
   const catalog=accountPages?nativeCatalog(db,{downloadsEnabled:Boolean(downloads)}):null;
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     const respond=response=>send(res,response);
@@ -59,6 +62,8 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         if(page)return await respond(page);
       }
       if(!/^\/[A-Za-z0-9/-]{1,160}$/.test(target)||target.startsWith('//'))return await respond(notFound());
+      const isPhone=target.startsWith('/api/native-phone/');
+      if(isPhone&&!phone)return await respond(notFound());
       const isAuth=target.startsWith('/api/native-auth/'),isReading=target.startsWith('/api/native/readings/');
       const isCatalog=target==='/api/native/catalog'||target.startsWith('/api/native/catalog/');
       const isDownload=target.startsWith('/api/native/downloads/');
@@ -67,8 +72,8 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
       const isStaffSession=target==='/api/native-staff-auth/session';
       const isBlog=target.startsWith('/api/native/blog/');
       const isBlogReview=target.startsWith('/api/native/admin/blog-review/');
-      if(!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!isStaffSession&&!isBlog&&!isBlogReview&&!isCatalog&&!allowedPaths.has(target))return await respond(notFound());
-      const expected=(isWorkflow||isBlogReview)&&req.method==='POST'?'POST':isAuth||isStaffLogin||target==='/api/native/membership/trial'?'POST':'GET';
+      if(!isPhone&&!isAuth&&!isReading&&!isDownload&&!isWorkflow&&!isStaffLogin&&!isStaffSession&&!isBlog&&!isBlogReview&&!isCatalog&&!allowedPaths.has(target))return await respond(notFound());
+      const expected=(isWorkflow||isBlogReview)&&req.method==='POST'?'POST':isPhone||isAuth||isStaffLogin||target==='/api/native/membership/trial'?'POST':'GET';
       if(req.method!==expected)return await respond(json(405,{status:'method_not_allowed'},{Allow:expected}));
       if(expected==='POST'&&req.headers.origin!==origin)return await respond(json(403,{status:'forbidden'}));
       const body=expected==='POST'?await readBody(req):undefined;
@@ -83,6 +88,11 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         await db.query('SELECT 1 FROM lex_blog.publications LIMIT 0');
         await db.query('SELECT 1 FROM lex_blog.review_audit LIMIT 0');
         if(staffLogin)await db.query('SELECT staff_mfa_at FROM lex_identity.sessions LIMIT 0');
+        if(phone){
+          await db.query('SELECT verified_phone_key FROM lex_identity.accounts LIMIT 0');
+          await db.query('SELECT grant_digest FROM lex_identity.phone_challenges LIMIT 0');
+          await db.query('SELECT used FROM lex_identity.phone_request_budgets LIMIT 0');
+        }
         if(downloads)await db.query('SELECT 1 FROM lex_catalog.downloads LIMIT 0');
         return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
       }
@@ -108,6 +118,7 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
           'Set-Cookie':`${prefix}${login.token}; Path=/; Max-Age=7200; Secure; HttpOnly; SameSite=Lax`
         }));
       }
+      if(isPhone)return await respond(await phone(request,req.socket.remoteAddress));
       if(isAuth)return await respond(await auth(request,req.socket.remoteAddress));
       if(isWorkflow)return await respond(await workflow(request));
       if(isCatalog)return await respond(catalog?await catalog(request):notFound());

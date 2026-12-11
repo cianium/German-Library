@@ -19,6 +19,18 @@ const media={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
  '.woff2':'font/woff2','.woff':'font/woff','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg',
  '.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.aac':'audio/aac','.flac':'audio/flac','.oga':'audio/ogg','.opus':'audio/ogg','.mp4':'video/mp4','.webm':'video/webm','.ogv':'video/ogg','.vtt':'text/vtt; charset=utf-8'};
 const routes=new Map(Object.entries({'/health':health,'/api/health':health,'/articles':articles,'/api/articles':articles,'/api/article':article,'/sitemap.xml':sitemap,'/api/sitemap':sitemap,'/api/placement':placement,'/api/coach':coach,'/api/vocabulary':vocabulary}));
+function acceptsGzip(header){
+ const encodings=new Map();
+ for(const entry of String(header||'').split(',')){
+  const [name,...params]=entry.trim().toLowerCase().split(';');
+  if(name!=='gzip'&&name!=='*')continue;
+  const q=params.find(param=>/^q\s*=/.test(param.trim()));
+  const raw=q?.split('=')[1]?.trim();
+  const quality=q===undefined ? 1 : /^(?:0(?:[.]\d{0,3})?|1(?:[.]0{0,3})?)$/.test(raw)?Number(raw):0;
+  encodings.set(name,quality);
+ }
+ return (encodings.get('gzip')??encodings.get('*')??0)>0;
+}
 const placementMaxBody=8192;
 const send=(req,res,status,value,extra={})=>{
  res.statusCode=status;
@@ -83,7 +95,20 @@ export async function makeLexipfadServer({directory=path.join(projectRoot,'dist'
    const info=await fs.stat(actual);
    if(!info.isFile())return send(req,res,404,'Not found',{'X-Robots-Tag':'noindex'});
    const cache=file==='/assets/runtime-config.js'?'no-store, max-age=0':file.startsWith('/assets/vendor/')?'public, max-age=31536000, immutable':'public, max-age=0, must-revalidate';
-   const etag=`W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
+   // Sidecars are not public URLs; only negotiate well-known text formats.
+   let selected=actual,representation=info,encoding='';
+   if(file!=='/assets/runtime-config.js'&&/[.](?:html|css|js|json|txt|svg|webmanifest)$/i.test(file)){
+    res.setHeader('Vary','Accept-Encoding');
+    if(acceptsGzip(req.headers['accept-encoding'])){
+     const sidecar=await fs.realpath(actual+'.gz').catch(()=>null);
+     if(sidecar===actual+'.gz'){
+      const stat=await fs.stat(sidecar).catch(()=>null);
+      if(stat?.isFile()){selected=sidecar;representation=stat;encoding='gzip';}
+     }
+    }
+   }
+   if(encoding)res.setHeader('Content-Encoding',encoding);
+   const etag=`W/"${representation.size}-${Math.trunc(representation.mtimeMs)}${encoding?'-gz':''}"`;
    res.setHeader('Content-Type',type);res.setHeader('Cache-Control',cache);res.setHeader('ETag',etag);
    if(cache!=='no-store, max-age=0'&&req.headers['if-none-match']===etag){res.statusCode=304;res.end();return;}
    const rangeable=/^(?:audio|video)\//.test(type);
@@ -93,9 +118,9 @@ export async function makeLexipfadServer({directory=path.join(projectRoot,'dist'
    const range=rangeable&&req.method==='GET'&&!req.headers['if-range']?mediaRange(req.headers.range,info.size):null;
    if(range===false){res.statusCode=416;res.setHeader('Content-Range','bytes */'+info.size);res.setHeader('Content-Length',0);res.end();return;}
    if(range){res.statusCode=206;res.setHeader('Content-Range','bytes '+range.start+'-'+range.end+'/'+info.size);res.setHeader('Content-Length',range.end-range.start+1);createReadStream(actual,range).on('error',()=>res.destroy()).pipe(res);return;}
-   res.setHeader('Content-Length',info.size);
+   res.setHeader('Content-Length',representation.size);
    if(req.method==='HEAD'){res.end();return;}
-   createReadStream(actual).on('error',()=>res.destroy()).pipe(res);
+   createReadStream(selected).on('error',()=>res.destroy()).pipe(res);
   }catch(error){
    if(res.headersSent){res.destroy();return;}
    if(error instanceof URIError)return send(req,res,400,'Bad request');

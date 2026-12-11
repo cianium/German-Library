@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomBytes} from 'node:crypto';
+import {nativeTestDatabase} from './lib/native-test-database.mjs';
+import {nativeMigrationManifest} from '../server/native-migration-preflight.mjs';
+import {nativeLearnerPhoneOtp,canonicalOtpPhone} from '../server/native-learner-phone-auth.mjs';
+import {learnerPasswordDigest} from '../server/native-learner-auth.mjs';
+import {nativeSessions} from '../server/native-sessions.mjs';
+
+const fixture=await nativeTestDatabase();let db;
+try{
+ db=await fixture.open();
+ for(const entry of await nativeMigrationManifest())await db.exec(await readFile(new URL('../backend/native/'+entry.filename,import.meta.url),'utf8'));
+ const inbox=new Map(),sessionStore=nativeSessions(db);
+ const otp=nativeLearnerPhoneOtp(db,{secret:randomBytes(32),acceptNumber:n=>n.startsWith('+989'),
+   deliverFixture:row=>inbox.set(row.challenge,row)});
+ assert.equal(canonicalOtpPhone('۰۹۱۲-۰۰۰۰۰۰۱'),'+989120000001');
+ assert.equal(canonicalOtpPhone('+۹۸ (۹۱۲) ۰۰۰ ۰۰۰۱'),'+989120000001');
+ assert.equal(canonicalOtpPhone('٠٩١٢-٠٠٠٠٠٠١'),'+989120000001');
+ assert.equal(canonicalOtpPhone('0098+9120000001'),null);
+ async function request(phone,opts={}){
+   const next=await otp.request(phone,{peer:'fixture-peer',...opts});
+   assert.deepEqual(Object.keys(next),['status','challenge']);assert.equal(next.status,'pending');
+   return next.challenge;
+ }
+ const canUse=async id=>otp.verify(id,inbox.get(id).code);
+ const retryClock=async id=>db.query("UPDATE lex_identity.phone_challenges SET issued_at=statement_timestamp()-interval '1 minute',expires_at=statement_timestamp()+interval '4 minutes' WHERE id=$1",[id]);
+ const createdId=await request('۰۹۱۲۰۰۰۰۰۰۱');
+ assert.equal(inbox.get(createdId).phone,'+989120000001');
+ assert.equal(await otp.createProfile(createdId,randomBytes(32).toString('base64url'),{firstName:'Klara',lastName:'Test'}),null);
+ const tooEarly=await request('+989120000001');
+ assert.equal(inbox.has(tooEarly),false);
+ const firstProof=await canUse(createdId);
+ assert.equal(firstProof.status,'profile_required');
+ assert.equal(await canUse(createdId),null);
+ assert.equal(await otp.createProfile(createdId,firstProof.grant,{firstName:'Klara'}),null);
+ const submitted={firstName:'آزاده',lastName:'نیک‌خواه'};
+ const profiles=await Promise.all([otp.createProfile(createdId,firstProof.grant,submitted),otp.createProfile(createdId,firstProof.grant,submitted)]);
+ assert.equal(profiles.filter(Boolean).length,1);
+ const first=profiles.find(Boolean);
+ assert.equal((await sessionStore.resolveLearnerProfile(first.session.token)).display_name,'آزاده نیک‌خواه');
+ await retryClock(createdId);
+ const login=await request('+989120000001');
+ const reentry=await canUse(login);
+ assert.equal(reentry.status,'signed_in');assert.equal(reentry.accountId,first.accountId);
+ assert.equal(await canUse(login),null);
+ const badOnly=await request('+989120000002');
+ const good=inbox.get(badOnly).code,wrong=(Number(good)+1)%1_000_000;
+ for(let i=0;i<5;i++)assert.equal(await otp.verify(badOnly,String(wrong).padStart(6,'0')),null);
+ assert.equal(await canUse(badOnly),null);
+ const expired=await request('+989120000003');
+ await db.query("UPDATE lex_identity.phone_challenges SET issued_at=statement_timestamp()-interval '6 minutes',expires_at=statement_timestamp()-interval '1 minute' WHERE id=$1",[expired]);
+ assert.equal(await canUse(expired),null);
+ const invalid=await request('+4915123456789');
+ assert.equal(inbox.has(invalid),false);
+ const digest=await learnerPasswordDigest('fixture security password only');
+ const {rows:[account]}=await db.query("INSERT INTO lex_identity.accounts(verified_email,password_digest,display_name) VALUES($1,$2,'Existing learner') RETURNING id,session_epoch",
+   ['existing@example.invalid',digest]);
+ const previous=await sessionStore.issueAfterVerification(account.id,account.session_epoch);
+ await db.query("INSERT INTO lex_billing.access(account_id,expires_at) VALUES($1,statement_timestamp()+interval '1 month')",[account.id]);
+ const bind=await request('+989120000004',{linkSession:previous.token});
+ const proof=await canUse(bind);
+ assert.equal(proof.status,'link_verified');
+ assert.equal(await otp.createProfile(bind,proof.grant,submitted),null);
+ assert.equal(await otp.linkVerifiedPhone(bind,proof.grant,first.session.token),null);
+ const linked=await otp.linkVerifiedPhone(bind,proof.grant,previous.token);
+ assert.equal(linked.accountId,account.id);
+ assert.equal(await sessionStore.resolve(previous.token),null);
+ assert.equal((await sessionStore.resolve(linked.session.token)).id,account.id);
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM lex_billing.access WHERE account_id=$1',[account.id])).rows[0].n,1);
+ await retryClock(bind);
+ const linkedLogin=await request('+989120000004');
+ assert.equal((await canUse(linkedLogin)).accountId,account.id);
+ await db.query('UPDATE lex_identity.accounts SET enabled=false WHERE id=$1',[account.id]);
+ await retryClock(linkedLogin);
+ const excluded=await request('+989120000004');
+ assert.equal(await canUse(excluded),null);
+ const privacy=(await db.query("SELECT row_to_json(c)::text AS metadata FROM lex_identity.phone_challenges c")).rows;
+ assert(privacy.every(r=>!r.metadata.includes('+989')));
+ await db.query("INSERT INTO lex_identity.phone_request_budgets(scope_key,window_at,used) VALUES ($1,statement_timestamp()-interval '3 hours',1)",[randomBytes(32)]);
+ const pruned=await otp.pruneExpired();
+ assert.ok(pruned.challenges>=1);assert.equal(pruned.budgets,1);
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM lex_identity.phone_challenges WHERE id=$1',[expired])).rows[0].n,0);
+ console.log('Native phone OTP PASS: '+fixture.engine+'; normalize, one use, resend cooldown, retry caps, new name pair, existing login/link, membership retention, disabled denied, expiry cleanup. No real SMS.');
+}finally{await db?.close();await fixture.dispose();}
