@@ -30,5 +30,12 @@
 <label for="title">عنوان</label><input id="title" dir="auto" maxlength="160" required>
 <label for="body">متن ساده</label><textarea id="body" dir="auto" rows="5" maxlength="1500" required></textarea>
 <label for="visibility">سطح دسترسی</label><select id="visibility"><option value="premium">ویژه</option><option value="free">حساب رایگان</option><option value="public">عمومی</option></select>
+<div id="book-upload" hidden>
+<label for="book-pdf">فایل کتاب PDF</label>
+<input id="book-pdf" type="file" accept=".pdf,application/pdf" aria-describedby="book-pdf-help">
+<small id="book-pdf-help">حداکثر ۸ مگابایت. فایل پس از انتشار فقط برای کاربران مجاز قابل دانلود است.</small>
+<button class="secondary" id="book-attach" type="button">ثبت فایل در پیش‌نویس</button>
+</div>
+<p id="book-attached" hidden>فایل PDF به متن متصل است.</p>
 <div class="actions"><button id="save">ذخیرهٔ پیش‌نویس</button><button id="publish" type="button" class="secondary" hidden>انتشار</button><button id="archive" type="button" class="secondary" hidden>آرشیو</button></div>
 </form></section></main></body></html>

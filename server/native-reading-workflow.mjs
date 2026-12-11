@@ -30,7 +30,8 @@ export function nativeReadingWorkflow(db,origin){
     try{
       if(request.method==='GET'){
         const {rows}=await db.query(
-          `SELECT item.slug,item.title,item.body,item.visibility,item.publication,item.revision
+          `SELECT item.slug,item.title,item.body,item.visibility,item.publication,item.revision,
+             EXISTS(SELECT 1 FROM lex_catalog.downloads d WHERE d.reading_slug=item.slug AND d.format='pdf') AS has_pdf
            FROM lex_catalog.readings item WHERE item.slug=$2 AND EXISTS(${actorSql})`,[digest,slug]);
         return rows[0]?send(200,{reading:rows[0]}):missing();
       }

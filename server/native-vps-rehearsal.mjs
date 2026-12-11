@@ -3,6 +3,7 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {nativeStaffAuth} from './native-staff-auth.mjs';
 import {contentSessionDigest} from './native-content-access.mjs';
+import {nativeBookIntake} from './native-book-intake.mjs';
 import {nativeCatalog} from './native-catalog.mjs';
 import {nativePhoneHttp} from './native-phone-http.mjs';
 import {nativeAccountPages} from './native-account-pages.mjs';
@@ -23,12 +24,12 @@ const json=(status,data,extra={})=>new Response(JSON.stringify(data),{status,hea
 }});
 const notFound=()=>json(404,{status:'not_found'});
 const allowedPaths=new Set(['/health','/api/native/membership','/api/native/membership/trial']);
-async function readBody(req){
+async function readBody(req,limit=4096){
   let bytes=0;
   const chunks=[];
   for await(const chunk of req.iterator({destroyOnReturn:false})){
     bytes+=chunk.length;
-    if(bytes>4096){req.resume();return null;}
+    if(bytes>limit){req.resume();return null;}
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -48,9 +49,11 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
   const workflow=nativeReadingWorkflow(db,origin),blog=nativeBlogPublic(db),blogReview=nativeBlogReview(db,origin);
   const staffLogin=staffMfaKey?nativeStaffAuth(db,staffMfaKey,{now:staffClock}):null;
   const downloads=storageRoot?await nativePrivateDownloads(db,storageRoot):null;
+  const staffPageAllowed=Boolean(downloads&&staffLogin&&accountWebRoot);
   const phone=phoneOtpFixture&&accountWebRoot?nativePhoneHttp(db,{origin,fixture:phoneOtpFixture}):null;
-  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot,{phoneEnabled:!!phone}):null;
+  const accountPages=accountWebRoot?await nativeAccountPages(accountWebRoot,{phoneEnabled:!!phone,staffEnabled:staffPageAllowed}):null;
   if(phone&&!accountPages('/phone.html'))throw Error('Expected the opt-in phone preview bundle.');
+  const intake=staffPageAllowed&&accountPages('/staff.html')?await nativeBookIntake(db,storageRoot,origin):null;
   const catalog=accountPages?nativeCatalog(db,{downloadsEnabled:Boolean(downloads)}):null;
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     const respond=response=>send(res,response);
@@ -62,6 +65,12 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
         if(page)return await respond(page);
       }
       if(!/^\/[A-Za-z0-9/-]{1,160}$/.test(target)||target.startsWith('//'))return await respond(notFound());
+      if(target.startsWith('/api/native/admin/book-files/')){
+        if(!intake){req.resume();return await respond(notFound());}
+        const answer=await intake({url:target,headers:req.headers,method:req.method,receive:limit=>readBody(req,limit)});
+        req.resume();
+        return await respond(answer);
+      }
       const isPhone=target.startsWith('/api/native-phone/');
       if(isPhone&&!phone)return await respond(notFound());
       const isAuth=target.startsWith('/api/native-auth/'),isReading=target.startsWith('/api/native/readings/');
@@ -94,6 +103,7 @@ export async function startNativeVpsRehearsal({db,deliverFixture,deliverRecovery
           await db.query('SELECT used FROM lex_identity.phone_request_budgets LIMIT 0');
         }
         if(downloads)await db.query('SELECT 1 FROM lex_catalog.downloads LIMIT 0');
+        if(intake)await db.query('SELECT registered_sha256 FROM lex_catalog.downloads LIMIT 0');
         return await respond(json(200,{status:'rehearsal_ready',productionReady:false}));
       }
       if(isStaffSession){

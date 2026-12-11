@@ -4,6 +4,7 @@
   const route=()=>'/api/native/admin/readings/'+$('slug').value.trim();
   const tell=(text='')=>{$('notice').textContent=text;};
   let row=null,busy=false,dirty=false;
+  const intake=document.body.hasAttribute('data-book-intake'),maxPdf=8*1024*1024;
   async function request(url,body){
     const res=await fetch(url,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(10000),...(body===undefined?{}:{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
@@ -16,6 +17,10 @@
     for(const id of ['title','body','visibility'])$(id).disabled=locked;
     $('save').hidden=locked;$('publish').hidden=!fixed||locked;$('publish').disabled=dirty;
     $('archive').hidden=row?.publication!=='published';
+    $('book-upload').hidden=!intake||!fixed||locked||row?.has_pdf;
+    $('book-attached').hidden=!intake||!row?.has_pdf;
+    $('book-attach').disabled=dirty||!$('book-pdf').files.length;
+
     $('state').textContent=fixed?({draft:'پیش‌نویس',published:'منتشر شده',archived:'آرشیو شده'}[row.publication]+' · نسخهٔ '+row.revision):'متن جدید';
   }
   function reset(){
@@ -26,7 +31,8 @@
     $('login').reset();reset();if(focus)$(signedIn?'desk-title':'login-title').focus();
   }
   function read(next){
-    row=next;
+    row={...next,has_pdf:next.has_pdf??(row?.slug===next.slug&&row.has_pdf)};
+    $('book-pdf').value='';
     for(const id of fields)if(typeof next[id]==='string')$(id).value=next[id];
     dirty=false;draw();
   }
@@ -82,6 +88,24 @@
       const answer=await request(route(),body);
       if(!answer.ok){await showError(answer);return;}
       read(answer.value.reading);tell('پیش‌نویس ذخیره شد.');
+    });
+  };
+  $('book-pdf').onchange=draw;
+  $('book-attach').onclick=()=>{
+    if(!intake||!row||dirty||row.has_pdf||row.publication!=='draft')return;
+    const file=$('book-pdf').files[0];
+    if(!file||file.size<1||file.size>maxPdf){tell('یک فایل PDF حداکثر ۸ مگابایتی انتخاب کن.');return;}
+    void run($('desk'),async()=>{
+      const res=await fetch('/api/native/admin/book-files/'+row.slug+'/'+row.revision,{
+        method:'POST',headers:{'Content-Type':'application/pdf'},body:file,
+        cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(20000)
+      });
+      const value=await res.json();
+      if(res.status===413||res.status===415||res.status===422){tell('فایل پذیرفته نشد. یک PDF معتبرِ حداکثر ۸ مگابایتی انتخاب کن.');return;}
+      if(!res.ok){await showError({status:res.status});return;}
+      read({...row,revision:value.revision,has_pdf:true});
+      tell('فایل در پیش‌نویس ثبت شد. هنوز منتشر نشده است.');
+      requestAnimationFrame(()=>$('publish').focus());
     });
   };
   for(const action of ['publish','archive'])$(action).onclick=()=>{

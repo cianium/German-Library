@@ -88,6 +88,11 @@ jobs:
           export LEX_FIXTURE_PGLITE_MODULE="$RUNNER_TEMP/lex-browser/node_modules/@electric-sql/pglite"
           node tools/native-learner-phone-otp-qa.mjs
           node tools/native-phone-link-browser-qa.mjs
+      - name: Verify native book intake (synthetic files)
+        run: |
+          export PLAYWRIGHT_DIR="$RUNNER_TEMP/lex-browser/node_modules/playwright"
+          export LEX_FIXTURE_PGLITE_MODULE="$RUNNER_TEMP/lex-browser/node_modules/@electric-sql/pglite"
+          node tools/native-book-intake-browser-qa.mjs
   editorial:
     if: github.ref == 'refs/heads/Developer'
     runs-on: ubuntu-latest

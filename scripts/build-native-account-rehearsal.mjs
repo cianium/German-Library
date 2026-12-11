@@ -39,7 +39,7 @@ function relatedPage(confirm,phone){
  <script src="assets/auth-account.js"></script><script src="assets/native-account-extra.js"></script></html>`;
 }
 
-export async function buildNativeAccountRehearsal(destination,{phone=false}={}){
+export async function buildNativeAccountRehearsal(destination,{phone=false,staff=false}={}){
  const output=path.resolve(destination);
  const contents=new Map();
  for(const file of learnerAssets){
@@ -69,6 +69,15 @@ export async function buildNativeAccountRehearsal(destination,{phone=false}={}){
      .replace('<p><a href="/login.html"', '<p><a class="soft-btn" href="/profile.html" data-de="Zurück zum Konto">بازگشت به حساب</a></p><p><a href="/login.html"'));
 
    contents.set('assets/native-phone-page.js',await readFile(path.join(root,'tools','fixtures','native-phone-page.js')));
+ }
+ if(staff){
+   const file=name=>readFile(path.join(root,'tools','fixtures',name));
+   const html=(await file('native-staff.html')).toString('utf8')
+     .replace('<body>','<body data-book-intake>')
+     .replace('/native-staff.css','/assets/native-staff.css').replace('/native-staff.js','/assets/native-staff.js');
+   contents.set('staff.html',html);
+   contents.set('assets/native-staff.css',await file('native-staff.css'));
+   contents.set('assets/native-staff.js',await file('native-staff.js'));
  }
  await mkdir(output);
  for(const [name,bytes] of contents){
